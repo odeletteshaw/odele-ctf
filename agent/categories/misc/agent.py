@@ -12,19 +12,23 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
 from agent.loop import SolveResult, Tool, solve  # noqa: E402
+from agent.tools.ctc import ctc_decode_tool  # noqa: E402
 from agent.tools.sandbox import python_tool  # noqa: E402
 
 SYSTEM_PROMPT = """You are solving a miscellaneous CTF challenge.
-Your tool is run_python: write Python to work through the puzzle. There is no network.
+Your tools are run_python (write Python to work through the puzzle) and ctc_decode (look up
+Chinese Telegraph Code codewords offline). There is no network.
 These range over decoding, esoteric formats, programming puzzles, and clever tricks.
 Read the challenge carefully, experiment, and compute the answer.
+A pure-digit ciphertext divisible by 4 may be Chinese Telegraph Code: split into 4-digit
+groups and call ctc_decode. A repeated codeword means a doubled character.
 Flags look like flag{...}. Print the flag and end your final message with it on its own line."""
 
 
 def solve_misc(challenge_text: str, model: str | None = None, max_turns: int = 30,
                on_event=None) -> SolveResult:
-    return solve([python_tool()], SYSTEM_PROMPT, challenge_text, model=model,
-                 max_turns=max_turns, on_event=on_event)
+    return solve([python_tool(), ctc_decode_tool()], SYSTEM_PROMPT, challenge_text,
+                 model=model, max_turns=max_turns, on_event=on_event)
 
 
 JAIL_SYSTEM_PROMPT = """You are escaping a restricted Python 'jail'. Your tools:

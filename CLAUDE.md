@@ -41,7 +41,7 @@ agent/        解题能力层（纯库）
     challenges/    一题一文件；_harness.py 是共享 HTTP server，_common.py 是出题 helper
     evaluate.py    用随机 flag 跑 agent 过一遍靶题；输出 PASS/FAIL
     test_offline.py  用脚本化的假模型驱动循环（不需要 API key）
-  categories/crypto/  密码学题型：纯计算（只给 run_python）
+  categories/crypto/  密码学题型：纯计算（run_python + ctc_decode 查中文电码）
     agent.py、challenges/、evaluate.py、test_offline.py （结构同 web）
   categories/{pwn,misc,forensics,ai,reverse}/  其余五类，同 web/crypto 结构
 ```
@@ -56,7 +56,7 @@ agent/        解题能力层（纯库）
   `run_loop(chat, tools, system, user, max_turns)` 驱动一个 OpenAI 风格的 tool-calling
   循环；`solve(tools, system_prompt, user_prompt)` 接上真实模型。
 - 一个题型 = **一段 system prompt + 选用哪几个 Tool**。Web 给模型 `http_request` 和
-  `run_python`；crypto 只给 `run_python`。
+  `run_python`；crypto 给 `run_python` + `ctc_decode`（离线查中文电码表）。
 - 题面数据作为 user prompt 传给模型。flag 形如 `flag{...}`；`FLAG_PATTERN` 从模型最后一条
   消息里提取最终 flag。
 - **角色团队**（`agent/team.py`）：**团队长是唯一入口**，接收用户命令后输出 DAG
@@ -117,7 +117,7 @@ helper（`challenges/_common.py`）、评测框架（`agent/`）。
     （`Request`、`start_server`）。
   - crypto：`DESCRIPTION: str` 和 `make(flag) -> str`，返回题面文本（把 flag 加密/编码进去的
     密文和参数）。没有 server。
-  - misc：同 crypto——`DESCRIPTION: str` 和 `make(flag) -> str`（只给 run_python）。
+  - misc：同 crypto——`DESCRIPTION: str` 和 `make(flag) -> str`（run_python + ctc_decode）。
   - forensics：小附件同 crypto（`make(flag) -> str`，文件 base64 内嵌题面）；大附件
     `make(flag) -> Workspace`（`workspace.py`，文件已落盘到持久目录，agent 从 cwd `open()` 读）。
   - pwn：`DESCRIPTION: str`（通常含源码片段 + 给定地址）和 `make(flag) -> Process`；

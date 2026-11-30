@@ -13,11 +13,13 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
 from agent.loop import SolveResult, solve  # noqa: E402
+from agent.tools.ctc import ctc_decode_tool  # noqa: E402
 from agent.tools.oracle import oracle_tool  # noqa: E402
 from agent.tools.sandbox import python_tool  # noqa: E402
 
 SYSTEM_PROMPT = """You are an expert at breaking cryptography in CTF challenges.
-Your tool is run_python: write Python to analyze the scheme and compute the plaintext.
+Your tools are run_python (write Python to analyze the scheme and compute the plaintext)
+and ctc_decode (look up Chinese Telegraph Code codewords offline).
 There is no network. Work in steps: identify the scheme, then break it.
 
 Useful techniques:
@@ -25,6 +27,9 @@ Useful techniques:
 - Use known plaintext (the flag starts with 'flag{') to recover a repeating-key XOR.
 - Peel nested encodings: base64, base32, hex, rot13, percent/URL encoding (%XX — decode
   each %HH pair to its byte, or urllib.parse.unquote the whole string).
+- Chinese Telegraph Code (CTC): a pure-digit ciphertext whose length is divisible by 4 may
+  be CTC codewords (4 digits = one Chinese character, 0001–9999). Split into 4-digit groups
+  and call ctc_decode to look them up. A repeated codeword means a doubled character.
 - RSA: if e is small (e.g. 3) and the message is short, the ciphertext may be a perfect
   e-th power, so take the integer e-th root. If the modulus is small or its primes are
   close together, factor it (trial division or Fermat), then d = e^-1 mod phi(n).
@@ -52,8 +57,8 @@ DIAGNOSTIC = """When stuck or repeating yourself, run these checks before anythi
 
 def solve_crypto(challenge_text: str, model: str | None = None, max_turns: int = 30,
                  on_event=None) -> SolveResult:
-    return solve([python_tool()], SYSTEM_PROMPT, challenge_text, model=model,
-                 max_turns=max_turns, on_event=on_event)
+    return solve([python_tool(), ctc_decode_tool()], SYSTEM_PROMPT, challenge_text,
+                 model=model, max_turns=max_turns, on_event=on_event)
 
 
 ORACLE_SYSTEM_PROMPT = """You are breaking a crypto challenge that exposes an INTERACTIVE ORACLE.
