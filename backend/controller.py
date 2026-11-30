@@ -28,6 +28,7 @@ class Controller:
         self._retry_submits: dict[int, dict] = {}
         self._version = 0
         self._listeners: list[Callable[[], None]] = []
+        self._cleanup_stale_envs()
 
     # ---- change notification ---------------------------------------------
     def on_change(self, cb: Callable[[], None]) -> None:
@@ -98,6 +99,32 @@ class Controller:
         if s and s.is_running():
             self.manager.stop(s)
             self._bump()
+            # 手动停止：web 题的容器环境要立刻释放，否则累积耗尽平台配额
+            self._cleanup_session_env(s)
+
+    def _cleanup_stale_envs(self) -> None:
+        """释放上次运行遗留（恢复自 running/preparing）的容器环境。"""
+        for s in self.manager.sessions:
+            if getattr(s, "_stale_env", False):
+                self._cleanup_session_env(s)
+
+    def _cleanup_session_env(self, session: "Session") -> None:
+        """异步删除一个 session 的容器环境（若它是有容器的 web 题）。"""
+        spec = session.spec or {}
+        gid = spec.get("platform_ground_id")
+        cid = spec.get("platform_challenge_id")
+        if gid and cid and spec.get("urls"):
+            threading.Thread(target=self._delete_env, args=(gid, cid), daemon=True).start()
+
+    def _delete_env(self, gid: str, cid: str) -> None:
+        try:
+            client = PlatformClient()
+            try:
+                client.delete_environment(gid, cid)
+            finally:
+                client.close()
+        except Exception as e:
+            print(f"[env] delete {cid}: {e}")
 
     def set_writeup(self, session_id: int, text: str) -> bool:
         session = self.get_session(session_id)

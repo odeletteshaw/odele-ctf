@@ -69,6 +69,7 @@ class Session:
         self.created_at: float | None = time.time()
         self.transcript: list[dict[str, Any]] = []
         self._loaded = True  # transcript is fully in memory (False for restored sessions)
+        self._stale_env = False  # set when restored mid-run: may hold an un-cleaned container
         self.state: dict[str, Any] = fresh_state()
         if inherit is not None:
             # A continued session carries the previous attempt's findings forward so the
@@ -247,6 +248,7 @@ class Session:
         s.created_at = created_at
         s.transcript = []
         s._loaded = False  # transcript loads lazily on selection
+        s._stale_env = False
         # Restored sessions are never running; merge the stored state over the defaults
         # so rows persisted before a state key existed still render. A status saved
         # mid-run (running/preparing) has no subprocess behind it after a restart.
@@ -255,6 +257,7 @@ class Session:
         if s.state.get("status") in ("running", "preparing"):
             s.state["status"] = "cancelled"
             s.state["done"] = True
+            s._stale_env = True  # 上次运行遗留：可能有未清理的容器环境
         return s
 
 
@@ -282,6 +285,9 @@ class Manager:
                 continue
         if self.sessions:
             Session._ids = itertools.count(max(s.id for s in self.sessions) + 1)
+        # 恢复自 running 的 session 状态已改为 cancelled，立即持久化，避免重启后数据库仍显示 running
+        if any(getattr(s, "_stale_env", False) for s in self.sessions):
+            self.save()
 
     def load_transcript(self, session: Session) -> list[dict[str, Any]]:
         """Load a restored session's transcript from the DB on first selection."""
