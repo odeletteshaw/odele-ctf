@@ -19,7 +19,7 @@ const STATUS = {
   running: { label: '进行中', color: 'warning' },
   preparing: { label: '准备中', color: 'default' },
   solved: { label: '已解', color: 'success' },
-  done: { label: '失败', color: 'error' },
+  done: { label: '完成', color: 'info' },
   failed: { label: '失败', color: 'error' },
   error: { label: '错误', color: 'error' },
   cancelled: { label: '已停止', color: 'warning' },

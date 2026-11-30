@@ -40,6 +40,7 @@ def fresh_state() -> dict[str, Any]:
         "approvals": [],
         "messages": [],
         "mentions": [],
+        "error": None,
         "done": False,
     }
 
@@ -176,6 +177,11 @@ class Session:
                 self.state["flag"] = event["flag"]
             if event.get("flags"):
                 self.state["flag_candidates"] = list(event["flags"])
+            # The worker's "why" (crash traceback, or "no verifiable flag") is the
+            # failure reason shown in the detail panel; keep it even though status
+            # changes (e.g. done → failed) are overwritten later by the controller.
+            if event.get("error"):
+                self.state["error"] = event["error"]
         elif kind == "writeup":
             self.state["writeup"] = event.get("text", "")
         elif kind == "role":

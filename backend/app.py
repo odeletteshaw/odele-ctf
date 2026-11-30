@@ -91,6 +91,7 @@ def session_detail_to_dict(s: Session) -> dict:
         "approvals": st.get("approvals", []),
         "messages": st.get("messages", []),
         "mentions": st.get("mentions", []),
+        "error": st.get("error"),
     })
     return d
 

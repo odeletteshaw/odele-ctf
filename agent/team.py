@@ -705,8 +705,8 @@ def run_team(
             handed_flags.update(flag_candidates(reply, flag_pattern))
             outputs["help"] = reply
             traces["help"] = [{"type": "agent", "name": "用户", "text": reply}]
-            raw_emit({"type": "message", "from": "你", "to": "团队", "kind": "user",
-                      "node": "help", "text": reply})
+            # 用户回复已由 backend.controller.reply_session 回显进 messages，
+            # 这里不再 emit，否则通话列表会出现两条重复的用户输入。
             summary4, nodes4 = replan(
                 f"用户提供的信息（help 节点）：\n{reply}\n\n"
                 "请基于用户信息重新给出解题 DAG，最多 4 个节点。用户的题解/flag 只是线索："

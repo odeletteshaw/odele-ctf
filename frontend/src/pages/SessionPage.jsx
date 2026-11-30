@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import {
   Paper, Typography, Box, Stack, Chip, Button, IconButton, Tooltip, Alert,
@@ -14,7 +14,7 @@ const STATUS = {
   running: { label: '进行中', color: 'warning' },
   preparing: { label: '准备中', color: 'default' },
   solved: { label: '已解', color: 'success' },
-  done: { label: '失败', color: 'error' },
+  done: { label: '完成', color: 'info' },
   failed: { label: '失败', color: 'error' },
   error: { label: '错误', color: 'error' },
   cancelled: { label: '已停止', color: 'warning' },
@@ -97,6 +97,8 @@ export default function SessionPage({ id: propId, embedded = false }) {
   const [error, setError] = useState('')
   const [tab, setTab] = useState(0)
   const [text, setText] = useState('')
+  const chatBoxRef = useRef(null)
+  const lastScrolledId = useRef(null)
 
   const refresh = useCallback(async () => {
     if (!id) { setSession(null); return }
@@ -114,6 +116,15 @@ export default function SessionPage({ id: propId, embedded = false }) {
     const timer = setInterval(refresh, 3000)
     return () => clearInterval(timer)
   }, [refresh])
+
+  // 打开详情时把通话滚到最新一条；只滚一次，不打断用户往上翻历史。
+  useEffect(() => {
+    if (tab !== 0 || !session) return
+    if (lastScrolledId.current === id) return
+    lastScrolledId.current = id
+    const el = chatBoxRef.current
+    if (el) el.scrollTop = el.scrollHeight
+  }, [id, tab, session])
 
   const pendingApprovals = (session?.approvals || []).filter((a) => a.status === 'pending')
   const pendingMentions = (session?.mentions || []).filter((m) => m.status === 'pending')
@@ -178,6 +189,12 @@ export default function SessionPage({ id: propId, embedded = false }) {
         <Typography variant="body1" sx={{ mt: 1, fontFamily: 'Menlo,monospace', color: 'success.main' }}>
           FLAG {session.flag || '—'}
         </Typography>
+        {session.error && !session.is_running && (
+          <Alert severity={['error', 'failed'].includes(session.status) ? 'error' : 'warning'} sx={{ mt: 1.5 }}>
+            <Typography variant="subtitle2">失败原因</Typography>
+            <Typography variant="body2" sx={{ whiteSpace: 'pre-wrap' }}>{session.error}</Typography>
+          </Alert>
+        )}
         {pendingApprovals.map((a) => (
           <Alert key={a.node} severity="warning" sx={{ mt: 1.5 }}
             action={
@@ -204,7 +221,7 @@ export default function SessionPage({ id: propId, embedded = false }) {
         <Tabs value={tab} onChange={(e, v) => setTab(v)} sx={{ px: 1.5, borderBottom: '1px solid', borderColor: 'divider' }}>
           <Tab label="通话" /><Tab label="题解" /><Tab label="Findings" />
         </Tabs>
-        <Box sx={{
+        <Box ref={chatBoxRef} sx={{
           flex: 1, overflow: 'auto', px: 2.5, py: 2, fontSize: 14, lineHeight: 1.75,
           wordBreak: 'break-word',
           '& h1': { fontSize: 22, mt: 2, mb: 1 },
@@ -268,7 +285,8 @@ export default function SessionPage({ id: propId, embedded = false }) {
                     ? '给团队发消息（supervisor guidance）…'
                     : '补充题解 / 提示，带这条信息继续解题（会重跑）…'} />
               <Button variant="contained" endIcon={<SendIcon />} onClick={send}
-                disabled={!text.trim()}>
+                disabled={!text.trim()}
+                sx={{ whiteSpace: 'nowrap', flexShrink: 0 }}>
                 {session.is_running || pendingMention ? '发送' : '继续解题'}
               </Button>
             </Stack>

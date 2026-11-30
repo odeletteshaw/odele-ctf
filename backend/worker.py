@@ -132,6 +132,7 @@ def worker_main(spec: dict[str, Any], events_q: Any, guidance_q: Any,
         candidates = candidates[:8]
         if known_flag is not None and known_flag in candidates:
             result.flag = known_flag
+        note = None
         if spec.get("platform_challenge_id"):
             # Only the controller/platform may claim success for a platform task; a
             # local flag-shaped string can still be a decoy. "done" lets _submit_slot
@@ -139,10 +140,14 @@ def worker_main(spec: dict[str, Any], events_q: Any, guidance_q: Any,
             status = "done"
         elif known_flag is not None:
             status = "solved" if result.flag == known_flag else "failed"
+            if status == "failed":
+                note = "本地提取的 flag 与期望值不符"
         else:
             status = "solved" if result.flag else "done"  # custom: can't verify, just report
+            if status == "done":
+                note = "已跑完，但结果无法验证（自定义目标无平台校验）"
         events_q.put({"type": "status", "status": status, "flag": result.flag,
-                      "flags": candidates})
+                      "flags": candidates, "error": note})
         # The team's reporter writes the review; otherwise synthesize a writeup so the
         # console can still show a human-readable 题解.
         if report:

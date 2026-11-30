@@ -137,6 +137,14 @@ class Controller:
             "from": "你", "to": "团队", "kind": "user", "node": None, "text": text,
         })
         session.start()
+        # Platform task: this re-run must still submit its flag once the worker finishes.
+        # retry_session registers _retry_submits, but this guidance-triggered re-launch did
+        # not — so the solved flag stayed stuck at "done" and never reached the platform.
+        if spec.get("platform_challenge_id") and spec.get("platform_ground_id"):
+            self._retry_submits[session.id] = {
+                "challenge_id": spec["platform_challenge_id"],
+                "ground_id": spec["platform_ground_id"],
+            }
         self.manager.save()
         self._bump()
         return True
@@ -322,6 +330,7 @@ class Controller:
                 if session.state["status"] == "preparing":
                     session.state["status"] = "error"
                     session.state["done"] = True
+                    session.state["error"] = msg
                     session.transcript.append({"type": "status", "status": "error", "error": msg})
                     self.manager.save()
             self._bump()
@@ -393,9 +402,10 @@ class Controller:
                 session.state["status"] = "failed"
                 session.state["flag"] = None
                 session.state["done"] = True
+                reason = "平台未确认该 flag，任务已标记为失败"
+                session.state["error"] = reason
                 session.state.setdefault("messages", []).append({
-                    "from": "平台", "to": "团队", "kind": "submit",
-                    "text": "平台未确认该 flag，任务已标记为失败",
+                    "from": "平台", "to": "团队", "kind": "submit", "text": reason,
                 })
                 self.manager.save()
                 self._bump()
@@ -453,6 +463,7 @@ class Controller:
                 if pending is not None:
                     pending.state["status"] = "error"
                     pending.state["done"] = True
+                    pending.state["error"] = msg
                     pending.transcript.append({"type": "status", "status": "error", "error": msg})
                     slot["pending"] = None
                     self.manager.save()
@@ -572,6 +583,7 @@ class Controller:
                 session.state["flag"] = None
                 session.state["done"] = True
                 note = "平台未确认解题成功" + (f"（{submit_error}）" if submit_error else "")
+                session.state["error"] = note
                 session.state.setdefault("messages", []).append({
                     "from": "平台", "to": "团队", "kind": "submit", "text": note,
                 })

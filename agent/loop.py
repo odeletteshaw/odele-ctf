@@ -61,7 +61,10 @@ def _is_placeholder_flag(flag: str) -> bool:
     inner = flag[flag.index("{") + 1:flag.rindex("}")]
     if _JOINED_FRAGMENTS.search(flag):
         return True
-    if not re.search(r"[A-Za-z0-9]", inner):
+    # A flag whose body has no letter/digit at all is a placeholder (flag{xxx}, flag{...},
+    # flag{？？？}). Use Unicode letters so non-ASCII flags like flag{计算机要从娃娃抓起}
+    # are NOT discarded; ASCII-only would wrongly treat a pure-CJK body as filler.
+    if not re.search(r"[^\W_]", inner):
         return True
     # A single character (or ?/.) repeated for the whole body is filler, not a flag.
     core = re.sub(r"[^A-Za-z0-9]", "", inner)
