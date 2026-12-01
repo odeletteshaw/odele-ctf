@@ -9,6 +9,8 @@
 
 import json
 import re
+import threading
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from typing import Any, Callable
 
@@ -587,16 +589,22 @@ def run_team(
 
     def execute(plan_nodes: list[dict], extra_context: str = "") -> None:
         nonlocal result, total_calls
-        for node in _topo(plan_nodes, done=set(outputs)):
+        lock = threading.Lock()
+
+        def _execute_node(node: dict, extra: str) -> SolveResult | None:
+            nonlocal total_calls
             member = by_id.get(node["role"])
             if member is None:
-                skipped.add(node["id"])
-                continue
-            node_meta[node["id"]] = node
+                with lock:
+                    skipped.add(node["id"])
+                return
+            with lock:
+                node_meta[node["id"]] = node
             if any(dep in skipped for dep in node["depends_on"]):
-                skipped.add(node["id"])
+                with lock:
+                    skipped.add(node["id"])
                 role_event(member, node["id"], "skipped", "依赖节点被跳过")
-                continue
+                return
 
             if node["needs_approval"]:
                 request = {"node": node["id"], "role": member.get("name"),
@@ -613,15 +621,17 @@ def run_team(
                 role_event(member, node["id"], "approved" if approved else "rejected",
                            node["task"])
                 if not approved:
-                    skipped.add(node["id"])
-                    continue
+                    with lock:
+                        skipped.add(node["id"])
+                    return
 
             role_event(member, node["id"], "start", node["task"])
             raw_emit({"type": "message", "from": lead.get("name"),
                       "to": member.get("name") or member.get("id"), "kind": "assignment",
                       "node": node["id"], "text": node["task"]})
-            if member.get("kind") == "expert" and member["id"] not in used_roles:
-                used_roles.append(member["id"])
+            with lock:
+                if member.get("kind") == "expert" and member["id"] not in used_roles:
+                    used_roles.append(member["id"])
             node_events: list[dict[str, Any]] = []
             sink = scoped(member, node["id"])
 
@@ -645,8 +655,8 @@ def run_team(
                     f"执行记录：\n{trace or '(无)'}"
                 )
             context_text = "\n\n".join(blocks)
-            if extra_context:
-                context_text = f"{USER_HINT_HEADER}\n{extra_context}\n\n{context_text}"
+            if extra:
+                context_text = f"{USER_HINT_HEADER}\n{extra}\n\n{context_text}"
 
             # 专家节点挂 report_finding：发现新方向线索可上报并中断，团队长据此重规划。
             node_tools = tools
@@ -658,8 +668,9 @@ def run_team(
                     _holder["finding"] = finding
                     _holder["evidence"] = evidence
                     _holder["stop"] = True
-                    findings.append({"node": _node["id"], "finding": finding,
-                                     "evidence": evidence})
+                    with lock:
+                        findings.append({"node": _node["id"], "finding": finding,
+                                         "evidence": evidence})
                     raw_emit({"type": "finding", "node": _node["id"],
                               "text": finding, "evidence": evidence})
                 node_tools = list(tools) + [_report_finding_tool(on_finding)]
@@ -673,11 +684,12 @@ def run_team(
                 guidance=guidance, flag_pattern=flag_pattern, diagnostic=diagnostic,
                 ask_user=ask_user, should_stop=should_stop,
             )
-            total_calls += node_result.tool_calls
-            outputs[node["id"]] = node_result.final_text
-            traces[node["id"]] = list(node_events)
-            collect_events(node_events)
-            collect_flags(node_result.final_text)
+            with lock:
+                total_calls += node_result.tool_calls
+                outputs[node["id"]] = node_result.final_text
+                traces[node["id"]] = list(node_events)
+                collect_events(node_events)
+                collect_flags(node_result.final_text)
             if holder.get("stop"):
                 role_event(member, node["id"], "interrupted", "发现新线索，上报后中断")
             else:
@@ -685,8 +697,29 @@ def run_team(
             raw_emit({"type": "message", "from": member.get("name") or member.get("id"),
                       "to": "团队", "kind": "result", "node": node["id"],
                       "text": _clip_text(node_result.final_text)})
-            if credible(node_result.flag) and not has_flag():
-                result = node_result
+            return node_result
+
+        # 波次并行：同一波次内依赖都已满足的节点并发执行；有审批节点的波次串行。
+        remaining = list(_topo(plan_nodes, done=set(outputs)))
+        while remaining:
+            wave = [n for n in remaining
+                    if all(d in outputs or d in skipped for d in n["depends_on"])]
+            if not wave:  # 兜底：依赖未满足（如循环依赖）
+                wave = [remaining[0]]
+            if len(wave) == 1 or any(n.get("needs_approval") for n in wave):
+                wave_results = [_execute_node(n, extra_context) for n in wave]
+            else:
+                with ThreadPoolExecutor(max_workers=len(wave)) as pool:
+                    wave_results = list(pool.map(lambda n: _execute_node(n, extra_context), wave))
+            # 波次内所有节点都已 collect（handed_flags 完整）后，再串行判断 credible 并取 result，
+            # 避免并行下某节点在其它节点的 handed flag 尚未入池时就误判可信。
+            with lock:
+                for node_result in wave_results:
+                    if node_result is not None and credible(node_result.flag) and not has_flag():
+                        result = node_result
+                        break
+            for n in wave:
+                remaining.remove(n)
 
     def solver_nodes(plan_nodes: list[dict]) -> list[dict]:
         return [n for n in plan_nodes
