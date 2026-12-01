@@ -20,7 +20,7 @@ backend/      控制台后端（数据库 + API，纯服务层）
   team.py       角色团队配置（团队长 + 扁平角色池）
 agent/        解题能力层（纯库）
   loop.py       Tool、run_loop、solve()、flag 提取（FLAG_PATTERN）
-  team.py       角色团队编排：团队长计划 → 侦察 → 方向专家 → 报告员复盘
+  team.py       角色团队编排：团队长计划 → 方向侦察 → 探索者推演假设 → 方向专家 → 报告员复盘
   config.py     厂商/模型配置；加载 .env（真实环境变量优先于 .env）
   sandbox.py    沙箱引擎：run_python / run_command（隔离子进程、禁网、rlimit）
   evaluate.py   benchmark()：各题型共享的 PASS/FAIL 评测循环
@@ -62,13 +62,15 @@ agent/        解题能力层（纯库）
 - **角色团队**（`agent/team.py`）：**团队长是唯一入口**，接收用户命令后输出 DAG
   （节点=角色任务/依赖/needs_approval），其余角色扁平、任意调度；chain 是线性 DAG。
   需要审批的节点通过 worker 的 approvals 队列阻塞等待，页面批准/驳回后继续。
-  默认角色池：信息收集 + 13 个方向专家（web/crypto/misc/forensics/pwn/reverse/ai +
-  cloud/blockchain/ics/iot/ir/pentest）+ 知识收割 + 报告收集；后六个方向用
-  `agent/categories/generic` 通用工具集。平台 token 不按方向绑定：开始打题时勾选本次
+  默认角色池：通用侦察员 + 13 个方向侦察员 + 探索者 + 13 个方向专家
+  （web/crypto/misc/forensics/pwn/reverse/ai + cloud/blockchain/ics/iot/ir/pentest）
+  + 知识收割 + 报告收集；后六个方向用 `agent/categories/generic` 通用工具集。
+  平台 token 不按方向绑定：开始打题时勾选本次
   使用的 token，方向在所选 token 间轮转；token 在配置页维护。
-- **团队阶段**：团队长初始计划 → 先跑侦察节点 → **团队长按侦察证据重规划**（可跨方向派 2~3
-  个专家，如 Web 题实为前端 JS 逆向就加 reverse）→ 没拿到 flag 则**升级一轮**（至少换一个没用过的
-  方向）→ 仍失败才 ask_user 要题解并重规划 → 收割 → 报告。离线测试：`python agent/test_team_offline.py`。
+- **团队阶段**：团队长初始计划（判断大类，派对应方向侦察员）→ 侦察 → **探索者推演攻击面假设** →
+  团队长按侦察证据 + 探索者假设重规划（派方向专家验证，可跨方向派 2~3 个）→ 专家可中途
+  `report_finding` 上报新线索并中断，团队长改派新方向 → 没拿到 flag 则**升级一轮**（至少换一个
+  没用过的方向）→ 仍失败才 ask_user 要题解并重规划 → 收割 → 报告。离线测试：`python agent/test_team_offline.py`。
 - **库里的 flag 不是本题的**：记忆池存的是历史题解原文（含当时的 flag）；`search_knowledge` /
   `search_role_skill` 输出经 `redact_flags` 隐去 flag，且同样 `flag_source=False`（曾把别题 flag 交上去）。
   平台回 `ALREADY_SOLVED` 时停止提交其余候选，任务记为 solved 并注明「无法单独校验」。
