@@ -768,23 +768,39 @@ def run_team(
     rest = [n for n in initial if n["id"] not in recon_ids]
     if recon_ids:
         execute([n for n in initial if n["id"] in recon_ids])
-        # 探索者：把侦察事实推演成攻击面假设，供团队长按假设派专家。
-        if explorer is not None and not has_flag():
-            execute([{"id": "explore", "role": explorer["id"],
-                      "task": ("基于前序侦察事实推演可能的攻击面假设清单：每条假设写明"
-                               "「假设 / 依据（引用侦察证据）/ 置信度（高/中/低）/ 建议验证的方向专家」。"),
-                      "depends_on": sorted(recon_ids), "needs_approval": False}])
         if not has_flag():
+            # 侦察后：团队长先按侦察事实派首批专家开解（不等探索者），解最可能的方向。
             summary2, nodes2 = replan(
-                "侦察与探索已完成。请根据侦察事实和探索者的攻击面假设重新规划解题节点"
-                "（替换原计划中尚未执行的部分）：按置信度从高到低派对应方向专家验证假设；"
-                "线索多或难度高时派 2~3 个不同方向的专家分别攻各自线索。最多 5 个节点。",
-                5,
+                "侦察已完成。先按侦察事实派最可能方向的专家开解（不等探索者）："
+                "按证据选 1~3 个最可能的方向专家分别攻各自线索。最多 3 个节点。",
+                3,
             )
             if nodes2:
                 rest = nodes2
                 if summary2:
                     summary = f"{summary} / 侦察后重规划：{summary2}"
+            # 探索者与首批专家并行：探索者推演完整假设，专家同步开解。
+            combined = []
+            if explorer is not None:
+                combined.append({"id": "explore", "role": explorer["id"],
+                                 "task": ("基于前序侦察事实推演可能的攻击面假设清单：每条假设写明"
+                                          "「假设 / 依据（引用侦察证据）/ 置信度（高/中/低）/ 建议验证的方向专家」。"),
+                                 "depends_on": sorted(recon_ids), "needs_approval": False})
+            combined.extend(rest)
+            if combined:
+                execute(combined)
+                rest = []
+            # 探索者完成后，团队长看假设追加派专家（覆盖首批未攻的高置信假设）。
+            if explorer is not None and not has_flag():
+                summary3, nodes3 = replan(
+                    "探索者已推演攻击面假设，首批专家也已开解。请根据探索者的假设，追加派专家"
+                    "验证首批专家未覆盖的高置信假设。最多 4 个节点。",
+                    4,
+                )
+                if nodes3:
+                    if summary3:
+                        summary = f"{summary} / 探索后追加：{summary3}"
+                    execute(nodes3)
     if not has_flag():
         execute(rest)
 
