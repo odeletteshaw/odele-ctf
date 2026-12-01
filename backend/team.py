@@ -32,17 +32,30 @@ DIRECTION_LABELS = {
 # every category expert, so they are left out of the default roster (the labels stay,
 # so a hand-made role bound to those directions still renders and routes).
 DEFAULT_EXPERT_DIRECTIONS = [d for d in DIRECTION_LABELS if d not in {"pentest", "ir"}]
+# 方向侦察员覆盖全部方向（含 pentest/ir 的侦察视角）。
+DEFAULT_RECON_DIRECTIONS = list(DIRECTION_LABELS.keys())
 
 DEFAULT_TEAM = [
     {"id": "lead", "role": "lead", "kind": "lead", "name": "团队长", "directions": [],
      "skills": LEAD_SKILLS,
      "description": "唯一接收用户命令的角色：拆解 DAG、分派扁平角色、汇总结果、提交审批"},
-    {"id": "recon", "role": "worker", "kind": "recon", "name": "信息收集员", "directions": [],
+    {"id": "recon", "role": "worker", "kind": "recon", "name": "通用侦察员", "directions": [],
      "skills": RECON_SKILLS,
-     "description": "漏洞利用前的前置侦察：枚举入口与参数、识别技术栈与框架/中间件指纹、"
-                    "摸清路由与泄露面（备份/.git/源码/注释/元数据）及防御形状（过滤器、可用对象），"
-                    "对比前端提交字段与后端接受字段挖隐藏入口。只摸清不利用，产出带原始请求/响应"
-                    "证据的事实清单与排除项，交给方向专家"},
+     "description": "大类不确定时的通用前置侦察：枚举入口与参数、识别技术栈与框架/中间件指纹、"
+                    "摸清路由与泄露面（备份/.git/源码/注释/元数据）及防御形状（过滤器、可用对象）。"
+                    "只摸清不利用，产出带原始请求/响应证据的事实清单与排除项"},
+    *[
+        {"id": f"recon-{direction}", "role": "worker", "kind": "recon",
+         "name": f"{DIRECTION_LABELS[direction]} 侦察员", "directions": [direction],
+         "skills": ["recon-method", f"tag:{direction}", "hello-ctf-skill", "hello-ctf-taxonomy"],
+         "description": f"{DIRECTION_LABELS[direction]} 方向前置侦察：只摸清不利用，"
+                        f"产出该方向的事实清单、可利用信息与排除项，交给探索者与方向专家"}
+        for direction in DEFAULT_RECON_DIRECTIONS
+    ],
+    {"id": "explorer", "role": "worker", "kind": "explorer", "name": "探索者", "directions": [],
+     "skills": ["common-method", "hello-ctf-skill", "hello-ctf-taxonomy"],
+     "description": "基于侦察事实推演攻击面假设清单（每条标注置信度与建议验证的方向专家），"
+                    "只读技能库、不碰目标、不做真正解题"},
     *[
         {"id": f"expert-{direction}", "role": "worker", "kind": "expert",
          "name": f"{DIRECTION_LABELS[direction]} 专家", "directions": [direction],
@@ -63,7 +76,7 @@ DEFAULT_TEAM = [
 LEAD_ROLE = "lead"
 WORKER_ROLE = "worker"
 VALID_ROLES = {LEAD_ROLE, WORKER_ROLE}
-VALID_KINDS = {"lead", "recon", "expert", "reporter", "custom", "worker", "harvest"}
+VALID_KINDS = {"lead", "recon", "expert", "explorer", "reporter", "custom", "worker", "harvest"}
 
 OLD_PACK_MAP = {
     "lead": "lead-method",

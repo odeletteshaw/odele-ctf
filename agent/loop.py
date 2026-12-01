@@ -165,6 +165,7 @@ def run_loop(
     flag_pattern: "re.Pattern[str] | None" = None,
     persist: bool = False,
     diagnostic: str | None = None,
+    should_stop: Callable[[], bool] | None = None,
 ) -> tuple[str, int]:
     def emit(event: dict[str, Any]) -> None:
         # Timestamp every event: transcripts can then tell "the model thought for 20
@@ -193,6 +194,9 @@ def run_loop(
     flag_verify_nudged = False
     handed_nudges = 0
     for _ in range(max_turns):
+        # 节点要求中断（如专家上报 finding）：优雅提前返回，已产出的文本照常保留。
+        if should_stop and should_stop():
+            break
         # Fold in any supervisor guidance before the model's next turn.
         if guidance and (note := guidance()):
             messages.append({"role": "user", "content": f"[Supervisor guidance] {note}"})

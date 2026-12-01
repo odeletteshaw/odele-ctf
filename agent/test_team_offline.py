@@ -75,3 +75,79 @@ o, nodes, nudges, state, nplans = run(True)
 print("B nodes", nodes, "flag", o.result.flag, "cands", o.flags, "harvest", state.get("harvest"))
 assert o.result.flag == FLAG and o.flags == [FLAG] and state.get("harvest")
 print("PASS offline team test")
+
+
+# ---- v2: explorer stage + report_finding interruption -----------------------
+def _default_team():
+    from backend.team import load_team
+    return load_team()
+
+
+def _run_with(team, plans_fn, chat_logic, tools=None):
+    plans = []
+    def complete(system, user, model=None):
+        plans.append(user)
+        return plans_fn(len(plans))
+    def chat_fn(model=None):
+        def chat(messages, schemas):
+            return chat_logic(messages[0]["content"])
+        return chat
+    T.complete = complete
+    T.chat_fn = chat_fn
+    events = []
+    o = T.run_team(tools or [Tool("run_python", "d", {"type": "object", "properties": {}},
+                                  lambda a: "out")],
+                   "sys", "题目", team=team, category="web",
+                   on_event=events.append, max_turns=3)
+    return o, events, plans
+
+
+def test_explorer_stage():
+    def plans_fn(n):
+        if n == 1:
+            return '{"summary":"先侦察","nodes":[{"id":"n1","role":"recon-web","task":"侦察"}]}'
+        if n == 2:
+            return '{"summary":"派专家","nodes":[{"id":"n2","role":"expert-web","task":"解"}]}'
+        return '{"summary":"none","nodes":[]}'
+    def chat_logic(system):
+        if "探索者" in system:
+            return msg("假设：/api.php score 疑似 SQLi（高，建议 expert-web）")
+        if "Web 专家" in system:
+            return msg("解得 " + FLAG)
+        if "侦察员" in system:
+            return msg("发现 score 字段")
+        return msg("done")
+    o, events, plans = _run_with(_default_team(), plans_fn, chat_logic)
+    nodes = [e["node"] for e in events if e.get("type") == "role" and e["status"] == "start"]
+    assert "explore" in nodes, f"explorer not scheduled: {nodes}"
+    assert o.result.flag == FLAG
+    assert any("探索者" in p or "假设" in p for p in plans), "explorer hypothesis not in replan prior"
+    print("PASS explorer stage", nodes)
+
+
+def test_report_finding_interrupt():
+    def plans_fn(n):
+        if n == 1:
+            return '{"summary":"派web专家","nodes":[{"id":"n1","role":"expert-web","task":"解"}]}'
+        if n == 2:
+            return '{"summary":"改派reverse","nodes":[{"id":"n2","role":"expert-reverse","task":"逆向"}]}'
+        return '{"summary":"none","nodes":[]}'
+    def chat_logic(system):
+        if "Web 专家" in system:
+            return msg(None, calls=[("report_finding",
+                                     {"finding": "这是前端 JS 混淆逆向题",
+                                      "evidence": "app.js 被 obfuscator.io 混淆"})])
+        if "Reverse 专家" in system:
+            return msg("解得 " + FLAG)
+        return msg("done")
+    o, events, plans = _run_with(_default_team(), plans_fn, chat_logic)
+    interrupted = any(e.get("status") == "interrupted" for e in events if e.get("type") == "role")
+    findings = [e for e in events if e.get("type") == "finding"]
+    assert interrupted, "expert not interrupted"
+    assert findings, "no finding emitted"
+    assert o.result.flag == FLAG
+    print("PASS report_finding interrupt", [f.get("text") for f in findings])
+
+
+test_explorer_stage()
+test_report_finding_interrupt()

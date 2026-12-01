@@ -138,6 +138,9 @@ LEAD_SYSTEM = """你是 CTF 团队的团队长，也是唯一直接接收用户�
   不要因为「看起来高风险」或「要提交答案」就设成 true，绝大多数题目全程无需人工审批。
   只有当某节点会**越出授权目标范围**（打非题目给定的主机）或做**不可逆的破坏性操作**
   （删除/篡改数据等）时，才标 needs_approval: true。
+- 初始计划先派侦察员摸清事实、不要一上来就派专家：按题目大类选对应方向的侦察员
+  （recon-web / recon-forensics / recon-crypto / …，大类不确定时用通用 recon）。
+  侦察后系统会自动安排探索者推演攻击面，你再据此重规划派专家验证。
 - 题目标注的方向只是起点：真实考点常跨方向（Web 题实为前端 JS 混淆逆向→reverse、
   接口里藏着加密→crypto、流量/附件→forensics）。按证据选方向专家；难题、线索多或
   方向不确定时，派 2~3 个不同方向的专家分别攻各自的线索，不要只派标注方向的一个。
@@ -336,6 +339,35 @@ def _ask_user_tool(callback, member: dict, node: dict) -> Tool:
     )
 
 
+def _report_finding_tool(on_finding: Callable[[str, str], None]) -> Tool:
+    """report_finding：专家发现疑似属于别的方向的新线索时上报；上报后团队长可中断本节点并重规划。"""
+    def handler(args: dict[str, Any]) -> str:
+        finding = str(args.get("finding") or "").strip()
+        if not finding:
+            return "Error: 'finding' is required."
+        evidence = str(args.get("evidence") or "").strip()
+        on_finding(finding, evidence)
+        return "已上报线索，团队长会评估是否中断并调整方向；你可继续当前任务。"
+
+    return Tool(
+        name="report_finding",
+        description=(
+            "发现疑似属于别的方向的新线索时上报（例如：前端 JS 混淆需要逆向、接口里藏着加密、"
+            "附件是隐写/音频/文件雕刻）。上报后团队长会评估是否中断当前节点、改派其它方向。"
+        ),
+        parameters={
+            "type": "object",
+            "properties": {
+                "finding": {"type": "string", "description": "发现的新线索 / 疑似方向"},
+                "evidence": {"type": "string", "description": "支持该线索的证据"},
+            },
+            "required": ["finding"],
+        },
+        handler=handler,
+        flag_source=False,
+    )
+
+
 def _run_node(
     tools: list[Tool],
     system: str,
@@ -352,14 +384,15 @@ def _run_node(
     flag_pattern,
     diagnostic: str | None,
     ask_user: Callable[[dict], str] | None = None,
+    should_stop: Callable[[], bool] | None = None,
 ) -> SolveResult:
     entries = resolve(member.get("skills"))
     skill_index = index(entries)
     skill_tool = role_skill_tool(entries)
     ask_tool = _ask_user_tool(ask_user, member, node)
-    if member.get("kind") == "reporter":
-        # A reporter writes; it must not keep probing the target. If the run failed,
-        # it asks the user for a writeup/hint instead of silently inventing one.
+    if member.get("kind") in ("reporter", "explorer"):
+        # A reporter writes and an explorer hypothesizes; neither may probe the target.
+        # A failed reporter asks the user for a writeup/hint instead of inventing one.
         node_tools = ([skill_tool] if skill_tool else []) + [ask_tool]
     else:
         node_tools = list(tools) + ([skill_tool] if skill_tool else []) + [ask_tool]
@@ -392,6 +425,14 @@ def _run_node(
             "输出分两类：**可利用信息**（带原始请求/响应证据）与 **排除项/负结果**"
             "（例如「/admin 404」「`_` 被 ban」）；未验证的写「未验证」。"
         )
+    if member.get("kind") == "explorer":
+        role_system += (
+            "\n\n[探索者边界] 你只推演「可能的攻击面」，不做真正解题。基于前序侦察事实，产出"
+            "攻击面假设清单：每条假设写明「假设 / 依据（引用侦察证据）/ 置信度（高/中/低）/ "
+            "建议验证的方向专家」。\n"
+            "不要用工具碰目标、不要构造利用链、不要输出 flag；你只读技能库和已有侦察结果。"
+            "假设要具体到「哪里、什么漏洞类型、为什么」，避免空泛的『可能有注入』。"
+        )
     if member.get("kind") == "reporter":
         role_system += (
             "\n\n[报告要求] 你只负责写题解，不要再发请求、跑代码或继续解题；"
@@ -413,7 +454,7 @@ def _run_node(
     final_text, calls = run_loop(
         chat, node_tools, role_system, role_user, min(max_turns, 20),
         on_event=on_event, guidance=guidance, flag_pattern=flag_pattern,
-        persist=False, diagnostic=diagnostic,
+        persist=False, diagnostic=diagnostic, should_stop=should_stop,
     )
     flags = extract_flags(final_text, flag_pattern)
     return SolveResult(flags[-1] if flags else None, final_text, calls)
@@ -511,6 +552,7 @@ def run_team(
     handed_flags: set[str] = set()
     used_roles: list[str] = []
     user_hints = False
+    findings: list[dict] = []  # 专家中途上报的新线索（report_finding）
 
     def collect_flags(*texts: Any) -> None:
         for text in texts:
@@ -541,6 +583,7 @@ def run_team(
 
     reporter = next((w for w in workers if w.get("kind") == "reporter"), None)
     harvester = next((w for w in workers if w.get("kind") == "harvest"), None)
+    explorer = next((w for w in workers if w.get("kind") == "explorer"), None)
 
     def execute(plan_nodes: list[dict], extra_context: str = "") -> None:
         nonlocal result, total_calls
@@ -605,20 +648,40 @@ def run_team(
             if extra_context:
                 context_text = f"{USER_HINT_HEADER}\n{extra_context}\n\n{context_text}"
 
+            # 专家节点挂 report_finding：发现新方向线索可上报并中断，团队长据此重规划。
+            node_tools = tools
+            should_stop = None
+            holder: dict[str, Any] = {}
+            if member.get("kind") == "expert":
+                def on_finding(finding: str, evidence: str,
+                               _holder=holder, _node=node) -> None:
+                    _holder["finding"] = finding
+                    _holder["evidence"] = evidence
+                    _holder["stop"] = True
+                    findings.append({"node": _node["id"], "finding": finding,
+                                     "evidence": evidence})
+                    raw_emit({"type": "finding", "node": _node["id"],
+                              "text": finding, "evidence": evidence})
+                node_tools = list(tools) + [_report_finding_tool(on_finding)]
+                should_stop = lambda _holder=holder: bool(_holder.get("stop"))
+
             node_result = _run_node(
-                tools, system, user,
+                node_tools, system, user,
                 member=member, node=node, context_text=context_text,
                 plan_summary=summary,
                 model=model, max_turns=max_turns, on_event=node_sink,
                 guidance=guidance, flag_pattern=flag_pattern, diagnostic=diagnostic,
-                ask_user=ask_user,
+                ask_user=ask_user, should_stop=should_stop,
             )
             total_calls += node_result.tool_calls
             outputs[node["id"]] = node_result.final_text
             traces[node["id"]] = list(node_events)
             collect_events(node_events)
             collect_flags(node_result.final_text)
-            role_event(member, node["id"], "end", _summary_text(node_result.final_text))
+            if holder.get("stop"):
+                role_event(member, node["id"], "interrupted", "发现新线索，上报后中断")
+            else:
+                role_event(member, node["id"], "end", _summary_text(node_result.final_text))
             raw_emit({"type": "message", "from": member.get("name") or member.get("id"),
                       "to": "团队", "kind": "result", "node": node["id"],
                       "text": _clip_text(node_result.final_text)})
@@ -635,6 +698,13 @@ def run_team(
             f"### {nid}\n{outputs[nid][:1500]}\n{_render_trace(traces.get(nid, []), 2500)}"
             for nid in outputs
         )
+        if findings:
+            finding_text = "\n".join(
+                f"- 节点 {f['node']}: {f['finding']}"
+                + (f"（证据：{f['evidence']}）" if f.get("evidence") else "")
+                for f in findings
+            )
+            prior = (prior + "\n\n" if prior else "") + "### 专家中途上报的新线索\n" + finding_text
         text = complete(
             LEAD_SYSTEM + (f"\n\n[你的技能包]\n{lead_brief}" if lead_brief else ""),
             lead_user + f"\n\n原计划：{summary}\n\n已完成节点（id 可在 depends_on 中引用，"
@@ -665,11 +735,17 @@ def run_team(
     rest = [n for n in initial if n["id"] not in recon_ids]
     if recon_ids:
         execute([n for n in initial if n["id"] in recon_ids])
+        # 探索者：把侦察事实推演成攻击面假设，供团队长按假设派专家。
+        if explorer is not None and not has_flag():
+            execute([{"id": "explore", "role": explorer["id"],
+                      "task": ("基于前序侦察事实推演可能的攻击面假设清单：每条假设写明"
+                               "「假设 / 依据（引用侦察证据）/ 置信度（高/中/低）/ 建议验证的方向专家」。"),
+                      "depends_on": sorted(recon_ids), "needs_approval": False}])
         if not has_flag():
             summary2, nodes2 = replan(
-                "侦察已完成。请根据侦察事实重新规划后续解题节点（替换原计划中尚未执行的部分）："
-                "判断真实考点属于哪些方向，按证据派对应方向专家；线索多或难度高时派 2~3 个不同"
-                "方向的专家分别攻各自线索，必要时让后一个专家依赖前一个的结果接力。最多 5 个节点。",
+                "侦察与探索已完成。请根据侦察事实和探索者的攻击面假设重新规划解题节点"
+                "（替换原计划中尚未执行的部分）：按置信度从高到低派对应方向专家验证假设；"
+                "线索多或难度高时派 2~3 个不同方向的专家分别攻各自线索。最多 5 个节点。",
                 5,
             )
             if nodes2:
