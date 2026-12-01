@@ -277,12 +277,27 @@ class Controller:
     def step(self) -> None:
         try:
             self.manager.drain_all()
+            self._check_target_gone()
             self._drain_retry_queue()
             self._check_retry_submits()
             self._autosolve_step()
         except Exception:
             import traceback
             traceback.print_exc()
+
+    def _check_target_gone(self) -> None:
+        """实例失效（工具响应里出现 'target not found'）时，自动重新启动环境并重跑。"""
+        for s in self.manager.sessions:
+            if s.state.get("error") != "TARGET_NOT_FOUND":
+                continue
+            retries = s.state.get("target_gone_retries", 0)
+            if retries >= 2:
+                continue
+            s.state["target_gone_retries"] = retries + 1
+            s.state["error"] = None
+            self.manager.save()
+            print(f"[target_gone] {s.title} 实例失效，自动重连（第 {retries + 1} 次）")
+            self.retry_session(s.id)
 
     def shutdown(self) -> None:
         self.stop_autosolve()

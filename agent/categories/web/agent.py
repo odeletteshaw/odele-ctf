@@ -28,15 +28,20 @@ from agent.tools.http import (  # noqa: E402
 from agent.tools.knowledge import knowledge_tool  # noqa: E402
 from agent.tools.phar import phar_tool  # noqa: E402
 from agent.tools.sandbox import python_tool  # noqa: E402
+from agent.tools.tcp import tcp_tool  # noqa: E402
 
 SYSTEM_PROMPT = """You are an expert web penetration tester solving a CTF challenge.
-You have six tools:
+You have seven tools:
 - http_request: send ONE HTTP request to the challenge target and read the full response.
 - http_batch: send up to 60 HTTP requests in one call (one compact line each) to fuzz or
   brute-force many candidate paths/params at once; follow up on hits with http_request.
 - download_file: download a file from the target to a persistent workspace as RAW BYTES.
   Use this for binary files (zip backups, images, ...) — http_request returns text and would
   mangle them. Then read the saved file with run_python.
+- tcp_request: open a RAW TCP/TLS connection to a target and read its raw response (a banner
+  or non-HTTP protocol). Use it when http_request errors with "no response line received" or
+  when a port replies with something that isn't HTTP — e.g. a tcp-ctf2:9999 endpoint that
+  sends an ASCII-art banner. This is how you read whether an instance is actually alive.
 - run_python: runs Python offline (no network) for computation — encoding, hashing,
   HMAC, signing or forging tokens, brute-forcing a weak secret, breaking a cipher. It runs
   in the SAME persistent workspace download_file writes into, so it can read those files
@@ -153,8 +158,8 @@ def web_tools(target: str, client: httpx.Client, workdir: Path | None = None) ->
     prompt's tool list is always accurate. With a `workdir`, download_file and
     run_python share one persistent workspace."""
     return [http_tool(target, client), http_batch_tool(target, client),
-            download_tool([target], client, workdir), python_tool(workdir), phar_tool(),
-            knowledge_tool("web")]
+            download_tool([target], client, workdir), tcp_tool([target]),
+            python_tool(workdir), phar_tool(), knowledge_tool("web")]
 
 
 def web_tools_multi(
@@ -166,8 +171,8 @@ def web_tools_multi(
     a phar generator for phar deserialization, and search_knowledge for on-demand technique
     retrieval."""
     return [multi_http_tool(urls, client), multi_http_batch_tool(urls, client),
-            download_tool(urls, client, workdir), python_tool(workdir), phar_tool(),
-            knowledge_tool("web")]
+            download_tool(urls, client, workdir), tcp_tool(urls),
+            python_tool(workdir), phar_tool(), knowledge_tool("web")]
 
 
 def solve_web(

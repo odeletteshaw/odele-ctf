@@ -114,7 +114,14 @@ def format_response(response: httpx.Response) -> str:
     body = response.text
     if len(body) > MAX_RESPONSE_CHARS:
         body = body[:MAX_RESPONSE_CHARS] + f"\n[truncated, {len(response.text)} chars total]"
-    return f"HTTP {response.status_code}\n{headers}\n\n{body}"
+    text = f"HTTP {response.status_code}\n{headers}\n\n{body}"
+    # 实例失效：CTF2 容器过期后网关回 "Target not found"，继续试 payload 只是空耗。
+    if "target not found" in body.lower():
+        text += (
+            "\n\n[注意] 响应里出现 'Target not found'：这个容器实例已失效/不在运行。"
+            "不要继续在这上面试 payload——先重新启动环境（或请用户重开题目），再重连。"
+        )
+    return text
 
 
 def _body_fingerprint(args: dict[str, Any]) -> str:

@@ -20,9 +20,18 @@ from agent.team import run_team  # noqa: E402
 def worker_main(spec: dict[str, Any], events_q: Any, guidance_q: Any,
                 approvals_q: Any = None, replies_q: Any = None) -> None:
     events_log: list[dict[str, Any]] = []
+    target_gone = False
 
     def on_event(event: dict[str, Any]) -> None:
+        nonlocal target_gone
         events_log.append(event)
+        # 实例失效：工具响应里出现 "target not found" 时，发一个错误状态让 controller
+        # 重新启动环境（而不是让 agent 在死实例上空耗到回合耗尽）。
+        if (not target_gone
+                and event.get("type") == "tool_result"
+                and "target not found" in str(event.get("output", "")).lower()):
+            target_gone = True
+            events_q.put({"type": "status", "status": "error", "error": "TARGET_NOT_FOUND"})
         events_q.put(event)
 
     def guidance() -> str | None:
