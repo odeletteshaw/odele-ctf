@@ -74,15 +74,22 @@ function MessageBubble({ m, onReply }) {
           border: '1px solid',
           borderColor: targeted ? colorFor(m.to) : 'divider',
           boxShadow: targeted ? `inset 3px 0 0 ${colorFor(m.to)}` : 'none',
+          fontSize: 14, lineHeight: 1.6, wordBreak: 'break-word',
+          '& p': { m: 0, mb: 0.5, whiteSpace: 'pre-wrap' },
+          '& h1, & h2, & h3': { fontSize: 14, fontWeight: 700, m: 0, mt: 0.75, mb: 0.25 },
+          '& pre': { bgcolor: 'rgba(0,0,0,0.35)', p: 1, borderRadius: 1, overflow: 'auto', fontSize: 12, my: 0.5 },
+          '& code': { fontFamily: 'Menlo,monospace', fontSize: '0.9em' },
+          '& ul, & ol': { pl: 2.5, m: 0, mb: 0.5 },
+          '& blockquote': { borderLeft: '3px solid', borderColor: 'primary.main', ml: 0, pl: 1.5, color: 'text.secondary', my: 0.5 },
+          '& table': { borderCollapse: 'collapse', my: 0.5 },
+          '& th, & td': { border: '1px solid', borderColor: 'divider', px: 1, py: 0.25 },
         }}>
           {targeted && (
             <Typography variant="caption" sx={{ display: 'block', mb: 0.35, color: colorFor(m.to), fontWeight: 600 }}>
               任务分派给 {m.to}
             </Typography>
           )}
-          <Typography variant="body2" sx={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
-            {m.text}
-          </Typography>
+          <ReactMarkdown remarkPlugins={[remarkGfm]}>{m.text}</ReactMarkdown>
         </Box>
       </Box>
     </Stack>

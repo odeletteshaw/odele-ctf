@@ -621,7 +621,7 @@ def run_team(
             role_event(member, node["id"], "end", _summary_text(node_result.final_text))
             raw_emit({"type": "message", "from": member.get("name") or member.get("id"),
                       "to": "团队", "kind": "result", "node": node["id"],
-                      "text": _summary_text(node_result.final_text, 800)})
+                      "text": _clip_text(node_result.final_text)})
             if credible(node_result.flag) and not has_flag():
                 result = node_result
 
@@ -766,3 +766,11 @@ def run_team(
 
 def _summary_text(text: str, limit: int = 400) -> str:
     return " ".join((text or "").split())[:limit]
+
+
+def _clip_text(text: str, limit: int = 3000) -> str:
+    """截断长文本，但保留空白（换行/缩进），markdown 才能正确渲染。"""
+    text = (text or "").strip()
+    if len(text) <= limit:
+        return text
+    return text[:limit] + "\n\n…[已截断]"
