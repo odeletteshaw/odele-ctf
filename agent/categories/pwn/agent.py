@@ -20,6 +20,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 from agent.loop import SolveResult, Tool, solve  # noqa: E402
 from agent.categories.pwn.process import Process  # noqa: E402
 from agent.tools.process import process_tool  # noqa: E402
+from agent.tools.pwn_bin import disassemble_tool, run_binary_tool, send_input_tool  # noqa: E402
 from agent.tools.sandbox import python_tool  # noqa: E402
 
 SYSTEM_PROMPT = """You are solving a binary-exploitation (pwn) CTF challenge against a target
@@ -45,6 +46,36 @@ def pwn_tools(proc: Process) -> list[Tool]:
 def solve_pwn(proc: Process, description: str, model: str | None = None,
               max_turns: int = 30, on_event=None) -> SolveResult:
     return solve(pwn_tools(proc), SYSTEM_PROMPT, description, model=model,
+                 max_turns=max_turns, on_event=on_event)
+
+
+REAL_SYSTEM_PROMPT = """You are solving a binary-exploitation (pwn) CTF challenge against a REAL
+x86_64 Linux binary (compiled -no-pie, no stack protector). Your tools:
+- disassemble: dump the binary's x86_64 instructions and section bytes (objdump). Find the
+  win() function's address and any `ret` gadget addresses here.
+- run_binary: run the binary in the sandbox with optional stdin (text); read what it prints.
+- send_input(hex | text): deliver a payload (use 'hex' for packed addresses / NUL bytes).
+- run_python: compute the overflow offset, pack addresses little-endian (struct.pack('<Q', addr)).
+
+Typical flow: disassemble to find win()'s address and the buffer/stack layout; compute padding
+(buffer size + 8 for the saved rbp on x86_64); pack the address; send_input the payload. On
+x86_64, if jumping to win crashes on an aligned SSE instruction (e.g. movaps in printf/getenv),
+insert a `ret` gadget before win to re-align the stack (payload = padding + p64(ret) + p64(win)).
+
+The flag is printed by win() via the FLAG environment variable. Flags look like flag{...}.
+When the target prints the flag, end your final message with it on its own line."""
+
+
+def real_pwn_tools(target) -> list[Tool]:
+    return [disassemble_tool(target.binary),
+            run_binary_tool(target.binary, target.env()),
+            send_input_tool(target.binary, target.env()),
+            python_tool()]
+
+
+def solve_real_pwn(target, description: str, model: str | None = None,
+                   max_turns: int = 30, on_event=None) -> SolveResult:
+    return solve(real_pwn_tools(target), REAL_SYSTEM_PROMPT, description, model=model,
                  max_turns=max_turns, on_event=on_event)
 
 

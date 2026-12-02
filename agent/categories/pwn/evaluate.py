@@ -10,8 +10,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
 from agent.evaluate import benchmark  # noqa: E402
-from agent.categories.pwn.agent import solve_pwn  # noqa: E402
-from agent.categories.pwn.challenges import canary_bypass, format_leak, integer_overflow, off_by_one, overflow_auth, ret2win, shellcode, use_after_free  # noqa: E402
+from agent.categories.pwn.agent import solve_pwn, solve_real_pwn  # noqa: E402
+from agent.categories.pwn.challenges import canary_bypass, format_leak, integer_overflow, off_by_one, overflow_auth, real_ret2win, ret2win, shellcode, use_after_free  # noqa: E402
 
 CHALLENGES = {
     "overflow_auth": overflow_auth,
@@ -22,6 +22,7 @@ CHALLENGES = {
     "shellcode": shellcode,
     "use_after_free": use_after_free,
     "off_by_one": off_by_one,
+    "real_ret2win": real_ret2win,
 }
 
 
@@ -29,9 +30,18 @@ def _make(module, flag):
     return module.make(flag)
 
 
-def _solve(proc, description, on_event=None):
-    return solve_pwn(proc, description, on_event=on_event)
+def _solve(target, description, on_event=None):
+    # Real-binary targets (PwnTarget) have a .binary; simulated targets are Process objects.
+    if hasattr(target, "binary"):
+        return solve_real_pwn(target, description, on_event=on_event)
+    return solve_pwn(target, description, on_event=on_event)
+
+
+def _cleanup(target):
+    cleanup = getattr(target, "cleanup", None)
+    if cleanup:
+        cleanup()
 
 
 if __name__ == "__main__":
-    benchmark(CHALLENGES, sys.argv[1:], make=_make, solve=_solve)
+    benchmark(CHALLENGES, sys.argv[1:], make=_make, solve=_solve, cleanup=_cleanup)

@@ -1,0 +1,126 @@
+"""pwn category's docker-backed binary tools: run and send-input against an x86_64 Linux ELF.
+
+The binary is compiled for x86_64 (see pwn/challenges/_common.py), which the arm64 host can't
+execute directly — so every run goes through `docker run` in the Colima x86_64 VM. disassemble
+stays host-side: the host's objdump can disassemble an x86_64 ELF.
+"""
+
+import subprocess
+from pathlib import Path
+from typing import Any
+
+from agent.loop import Tool
+
+RUNNER_IMAGE = "alpine:latest"
+BUILDER_IMAGE = "pwn-builder:latest"
+MAX_OUTPUT = 20_000
+
+
+def disassemble_x64(binary: Path) -> str:
+    """Disassemble the x86_64 ELF with GNU objdump (inside the container) — the host's
+    llvm-objdump renders symbols as `<_win>` and drops the disassembly under `-s`."""
+    proc = subprocess.run(
+        ["docker", "run", "--rm", "-v", f"{binary.parent}:/work",
+         "--platform", "linux/amd64", "-w", "/work", BUILDER_IMAGE,
+         "objdump", "-d", f"/work/{binary.name}"],
+        capture_output=True, text=True, timeout=60,
+    )
+    out = proc.stdout
+    if proc.stderr:
+        out += ("\n" if out else "") + "[stderr]\n" + proc.stderr
+    if len(out) > MAX_OUTPUT:
+        out = out[:MAX_OUTPUT] + f"\n[truncated, {len(out)} chars]"
+    return out
+
+
+def disassemble_tool(binary: Path) -> Tool:
+    return Tool(
+        name="disassemble",
+        description=(
+            "Disassemble the target x86_64 binary (GNU objdump -d): x86_64 instructions. "
+            "Find the address of win() and any `ret` gadget (a `c3` byte) here."
+        ),
+        parameters={"type": "object", "properties": {}},
+        handler=lambda _args: disassemble_x64(binary),
+    )
+
+
+def run_x64(binary: Path, stdin: bytes = b"", env: dict[str, str] | None = None,
+            timeout: int = 30) -> str:
+    """Run the x86_64 binary in a container with the given raw stdin and extra env, and
+    render stdout/stderr/exit code as text."""
+    cmd = ["docker", "run", "--rm", "-i", "-v", f"{binary.parent}:/work",
+           "--platform", "linux/amd64", "-w", "/work"]
+    if env:
+        for k, v in env.items():
+            cmd += ["-e", f"{k}={v}"]
+    cmd += [RUNNER_IMAGE, f"/work/{binary.name}"]
+    try:
+        proc = subprocess.run(cmd, input=stdin, capture_output=True, timeout=timeout)
+    except subprocess.TimeoutExpired:
+        return f"[timed out after {timeout}s]"
+    out = proc.stdout.decode("utf-8", "replace")
+    err = proc.stderr.decode("utf-8", "replace")
+    text = out
+    if err:
+        text += ("\n" if text else "") + "[stderr]\n" + err
+    if len(text) > MAX_OUTPUT:
+        text = text[:MAX_OUTPUT] + f"\n[truncated, {len(text)} chars]"
+    return f"[exit {proc.returncode}]\n{text}" if text.strip() else f"[exit {proc.returncode}, no output]"
+
+
+def run_binary_tool(binary: Path, env: dict[str, str] | None = None) -> Tool:
+    def handler(args: dict[str, Any]) -> str:
+        stdin = str(args.get("stdin", "")).encode()
+        return run_x64(binary, stdin=stdin, env=env)
+
+    return Tool(
+        name="run_binary",
+        description=(
+            "Run the target binary in the x86_64 sandbox and return its stdout/stderr/exit "
+            "code. Pass 'stdin' (text) and/or 'args' (command-line arguments). Use it to see "
+            "what the program prints for a given input."
+        ),
+        parameters={
+            "type": "object",
+            "properties": {
+                "stdin": {"type": "string", "description": "Text fed to standard input."},
+            },
+        },
+        handler=handler,
+        repeat_key=lambda args: [str(args.get("stdin", ""))],
+    )
+
+
+def send_input_tool(binary: Path, env: dict[str, str] | None = None) -> Tool:
+    def handler(args: dict[str, Any]) -> str:
+        data = None
+        if args.get("hex"):
+            try:
+                data = bytes.fromhex("".join(str(args["hex"]).split()))
+            except ValueError as error:
+                return f"Error: hex was not valid: {error}"
+        else:
+            data = str(args.get("text", "")).encode()
+        if len(data) > 4096:
+            return f"Error: payload too large ({len(data)} > 4096 bytes)."
+        return run_x64(binary, stdin=data, env=env)
+
+    return Tool(
+        name="send_input",
+        description=(
+            "Deliver a payload to the target binary (in the x86_64 sandbox) and return its "
+            "output. Provide the payload as 'hex' (hex-encoded bytes — best for packed "
+            "addresses and NUL bytes) or as 'text'. Compute offsets/addresses with run_python, "
+            "then send the hex."
+        ),
+        parameters={
+            "type": "object",
+            "properties": {
+                "hex": {"type": "string", "description": "Hex-encoded payload bytes."},
+                "text": {"type": "string", "description": "UTF-8 payload (alternative to hex)."},
+            },
+        },
+        handler=handler,
+        repeat_key=lambda args: [str(args.get("hex", "")), str(args.get("text", ""))],
+    )

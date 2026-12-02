@@ -3,3 +3,7 @@ __pycache__/
 *.pyc
 .env
 .DS_Store
+
+# pwn x86_64 build/run temp dirs
+.pwn-tmp/
+.pwn-runs/
