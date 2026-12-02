@@ -13,7 +13,8 @@ import time
 from backend.platform import PlatformClient, PlatformError
 
 # platform category string -> our custom direction (build_task supports these).
-SUPPORTED = {"WEB": "web", "CRYPTO": "crypto", "MISC": "misc", "FORENSICS": "forensics"}
+SUPPORTED = {"WEB": "web", "CRYPTO": "crypto", "MISC": "misc", "FORENSICS": "forensics",
+             "PWN": "pwn", "REVERSE": "reverse"}
 
 # our custom direction -> platform category string (reverse of SUPPORTED), for filtering
 # next-challenges by category so each direction only fetches its own challenges.

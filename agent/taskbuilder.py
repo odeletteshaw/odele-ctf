@@ -167,6 +167,39 @@ def _custom(spec: dict[str, Any]) -> Built:
         user = f"{attachment_block}Challenge description: {description or '(none given)'}"
         return None, tools, _system_with_techniques(system, "forensics"), user, cleanup_workdir
 
+    if direction in ("pwn", "reverse"):
+        pwn_bin = importlib.import_module("agent.tools.pwn_bin")
+        agent = importlib.import_module(f"agent.categories.{direction}.agent")
+        # 二进制附件复制到项目根（Colima 只挂载 /Users，/var/folders 对容器不可见），
+        # 找到 ELF 后交给 pwn_bin 的 docker 工具（disassemble/run_binary/send_input）。
+        run_root = Path(__file__).resolve().parent.parent / ".pwn-runs"
+        run_root.mkdir(exist_ok=True)
+        pwndir = Path(tempfile.mkdtemp(prefix="ctf-pwn-", dir=run_root))
+        binary: Path | None = None
+        if workdir is not None:
+            for p in sorted(workdir.iterdir()):
+                if not p.is_file():
+                    continue
+                dest = pwndir / p.name
+                shutil.copy(p, dest)
+                if binary is None and p.read_bytes()[:4] == b"\x7fELF":
+                    binary = dest
+        tools = [python_tool(pwndir)]
+        system = agent.SYSTEM_PROMPT
+        if binary is not None:
+            tools = [pwn_bin.disassemble_tool(binary), pwn_bin.run_binary_tool(binary),
+                     python_tool(pwndir)]
+            if direction == "pwn":
+                tools.insert(2, pwn_bin.send_input_tool(binary))
+                system = agent.REAL_SYSTEM_PROMPT
+        user = f"{attachment_block}Challenge description: {description or '(none given)'}"
+
+        def cleanup_pwn() -> None:
+            shutil.rmtree(pwndir, ignore_errors=True)
+            cleanup_workdir()
+
+        return None, tools, system, user, cleanup_pwn
+
     raise ValueError(f"unsupported custom direction: {direction}")
 
 

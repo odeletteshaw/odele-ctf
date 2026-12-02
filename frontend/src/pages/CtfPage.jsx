@@ -26,7 +26,7 @@ const STATUS = {
   idle: { label: '待命', color: 'default' },
 }
 const FAILED = ['done', 'failed', 'error', 'cancelled']
-const DIRS = ['web', 'crypto', 'misc', 'forensics']
+const DIRS = ['web', 'crypto', 'misc', 'forensics', 'pwn', 'reverse']
 
 export default function CtfPage() {
   const [sessions, setSessions] = useState([])
