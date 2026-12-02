@@ -28,6 +28,7 @@ class Controller:
         self._retry_submits: dict[int, dict] = {}
         self._version = 0
         self._listeners: list[Callable[[], None]] = []
+        self._target_gone_retries: dict[int, int] = {}
         self._cleanup_stale_envs()
 
     # ---- change notification ---------------------------------------------
@@ -290,13 +291,15 @@ class Controller:
         for s in self.manager.sessions:
             if s.state.get("error") != "TARGET_NOT_FOUND":
                 continue
-            retries = s.state.get("target_gone_retries", 0)
+            retries = self._target_gone_retries.get(s.id, 0)
             if retries >= 2:
                 continue
-            s.state["target_gone_retries"] = retries + 1
+            self._target_gone_retries[s.id] = retries + 1
             s.state["error"] = None
             self.manager.save()
             print(f"[target_gone] {s.title} 实例失效，自动重连（第 {retries + 1} 次）")
+            # 先清理旧环境，避免「重连→新环境→又失效→泄漏」累积占满配额。
+            self._cleanup_session_env(s)
             self.retry_session(s.id)
 
     def shutdown(self) -> None:
