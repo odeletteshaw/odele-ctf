@@ -438,6 +438,7 @@ class Controller:
                 session.state["status"] = "solved"
                 session.state["flag"] = accepted
                 session.state["done"] = True
+                session.state["error"] = None  # 清掉之前失败轮残留的失败原因
                 self.manager.save()
                 self._bump()
                 self._remember(session)
@@ -613,6 +614,7 @@ class Controller:
             if session is not None:
                 session.state["status"] = "solved"
                 session.state["flag"] = accepted
+                session.state["error"] = None  # 清掉之前失败轮残留的失败原因
             self._remember(session)
         elif already_solved and session is not None:
             self._mark_already_solved(session, flag or (candidates[0] if candidates else None))
@@ -646,6 +648,7 @@ class Controller:
         session.state["status"] = "solved"
         session.state["flag"] = flag
         session.state["done"] = True
+        session.state["error"] = None  # 清掉之前失败轮残留的失败原因
         session.state.setdefault("messages", []).append({
             "from": "平台", "to": "团队", "kind": "submit", "text": "平台显示该题此前已解（ALREADY_SOLVED），无法单独校验本次 flag；已停止继续提交其它候选",
         })
