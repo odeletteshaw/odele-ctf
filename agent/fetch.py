@@ -28,31 +28,12 @@ def _download(url: str, dest: Path) -> str:
     return str(path)
 
 
-def fetch_challenge(token: str, category: str, workdir: Path,
-                    ctx: dict[str, Any] | None = None) -> dict[str, Any]:
-    """Run the ctf2 play loop for one token + direction, filling the shared challenge_ctx.
-
-    `ctx` is the mutable dict built by taskbuilder (its `targets` list is what the experts'
-    tools read), so this fills it in place rather than returning a fresh dict.
-    """
-    client = get_client(token)
-
+def _fetch_with_client(client, category: str, workdir: Path, ctx: dict[str, Any]) -> dict[str, Any]:
     def call(tool: str, args: dict) -> dict:
         try:
             return client.call(tool, args)
         except McpError as e:
             return {"_error": e.code, "_message": e.message}
-
-    if ctx is None:
-        ctx = {"targets": [], "attachments": [], "challenge_id": None, "ground_id": None,
-               "name": None, "description": "", "token_busy": False, "error": None}
-
-    who = call("ctf2_agent_whoami", {})
-    quotas = who.get("quotas") or {}
-    ctx["token_busy"] = (
-        quotas.get("active_environments", 0) >= quotas.get("max_environments", 1)
-    )
-    ctx["agent_name"] = (who.get("agent") or {}).get("name")
 
     if ctx.get("challenge_id") and ctx.get("ground_id"):
         # retry 原题：跳过 next_challenges，直接用保存的题目 id 重新开环境。
@@ -112,6 +93,45 @@ def fetch_challenge(token: str, category: str, workdir: Path,
             time.sleep(5)
 
     return ctx
+
+
+def fetch_challenge(token: str, category: str, workdir: Path,
+                    ctx: dict[str, Any] | None = None,
+                    alt_tokens: list[str] | None = None) -> dict[str, Any]:
+    """Run the ctf2 play loop for one token + direction, filling the shared challenge_ctx.
+
+    当前 token 环境配额满时，自动换成 alt_tokens 里的空闲 token（避免「提示换 token
+    却不真换」）。ctx["token"] 记下实际用的 token，后续提交/释放都用它。
+    """
+    if ctx is None:
+        ctx = {"targets": [], "attachments": [], "challenge_id": None, "ground_id": None,
+               "name": None, "description": "", "token_busy": False, "error": None}
+
+    client = get_client(token)
+    who = client.call("ctf2_agent_whoami", {})
+    quotas = who.get("quotas") or {}
+    chosen = token
+    # 配额满 → 换 alt_tokens 里第一个空闲的 token。
+    if quotas.get("active_environments", 0) >= quotas.get("max_environments", 1):
+        for alt in (alt_tokens or []):
+            if alt == token:
+                continue
+            alt_client = get_client(alt)
+            try:
+                alt_who = alt_client.call("ctf2_agent_whoami", {})
+            except Exception:
+                continue
+            alt_q = alt_who.get("quotas") or {}
+            if alt_q.get("active_environments", 0) < alt_q.get("max_environments", 1):
+                chosen, client, who, quotas = alt, alt_client, alt_who, alt_q
+                break
+    ctx["token_busy"] = (
+        quotas.get("active_environments", 0) >= quotas.get("max_environments", 1)
+    )
+    ctx["agent_name"] = (who.get("agent") or {}).get("name")
+    ctx["token"] = chosen  # 实际用的 token，提交/释放跟着它走
+
+    return _fetch_with_client(client, category, workdir, ctx)
 
 
 def release_environment(token: str, ground_id: str, challenge_id: str) -> bool:

@@ -112,6 +112,7 @@ def worker_main(spec: dict[str, Any], events_q: Any, guidance_q: Any,
                 approve=approve_request, ask_user=ask_user_callback,
                 ctf2_token=spec.get("ctf2_token"),
                 challenge_ctx=challenge_ctx,
+                alt_tokens=spec.get("tokens"),
             )
             result = outcome.result
             report = outcome.report

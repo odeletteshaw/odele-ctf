@@ -522,6 +522,7 @@ class Controller:
                 "kind": "custom",
                 "category": slot["direction"],
                 "ctf2_token": slot["token"],
+                "tokens": list(slot.get("tokens") or []),   # 备用 token（配额满时换）
                 "token_index": slot["token_index"],
                 "team": load_team(),
                 "description": f"用指定 token 打 {slot['direction']} 方向的题（ctf2 角色拿题/开环境/提交）",

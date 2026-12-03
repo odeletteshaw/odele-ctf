@@ -499,6 +499,7 @@ def run_team(
     ask_user: Callable[[dict], str] | None = None,
     ctf2_token: str | None = None,
     challenge_ctx: dict | None = None,
+    alt_tokens: list[str] | None = None,
 ) -> TeamOutcome:
     raw_emit = on_event or (lambda event: None)
     timeline: list[dict[str, Any]] = []
@@ -546,7 +547,7 @@ def run_team(
         role_event(ctf2, "fetch", "start", "拿题 + 开环境")
         _ctx = challenge_ctx or {}
         _workdir = _P(_ctx.get("workdir")) if _ctx.get("workdir") else _P(tempfile.mkdtemp())
-        fetch_challenge(ctf2_token, category, _workdir, _ctx)
+        fetch_challenge(ctf2_token, category, _workdir, _ctx, alt_tokens=alt_tokens)
         c = _ctx
         if c.get("error") or not c.get("challenge_id"):
             # 拿题失败：团队长不继续安排任务，直接收尾。
@@ -956,6 +957,7 @@ def run_team(
 
         role_event(ctf2, "submit", "start", "提交 flag")
         _ctx = challenge_ctx or {}
+        _actual_token = _ctx.get("token") or ctf2_token  # 拿题时可能换了空闲 token
         gid, cid = _ctx.get("ground_id"), _ctx.get("challenge_id")
         _flags: list[str] = []
         for f in ([result.flag] if result and result.flag else []) + ordered_flags:
@@ -964,7 +966,7 @@ def run_team(
         submit_result: dict[str, Any] = {"accepted": False, "tried": _flags}
         if gid and cid and _flags:
             for f in _flags:
-                r = submit_challenge(ctf2_token, gid, cid, f)
+                r = submit_challenge(_actual_token, gid, cid, f)
                 submit_result = {**r, "tried": _flags, "flag": f}
                 if r.get("accepted"):
                     break
@@ -978,8 +980,9 @@ def run_team(
     if ctf2 is not None and ctf2_token is not None and challenge_ctx:
         from agent.fetch import release_environment
         _gid, _cid = challenge_ctx.get("ground_id"), challenge_ctx.get("challenge_id")
+        _rel_token = challenge_ctx.get("token") or ctf2_token
         if _gid and _cid:
-            release_environment(ctf2_token, _gid, _cid)
+            release_environment(_rel_token, _gid, _cid)
 
     if result is None:
         result = SolveResult(None, "\n\n".join(outputs.values()), total_calls)
