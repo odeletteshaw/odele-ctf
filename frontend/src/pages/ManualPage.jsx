@@ -102,7 +102,8 @@ export default function ManualPage() {
             </Typography>
             <TextField select fullWidth size="small" label="方向" value={direction}
               onChange={(e) => setDirection(e.target.value)} sx={{ mb: 1.5 }}>
-              {['web', 'crypto', 'forensics', 'cloud', 'blockchain', 'ics', 'iot']
+              {['web', 'crypto', 'misc', 'forensics', 'pwn', 'reverse', 'ai',
+                'cloud', 'blockchain', 'ics', 'iot', 'ir', 'pentest']
                 .map((d) => <MenuItem key={d} value={d}>{d}</MenuItem>)}
             </TextField>
             <TextField fullWidth size="small" multiline minRows={2} label="目标 URL（web 必填，每行一个）"
