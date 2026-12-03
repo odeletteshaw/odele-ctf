@@ -75,13 +75,27 @@ def _fetch_with_client(client, category: str, workdir: Path, ctx: dict[str, Any]
 
     # 容器环境：启动并轮询 access_url。
     if ch.get("has_container"):
-        call("ctf2_start_challenge_environment",
-             {"practice_ground_id": ctx["ground_id"], "challenge_id": ctx["challenge_id"]})
+        # start_environment 可能撞限流/瞬时错误，重试几次并检查结果。
+        start_ok = False
+        for _ in range(3):
+            start_resp = call("ctf2_start_challenge_environment",
+                              {"practice_ground_id": ctx["ground_id"],
+                               "challenge_id": ctx["challenge_id"]})
+            if not start_resp.get("_error"):
+                start_ok = True
+                break
+            time.sleep(5)
+        if not start_ok:
+            ctx["error"] = f"开环境失败：{start_resp.get('_message') or start_resp.get('_error')}"
+            return ctx
         for _ in range(24):
             env_resp = call("ctf2_get_environment",
                             {"practice_ground_id": ctx["ground_id"],
                              "challenge_id": ctx["challenge_id"]})
             env = env_resp.get("environment", env_resp)  # 兼容嵌套 {"environment": {...}}
+            if env.get("_error"):
+                time.sleep(5)
+                continue
             if env.get("access_ready"):
                 if env.get("access_url"):
                     ctx["targets"].append(env["access_url"])
@@ -91,6 +105,8 @@ def _fetch_with_client(client, category: str, workdir: Path, ctx: dict[str, Any]
                         ctx["targets"].append(u)
                 break
             time.sleep(5)
+        if not ctx["targets"]:
+            ctx["error"] = "环境启动超时（120 秒内未 access_ready）"
 
     return ctx
 
