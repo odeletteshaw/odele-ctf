@@ -71,12 +71,16 @@ DEFAULT_TEAM = [
     {"id": "reporter", "role": "worker", "kind": "reporter", "name": "报告收集员",
      "directions": [], "skills": ["reporter-method"],
      "description": "整理题解与团队复盘：分工、关键发现、利用链、成败原因"},
+    {"id": "ctf2", "role": "worker", "kind": "ctf2", "name": "CTF2 平台", "directions": [],
+     "skills": [],
+     "description": "CTF2 平台操作角色：whoami 查身份/配额、next_challenges 拿题、"
+                    "start_environment 开环境、submit_flag 提交 flag，只用 MCP 工具不碰解题"},
 ]
 
 LEAD_ROLE = "lead"
 WORKER_ROLE = "worker"
 VALID_ROLES = {LEAD_ROLE, WORKER_ROLE}
-VALID_KINDS = {"lead", "recon", "expert", "explorer", "reporter", "custom", "worker", "harvest"}
+VALID_KINDS = {"lead", "recon", "expert", "explorer", "reporter", "custom", "worker", "harvest", "ctf2"}
 
 OLD_PACK_MAP = {
     "lead": "lead-method",

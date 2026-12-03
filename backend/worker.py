@@ -109,6 +109,7 @@ def worker_main(spec: dict[str, Any], events_q: Any, guidance_q: Any,
                 on_event=on_event, guidance=guidance, flag_pattern=pattern,
                 persist=(spec.get("kind") == "custom"), diagnostic=diagnostic,
                 approve=approve_request, ask_user=ask_user_callback,
+                ctf2_token=spec.get("ctf2_token"),
             )
             result = outcome.result
             report = outcome.report

@@ -27,6 +27,8 @@ from agent.loop import (
 )
 from agent.harvest import harvest_tool
 from agent.skills import briefing, index, resolve, role_skill_tool
+from agent.tools.ctf2_mcp import ctf2_tools
+from agent.tools.sandbox import python_tool
 
 WRITEUP_SECTIONS = ["题目与目标", "侦察与发现", "利用步骤", "关键证据", "结论与 flag"]
 _REQUIRED_REPORT = """# 题解：<题目名>
@@ -387,12 +389,16 @@ def _run_node(
     diagnostic: str | None,
     ask_user: Callable[[dict], str] | None = None,
     should_stop: Callable[[], bool] | None = None,
+    ctf2_token: str | None = None,
 ) -> SolveResult:
     entries = resolve(member.get("skills"))
     skill_index = index(entries)
     skill_tool = role_skill_tool(entries)
     ask_tool = _ask_user_tool(ask_user, member, node)
-    if member.get("kind") in ("reporter", "explorer"):
+    if member.get("kind") == "ctf2":
+        # ctf2 角色只用 MCP 工具 + run_python 操作平台，不碰解题工具。
+        node_tools = (ctf2_tools(ctf2_token) if ctf2_token else []) + [python_tool(), ask_tool]
+    elif member.get("kind") in ("reporter", "explorer"):
         # A reporter writes and an explorer hypothesizes; neither may probe the target.
         # A failed reporter asks the user for a writeup/hint instead of inventing one.
         node_tools = ([skill_tool] if skill_tool else []) + [ask_tool]
@@ -434,6 +440,18 @@ def _run_node(
             "建议验证的方向专家」。\n"
             "不要用工具碰目标、不要构造利用链、不要输出 flag；你只读技能库和已有侦察结果。"
             "假设要具体到「哪里、什么漏洞类型、为什么」，避免空泛的『可能有注入』。"
+        )
+    if member.get("kind") == "ctf2":
+        role_system += (
+            "\n\n[CTF2 平台操作] 你是 CTF2 平台操作角色，用 ctf2_* 工具操作平台，不解题。\n"
+            "关键工具：ctf2_agent_whoami（查身份/配额/环境占用）、ctf2_agent_next_challenges"
+            "（拿题，可按 category/source/difficulty 过滤）、ctf2_get_practice_challenge（读题）、"
+            "ctf2_get_attachment_url（拿附件下载链接）、ctf2_start_challenge_environment（开环境）、"
+            "ctf2_get_environment（查环境状态/access_url）、ctf2_submit_flag（提交 flag，需 confirmation=true）、"
+            "ctf2_agent_log_note（记解题笔记）。\n"
+            "先 ctf2_agent_whoami 看当前 agent 的 quotas（active_environments / max_environments）："
+            "环境已满或正在解题就报告「推荐换空闲 token」。拿题后把题目描述、附件、靶机地址原样"
+            "交给团队，不要自己解题。"
         )
     if member.get("kind") == "reporter":
         role_system += (
@@ -478,6 +496,7 @@ def run_team(
     diagnostic: str | None = None,
     approve: Callable[[dict], bool] | None = None,
     ask_user: Callable[[dict], str] | None = None,
+    ctf2_token: str | None = None,
 ) -> TeamOutcome:
     raw_emit = on_event or (lambda event: None)
     timeline: list[dict[str, Any]] = []
@@ -506,6 +525,29 @@ def run_team(
         lead = {"id": "lead", "role": "lead", "name": "团队长", "skills": []}
     workers = [m for m in team or [] if m.get("role") != "lead"]
     by_id = {w["id"]: w for w in workers}
+    ctf2 = next((w for w in workers if w.get("kind") == "ctf2"), None)
+
+    # ---- ctf2 拿题阶段：拿题 + 开环境，产出题目信息给团队长 ---------------
+    challenge_info = ""
+    if ctf2 is not None and ctf2_token is not None:
+        role_event(ctf2, "fetch", "start", "拿题 + 开环境")
+        fetch_result = _run_node(
+            tools, system, user,
+            member=ctf2,
+            node={"id": "fetch", "depends_on": [], "needs_approval": False,
+                  "task": (f"拿一道 {category} 方向的题并开环境：先 ctf2_agent_whoami 看 quotas"
+                           "（active_environments/max_environments，满了就报告推荐换空闲 token）；"
+                           f"再 ctf2_agent_next_challenges 拿一道 category={category} 的题；"
+                           "有附件记下 file_id；有容器就 ctf2_start_challenge_environment 开环境，"
+                           "轮询 ctf2_get_environment 直到 access_ready 拿 access_url。"
+                           "最后把「题目名 / description / 附件 file_id / access_url / 建议方向」整理成清单。")},
+            context_text="", plan_summary="",
+            model=model, max_turns=max_turns, on_event=scoped(ctf2, "fetch"),
+            guidance=guidance, flag_pattern=flag_pattern, diagnostic=None,
+            ask_user=ask_user, ctf2_token=ctf2_token,
+        )
+        challenge_info = fetch_result.final_text
+        role_event(ctf2, "fetch", "end", _summary_text(challenge_info))
 
     # ---- lead: receive the command, emit the DAG ---------------------------
     lead_entries = resolve(lead.get("skills"))
@@ -520,7 +562,9 @@ def run_team(
         f"方向：{category}\n"
         f"可用工具：{', '.join(tool.name for tool in tools)}\n\n"
         f"可用角色（扁平）：\n{roster or '(无)'}\n\n"
-        f"用户的命令 / 题目：\n{user}\n\n请给出 DAG 计划。"
+        f"用户的命令 / 题目：\n{user}\n\n"
+        f"CTF2 平台拿到的题目信息：\n{challenge_info or '(无，或未走平台打题)'}\n\n"
+        f"请据此给出 DAG 计划。"
     )
     role_event(lead, "plan", "start", "接收用户命令，制定 DAG")
     plan_text = complete(
@@ -586,6 +630,7 @@ def run_team(
     reporter = next((w for w in workers if w.get("kind") == "reporter"), None)
     harvester = next((w for w in workers if w.get("kind") == "harvest"), None)
     explorer = next((w for w in workers if w.get("kind") == "explorer"), None)
+    ctf2 = next((w for w in workers if w.get("kind") == "ctf2"), None)
 
     def execute(plan_nodes: list[dict], extra_context: str = "") -> None:
         nonlocal result, total_calls
@@ -682,7 +727,7 @@ def run_team(
                 plan_summary=summary,
                 model=model, max_turns=max_turns, on_event=node_sink,
                 guidance=guidance, flag_pattern=flag_pattern, diagnostic=diagnostic,
-                ask_user=ask_user, should_stop=should_stop,
+                ask_user=ask_user, should_stop=should_stop, ctf2_token=ctf2_token,
             )
             with lock:
                 total_calls += node_result.tool_calls
@@ -870,6 +915,14 @@ def run_team(
         flag=(result.flag if result else None), model=model,
     )
     collect_flags(report)
+    # ---- ctf2 提交阶段：拿 flag 提交平台 ----
+    if ctf2 is not None and ctf2_token is not None and has_flag():
+        _flag = result.flag if result else None
+        execute([{"id": "submit", "role": ctf2["id"],
+                  "task": (f"提交 flag：先从拿题结果里找到 challenge_id 和 practice_ground_id，"
+                           f"再用 ctf2_submit_flag 提交 {_flag!r}（confirmation=true）。"
+                           "平台返回 ALREADY_SOLVED 说明已解；提交后 ctf2_agent_log_note 记 result。"),
+                  "depends_on": [], "needs_approval": False}])
     # Flags named in the final report are the best candidates: the report had the
     # whole run to distinguish decoys from the real flag.
     report_flags = flag_candidates(report, flag_pattern)

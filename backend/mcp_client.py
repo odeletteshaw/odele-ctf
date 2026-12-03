@@ -65,6 +65,18 @@ class McpClient:
         fut = asyncio.run_coroutine_threadsafe(self._call_async(tool, args or {}), self._loop)
         return fut.result(timeout=120)
 
+    def list_tools(self) -> list[dict]:
+        """Return the MCP server's tools as [{name, description, input_schema}], for
+        dynamically wrapping them into agent Tools."""
+        fut = asyncio.run_coroutine_threadsafe(self._list_tools_async(), self._loop)
+        return fut.result(timeout=60)
+
+    async def _list_tools_async(self) -> list[dict]:
+        result = await self._session.list_tools()
+        return [{"name": t.name, "description": t.description or "",
+                 "input_schema": t.input_schema or {}}
+                for t in result.tools]
+
     async def _call_async(self, tool: str, args: dict[str, Any]) -> dict:
         result = await self._session.call_tool(tool, args or {})
         if result.is_error:
