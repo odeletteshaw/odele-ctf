@@ -172,7 +172,9 @@ def worker_main(spec: dict[str, Any], events_q: Any, guidance_q: Any,
             if status == "done":
                 note = "已跑完，但结果无法验证（自定义目标无平台校验）"
         events_q.put({"type": "status", "status": status, "flag": result.flag,
-                      "flags": candidates, "error": note})
+                      "flags": candidates, "error": note,
+                      "challenge_id": (challenge_ctx or {}).get("challenge_id"),
+                      "ground_id": (challenge_ctx or {}).get("ground_id")})
         # The team's reporter writes the review; otherwise synthesize a writeup so the
         # console can still show a human-readable 题解.
         if report:

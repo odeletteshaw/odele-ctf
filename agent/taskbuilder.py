@@ -248,8 +248,8 @@ def _build_play(spec: dict[str, Any], ctf2_token: str) -> Built:
     challenge_ctx: dict[str, Any] = {
         "targets": [],          # fetch 后 append access_url，http 工具动态读
         "attachments": [],      # fetch 后 append 下载的附件路径
-        "challenge_id": None,
-        "ground_id": None,
+        "challenge_id": spec.get("challenge_id"),   # retry 时带原题 id，跳过拿新题
+        "ground_id": spec.get("ground_id"),
         "name": None,
         "description": "",
         "token_busy": False,

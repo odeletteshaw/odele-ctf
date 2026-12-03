@@ -54,17 +54,21 @@ def fetch_challenge(token: str, category: str, workdir: Path,
     )
     ctx["agent_name"] = (who.get("agent") or {}).get("name")
 
-    nc = call("ctf2_agent_next_challenges",
-              {"category": category, "limit": 1, "source": "practice"})
-    items = nc.get("items") or []
-    if not items:
-        ctx["error"] = f"没有 {category} 方向的未解题了"
-        return ctx
-    item = items[0]
-    ctx["challenge_id"] = item.get("id")
-    ctx["ground_id"] = item.get("practice_ground_id")
-    ctx["name"] = item.get("name")
-    ctx["category"] = item.get("category")
+    if ctx.get("challenge_id") and ctx.get("ground_id"):
+        # retry 原题：跳过 next_challenges，直接用保存的题目 id 重新开环境。
+        pass
+    else:
+        nc = call("ctf2_agent_next_challenges",
+                  {"category": category, "limit": 1, "source": "practice"})
+        items = nc.get("items") or []
+        if not items:
+            ctx["error"] = f"没有 {category} 方向的未解题了"
+            return ctx
+        item = items[0]
+        ctx["challenge_id"] = item.get("id")
+        ctx["ground_id"] = item.get("practice_ground_id")
+        ctx["name"] = item.get("name")
+        ctx["category"] = item.get("category")
 
     ch_resp = call("ctf2_get_practice_challenge",
                    {"practice_ground_id": ctx["ground_id"], "challenge_id": ctx["challenge_id"]})

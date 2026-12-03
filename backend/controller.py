@@ -238,6 +238,21 @@ class Controller:
         s = self.get_session(session_id)
         if not s:
             return False
+        spec = s.spec or {}
+        if spec.get("ctf2_token"):
+            # 打题模式：重试同一道题（ctf2 重新开环境，不拿下一道新题）。
+            cid = s.state.get("challenge_id")
+            gid = s.state.get("ground_id")
+            if cid and gid:
+                new_spec = dict(spec)
+                new_spec["challenge_id"] = cid
+                new_spec["ground_id"] = gid
+                s.reset(new_spec)
+                s.start()
+                self.manager.save()
+                self._bump()
+                return True
+            # 还没拿到题就失败：fallback 到旧的重试流程（重新走一遍拿题）
         # mark "preparing" immediately so the UI reflects the retry during the fetch phase
         s.state["status"] = "preparing"
         s.state["done"] = False

@@ -181,6 +181,11 @@ class Session:
                 self.state["flag"] = event["flag"]
             if event.get("flags"):
                 self.state["flag_candidates"] = list(event["flags"])
+            # 打题模式：ctf2 拿到的题目 id 存下来，重试时用来重试同一道题。
+            if event.get("challenge_id"):
+                self.state["challenge_id"] = event["challenge_id"]
+            if event.get("ground_id"):
+                self.state["ground_id"] = event["ground_id"]
             # The worker's "why" (crash traceback, or "no verifiable flag") is the
             # failure reason shown in the detail panel; keep it even though status
             # changes (e.g. done → failed) are overwritten later by the controller.

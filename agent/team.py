@@ -529,12 +529,20 @@ def run_team(
     by_id = {w["id"]: w for w in workers}
     ctf2 = next((w for w in workers if w.get("kind") == "ctf2"), None)
 
-    # ---- ctf2 拿题阶段：确定性 play loop，填充 challenge_ctx，产出题目信息 ----
+    # ---- ctf2 拿题阶段：团队长命令 ctf2 拿题 → ctf2 返回题目信息 -------------
     challenge_info = ""
     if ctf2 is not None and ctf2_token is not None:
         from pathlib import Path as _P
         from agent.fetch import fetch_challenge
 
+        # 团队长明确分派 ctf2 去拿题（通话池里体现「命令」这一步，而非隐式执行）。
+        _is_retry = bool(challenge_ctx and challenge_ctx.get("challenge_id"))
+        raw_emit({"type": "message", "from": lead.get("name"), "to": ctf2.get("name"),
+                  "kind": "assignment", "node": "fetch",
+                  "text": ("请重试这道题：重新开环境、下载附件，把题目信息和靶机地址交给团队。"
+                           if _is_retry else
+                           f"请去 CTF2 平台拿一道 {category} 方向的题回来：查配额/空闲判断、"
+                           "开环境、下载附件，把题目信息和靶机地址交给团队。")})
         role_event(ctf2, "fetch", "start", "拿题 + 开环境")
         _ctx = challenge_ctx or {}
         _workdir = _P(_ctx.get("workdir")) if _ctx.get("workdir") else _P(tempfile.mkdtemp())
