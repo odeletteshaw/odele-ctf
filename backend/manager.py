@@ -161,7 +161,10 @@ class Session:
 
     def _apply(self, event: dict[str, Any]) -> None:
         kind = event.get("type")
-        if kind == "agent":
+        if kind == "title":
+            # ctf2 拿题后回报真实题目名（打题会话一开始只写「方向 打题」）。
+            self.title = event.get("title") or self.title
+        elif kind == "agent":
             self.state["thinking"] = event["text"]
             self.state["replies"] += 1
         elif kind == "tool_call":

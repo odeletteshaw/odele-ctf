@@ -552,6 +552,12 @@ def run_team(
                 parts.insert(0, "⚠️ 当前 token 环境配额已满，建议换空闲 token")
             challenge_info = "\n".join(parts)
         role_event(ctf2, "fetch", "end", _summary_text(challenge_info))
+        # 拿题结果也要进「通话池」，团队长和用户都能看到 ctf2 带回来的题目信息。
+        raw_emit({"type": "message", "from": ctf2.get("name") or ctf2.get("id"),
+                  "to": "团队", "kind": "fetch", "node": "fetch", "text": challenge_info})
+        # 把 session 标题从「方向 打题」改成真实题目名。
+        if c.get("name"):
+            raw_emit({"type": "title", "title": c["name"]})
 
     # ---- lead: receive the command, emit the DAG ---------------------------
     lead_entries = resolve(lead.get("skills"))

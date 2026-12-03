@@ -122,7 +122,12 @@ def submit_challenge(token: str, ground_id: str, challenge_id: str, flag: str) -
             {"practice_ground_id": ground_id, "challenge_id": challenge_id,
              "flag": flag, "confirmation": True},
         )
-        return {"accepted": True, "already_solved": False, "result": result}
+        # 平台返回 JSON 里自带 accepted / is_solved；MCP 调用成功 ≠ flag 被接受。
+        if result.get("accepted") or result.get("is_solved"):
+            return {"accepted": True, "already_solved": False, "result": result}
+        return {"accepted": False, "already_solved": False,
+                "code": result.get("code") or "WRONG_FLAG",
+                "message": result.get("message") or "flag 未被平台接受"}
     except McpError as e:
         if e.code in ("ALREADY_SOLVED",):
             return {"accepted": True, "already_solved": True, "code": e.code}
