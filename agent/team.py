@@ -224,8 +224,9 @@ def _clean_nodes(raw_nodes: list[dict], workers: list[dict],
         role_id = str(raw.get("role") or "")
         if role_id not in by_id:
             continue
-        if by_id[role_id].get("kind") in ("reporter", "harvest"):
-            continue  # scheduled by the system after the solve
+        if by_id[role_id].get("kind") in ("reporter", "harvest", "ctf2"):
+            continue  # scheduled by the system after the solve (report/harvest),
+                      # or handled deterministically (ctf2 fetch/submit) — never DAG nodes
         nodes.append({
             "id": node_id,
             "role": role_id,
@@ -800,7 +801,7 @@ def run_team(
 
     def solver_nodes(plan_nodes: list[dict]) -> list[dict]:
         return [n for n in plan_nodes
-                if by_id.get(n["role"], {}).get("kind") not in ("reporter", "harvest")]
+                if by_id.get(n["role"], {}).get("kind") not in ("reporter", "harvest", "ctf2")]
 
     def replan(instruction: str, limit: int) -> tuple[str, list[dict]]:
         """Ask the lead for the next solve nodes, given everything that ran so far."""
