@@ -481,63 +481,27 @@ class Controller:
 
     def _step_slot(self, slot: dict) -> None:
         if slot["phase"] == "idle":
-            slot["phase"] = "preparing"
-            threading.Thread(target=self._autosolve_worker, args=(slot,), daemon=True).start()
-        elif slot["phase"] == "preparing":
-            try:
-                result = slot["queue"].get_nowait()
-            except queue.Empty:
+            if slot["done"] >= slot["max"]:
+                self._stop_slot(slot, f"{slot['direction']} 已完成 {slot['done']} 道")
                 return
-            kind = result[0] if isinstance(result, tuple) else None
-            if kind == "placeholder":
-                meta = result[1]
-                pending = self.manager.new_pending_session(
-                    {"kind": "custom", "category": slot["direction"], "urls": [],
-                     "description": "", "attachments": [], "flag_prefix": "flag"},
-                    meta["name"], slot["direction"])
-                slot["pending"] = pending
-            elif kind == "spec":
-                spec, meta = result[1]
-                spec = dict(spec)
-                spec["platform_challenge_id"] = meta["challenge_id"]
-                spec["platform_ground_id"] = meta["ground_id"]
-                spec.setdefault("team", load_team())
-                pending = slot.get("pending")
-                if pending is not None:
-                    self.manager.start_pending_session(pending, spec)
-                    slot["pending"] = None
-                    slot["current"] = pending
-                    slot["current_meta"] = meta
-                else:
-                    session = self.manager.new_session(spec, meta["name"], meta["category"])
-                    slot["current"] = session
-                    slot["current_meta"] = meta
-                slot["phase"] = "solving"
-            else:
-                skip = kind == "error" and isinstance(result, tuple) and len(result) >= 3
-                if skip:
-                    item, msg = result[1], result[2]
-                    slot.setdefault("failed", set()).add(str(item.get("id")))
-                    self.manager.add_failed(str(item.get("id")), slot["direction"])
-                else:
-                    msg = result[1] if isinstance(result, tuple) else "打题结束"
-                pending = slot.get("pending")
-                if pending is not None:
-                    pending.state["status"] = "error"
-                    pending.state["done"] = True
-                    pending.state["error"] = msg
-                    pending.transcript.append({"type": "status", "status": "error", "error": msg})
-                    slot["pending"] = None
-                    self.manager.save()
-                if skip:
-                    print(f"[autosolve:{slot['direction']}] skip: {msg}")
-                    slot["phase"] = "idle"
-                else:
-                    self._stop_slot(slot, msg)
+            # 打题模式：ctf2 角色在团队里拿题/开环境/提交，controller 只起一个会话。
+            spec = {
+                "kind": "custom",
+                "category": slot["direction"],
+                "ctf2_token": slot["token"],
+                "team": load_team(),
+                "description": f"用指定 token 打 {slot['direction']} 方向的题（ctf2 角色拿题/开环境/提交）",
+                "flag_prefix": "flag",
+            }
+            session = self.manager.new_session(spec, f"{slot['direction']} 打题", slot["direction"])
+            slot["current"] = session
+            slot["phase"] = "solving"
         elif slot["phase"] == "solving":
             session = slot["current"]
             if session is not None and session.state["done"]:
-                self._submit_slot(slot)
+                slot["done"] += 1
+                slot["current"] = None
+                slot["phase"] = "idle"
 
     def _autosolve_worker(self, slot: dict) -> None:
         try:

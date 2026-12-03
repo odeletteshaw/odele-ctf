@@ -107,3 +107,24 @@ def fetch_challenge(token: str, category: str, workdir: Path,
             time.sleep(5)
 
     return ctx
+
+
+def submit_challenge(token: str, ground_id: str, challenge_id: str, flag: str) -> dict[str, Any]:
+    """Deterministic flag submission (not free-form by the LLM). Returns:
+      accepted         — True if the platform took the flag (solved) or it was already solved
+      already_solved   — True when the platform answered ALREADY_SOLVED
+      code / message   — the business error when accepted is False
+    """
+    client = get_client(token)
+    try:
+        result = client.call(
+            "ctf2_submit_flag",
+            {"practice_ground_id": ground_id, "challenge_id": challenge_id,
+             "flag": flag, "confirmation": True},
+        )
+        return {"accepted": True, "already_solved": False, "result": result}
+    except McpError as e:
+        if e.code in ("ALREADY_SOLVED",):
+            return {"accepted": True, "already_solved": True, "code": e.code}
+        return {"accepted": False, "already_solved": False,
+                "code": e.code, "message": e.message}

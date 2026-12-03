@@ -144,7 +144,20 @@ def worker_main(spec: dict[str, Any], events_q: Any, guidance_q: Any,
         if known_flag is not None and known_flag in candidates:
             result.flag = known_flag
         note = None
-        if spec.get("platform_challenge_id"):
+        submit_result = ((challenge_ctx or {}).get("submit_result")
+                         if spec.get("ctf2_token") else None)
+        if submit_result is not None:
+            # 打题模式：ctf2 角色已提交，按平台提交结果判 solved/failed。
+            if submit_result.get("accepted"):
+                status = "solved"
+                if result and submit_result.get("flag"):
+                    result.flag = submit_result["flag"]
+                if submit_result.get("already_solved"):
+                    note = "平台已解（ALREADY_SOLVED，无法单独校验）"
+            else:
+                status = "failed"
+                note = f"提交失败：{submit_result.get('code')} {submit_result.get('message') or ''}"
+        elif spec.get("platform_challenge_id"):
             # Only the controller/platform may claim success for a platform task; a
             # local flag-shaped string can still be a decoy. "done" lets _submit_slot
             # verify the candidates and set solved/failed.

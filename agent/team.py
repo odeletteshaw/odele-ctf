@@ -919,14 +919,6 @@ def run_team(
         flag=(result.flag if result else None), model=model,
     )
     collect_flags(report)
-    # ---- ctf2 提交阶段：拿 flag 提交平台 ----
-    if ctf2 is not None and ctf2_token is not None and has_flag():
-        _flag = result.flag if result else None
-        execute([{"id": "submit", "role": ctf2["id"],
-                  "task": (f"提交 flag：先从拿题结果里找到 challenge_id 和 practice_ground_id，"
-                           f"再用 ctf2_submit_flag 提交 {_flag!r}（confirmation=true）。"
-                           "平台返回 ALREADY_SOLVED 说明已解；提交后 ctf2_agent_log_note 记 result。"),
-                  "depends_on": [], "needs_approval": False}])
     # Flags named in the final report are the best candidates: the report had the
     # whole run to distinguish decoys from the real flag.
     report_flags = flag_candidates(report, flag_pattern)
@@ -935,6 +927,30 @@ def run_team(
         # A flag that only the user ever wrote (never printed by a tool) is not ours.
         if flag not in ordered_flags and credible(flag):
             ordered_flags.append(flag)
+
+    # ---- ctf2 提交阶段：确定性提交（结果写回 challenge_ctx，controller 据此判 solved）----
+    if ctf2 is not None and ctf2_token is not None and has_flag():
+        from agent.fetch import submit_challenge
+
+        role_event(ctf2, "submit", "start", "提交 flag")
+        _ctx = challenge_ctx or {}
+        gid, cid = _ctx.get("ground_id"), _ctx.get("challenge_id")
+        _flags: list[str] = []
+        for f in ([result.flag] if result and result.flag else []) + ordered_flags:
+            if f and f not in _flags:
+                _flags.append(f)
+        submit_result: dict[str, Any] = {"accepted": False, "tried": _flags}
+        if gid and cid and _flags:
+            for f in _flags:
+                r = submit_challenge(ctf2_token, gid, cid, f)
+                submit_result = {**r, "tried": _flags, "flag": f}
+                if r.get("accepted"):
+                    break
+        if challenge_ctx is not None:
+            challenge_ctx["submit_result"] = submit_result
+        role_event(ctf2, "submit", "end",
+                   "accepted" if submit_result.get("accepted")
+                   else f"rejected: {submit_result.get('code')}")
 
     if result is None:
         result = SolveResult(None, "\n\n".join(outputs.values()), total_calls)
