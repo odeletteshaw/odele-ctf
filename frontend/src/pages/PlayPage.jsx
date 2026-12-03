@@ -177,14 +177,17 @@ export default function PlayPage() {
               </Button>
             </Stack>
           )}
-          <Stack direction="row" spacing={1} sx={{ mt: 1 }}>
-            <TextField select size="small" label="状态" value={statusFilter} fullWidth
-              onChange={(e) => setStatusFilter(e.target.value)}>
-              <MenuItem value="all">全部状态</MenuItem>
-              {Object.entries(STATUS).map(([key, st]) => (
-                <MenuItem key={key} value={key}>{st.label}</MenuItem>
-              ))}
-            </TextField>
+          <Stack direction="row" spacing={0.5} sx={{ mt: 1, flexWrap: 'wrap' }} useFlexGap>
+            <Chip size="small" label="全部"
+              onClick={() => setStatusFilter('all')}
+              variant={statusFilter === 'all' ? 'filled' : 'outlined'}
+              color={statusFilter === 'all' ? 'primary' : 'default'} />
+            {Object.entries(STATUS).map(([key, st]) => (
+              <Chip key={key} size="small" label={st.label}
+                onClick={() => setStatusFilter(key)}
+                variant={statusFilter === key ? 'filled' : 'outlined'}
+                color={statusFilter === key ? st.color : 'default'} />
+            ))}
           </Stack>
           <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.75 }}>
             {visible.length} / {dirSessions.length} 个任务{slotText ? ` · ${slotText}` : ''}
