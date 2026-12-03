@@ -131,8 +131,8 @@ class Controller:
     def start_autosolve(self, directions: list[str], maxn: int, diff: str | None,
                         token_indices: list[int] | None = None) -> str | None:
         """Start autosolve. 不同方向可同时打题：只在已有的 running 槽上叠加新方向，
-        不重置现有槽。每个方向选一个空闲 token（token 状态机：占用中 = 有 running
-        session 或打题槽在用）；用户可传 token_indices 指定优先 token，忙则顺延到空闲的。"""
+        不重置现有槽。用户传 token_indices 时严格使用选中的 token（忙则报错，不自动回退
+        到 0-2）；不传时自动选一个空闲 token。"""
         tokens = list_tokens()
         if not tokens:
             return "没有 token（在配置页添加 CTF2 agent token）"
@@ -147,9 +147,13 @@ class Controller:
                 preferred.append(index)
         persisted_failed = self.manager.failed_ids()
         for direction in directions:
-            # 优先用用户指定且空闲的，否则选任意空闲 token。
-            ti = next((i for i in preferred if i not in busy),
-                      self._pick_free_token(busy))
+            if preferred:
+                # 用户显式选了 token：严格使用，忙则报错，不自动回退到 0-2。
+                ti = next((i for i in preferred if i not in busy), None)
+                if ti is None:
+                    return f"所选 token 均占用中：{', '.join('#' + str(i) for i in preferred)}"
+            else:
+                ti = self._pick_free_token(busy)
             busy.add(ti)
             self._auto_slots.append({
                 "running": True, "direction": direction, "token": tokens[ti],

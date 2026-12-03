@@ -65,13 +65,11 @@ export default function PlayPage() {
     const timer = setInterval(refreshTokens, 30000)
     return () => clearInterval(timer)
   }, [refreshTokens])
-  // 自动选中第一个可用 token；当前选中的不可用（变忙/配额满）时回退到下一个可用的。
+  // 只在还没选过 token 时自动选中第一个可用 token；一旦用户选定就不悄悄改动。
   useEffect(() => {
-    if (!tokenStatuses.length) return
+    if (!tokenStatuses.length || selectedToken != null) return
     const usable = tokenStatuses.filter((t) => t.usable)
-    if (!usable.some((t) => t.index === selectedToken)) {
-      setSelectedToken(usable.length ? usable[0].index : null)
-    }
+    setSelectedToken(usable.length ? usable[0].index : null)
   }, [tokenStatuses, selectedToken])
   useEffect(() => {
     let ws
@@ -150,6 +148,7 @@ export default function PlayPage() {
   }
 
   const dirRunning = slots.some((s) => s.direction === dir && s.running)
+  const selectedUsable = tokenStatuses.some((t) => t.index === selectedToken && t.usable)
 
   const slotText = slots
     .filter((s) => s.direction === dir)
@@ -210,7 +209,7 @@ export default function PlayPage() {
                 <Button fullWidth variant="contained" size="small"
                   startIcon={dirRunning ? <StopIcon /> : <PlayArrowIcon />}
                   onClick={dirRunning ? doStopDir : doStart}
-                  disabled={!dirRunning && selectedToken == null}>
+                  disabled={!dirRunning && !selectedUsable}>
                   {dirRunning ? `停止 ${dir} 方向` : `打 ${dir} 方向`}
                 </Button>
                 <TextField select size="small" label="题数" value={maxn}
