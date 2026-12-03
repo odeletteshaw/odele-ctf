@@ -300,10 +300,18 @@ def set_team(body: dict):
 
 @app.get("/api/team/skills")
 def team_skills():
+    from agent.skills import entries as all_entries
     from agent.skills import resolve
+    by_id = {e["id"]: e["name"] for e in all_entries()}
     out = []
     for index, member in enumerate(load_team()):
         items = resolve(member.get("skills") or [])
+        labels = []
+        for sel in member.get("skills") or []:
+            if sel.startswith("tag:"):
+                labels.append({"selector": sel, "label": sel[4:], "kind": "tag"})
+            else:
+                labels.append({"selector": sel, "label": by_id.get(sel, sel), "kind": "skill"})
         out.append({
             "index": index,
             "id": member.get("id"),
@@ -312,6 +320,7 @@ def team_skills():
             "description": member.get("description") or "",
             "directions": member.get("directions") or [],
             "skills": member.get("skills") or [],
+            "skill_labels": labels,
             "skill_names": [item["name"] for item in items],
             "mcp": member.get("mcp") or [],
             "count": len(items),

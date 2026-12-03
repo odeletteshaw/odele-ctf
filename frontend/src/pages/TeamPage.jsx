@@ -272,11 +272,13 @@ export default function TeamPage() {
                 </Typography>
               )}
               <Stack direction="row" spacing={0.5} sx={{ mt: 1 }} flexWrap="wrap" useFlexGap>
-                {(member.skills || []).map((selector) => (
-                  <Chip key={selector} size="small" label={selector}
-                    sx={{ fontFamily: 'Menlo,monospace', fontSize: 11 }} />
+                {(info?.skill_labels || []).map((s) => (
+                  <Chip key={s.selector} size="small"
+                    label={s.kind === 'tag' ? `tag:${s.label}` : s.label}
+                    variant={s.kind === 'tag' ? 'outlined' : 'filled'}
+                    title={s.selector} />
                 ))}
-                {!(member.skills || []).length && (
+                {!(info?.skill_labels || []).length && (
                   <Typography variant="caption" color="text.secondary">未绑定技能</Typography>
                 )}
               </Stack>
