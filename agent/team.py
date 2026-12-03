@@ -548,17 +548,25 @@ def run_team(
         _workdir = _P(_ctx.get("workdir")) if _ctx.get("workdir") else _P(tempfile.mkdtemp())
         fetch_challenge(ctf2_token, category, _workdir, _ctx)
         c = _ctx
-        if c.get("error"):
-            challenge_info = f"拿题失败：{c['error']}"
-        else:
-            parts = [f"题目名：{c.get('name') or '-'}",
-                     f"题目描述：{c.get('description') or '-'}",
-                     f"靶机地址：{c.get('targets') or '无'}",
-                     f"附件：{c.get('attachments') or '无'}",
-                     f"challenge_id={c.get('challenge_id')} ground_id={c.get('ground_id')}"]
-            if c.get("token_busy"):
-                parts.insert(0, "⚠️ 当前 token 环境配额已满，建议换空闲 token")
-            challenge_info = "\n".join(parts)
+        if c.get("error") or not c.get("challenge_id"):
+            # 拿题失败：团队长不继续安排任务，直接收尾。
+            fail_msg = c.get("error") or "没有拿到题目"
+            role_event(ctf2, "fetch", "end", f"拿题失败：{fail_msg}")
+            raw_emit({"type": "message", "from": ctf2.get("name") or ctf2.get("id"),
+                      "to": "团队", "kind": "fetch", "node": "fetch",
+                      "text": f"拿题失败：{fail_msg}"})
+            return TeamOutcome(
+                result=SolveResult(None, f"拿题失败：{fail_msg}", 0),
+                report=f"拿题失败：{fail_msg}", timeline=timeline,
+                plan="", recon=f"拿题失败：{fail_msg}", flags=[])
+        parts = [f"题目名：{c.get('name') or '-'}",
+                 f"题目描述：{c.get('description') or '-'}",
+                 f"靶机地址：{c.get('targets') or '无'}",
+                 f"附件：{c.get('attachments') or '无'}",
+                 f"challenge_id={c.get('challenge_id')} ground_id={c.get('ground_id')}"]
+        if c.get("token_busy"):
+            parts.insert(0, "⚠️ 当前 token 环境配额已满，建议换空闲 token")
+        challenge_info = "\n".join(parts)
         role_event(ctf2, "fetch", "end", _summary_text(challenge_info))
         # 拿题结果也要进「通话池」，团队长和用户都能看到 ctf2 带回来的题目信息。
         raw_emit({"type": "message", "from": ctf2.get("name") or ctf2.get("id"),
