@@ -138,7 +138,47 @@ def nc_send_input_tool(host: str, port: int) -> Tool:
     the binary locally. Platform pwn challenges keep the flag in the remote service's
     environment; the attachment binary is only for offline analysis (disassemble)."""
 
-    sock_state: dict[str, Any] = {"sock": None}
+    import socket
+    import ssl
+
+    sock_state: dict[str, Any] = {"conn": None}  # (sock, banner)
+
+    def _connect() -> tuple[Any, bytes]:
+        try:
+            raw = socket.create_connection((host, port), timeout=15)
+        except OSError as error:
+            raise RuntimeError(f"connect {host}:{port} failed: {error}")
+        # tcp-ctf2:9999 is TLS-wrapped plaintext (the nc protocol runs after the TLS
+        # handshake), self-signed certs expected.
+        ctx = ssl.create_default_context()
+        ctx.check_hostname = False
+        ctx.verify_mode = ssl.CERT_NONE
+        try:
+            sock = ctx.wrap_socket(raw, server_hostname=host)
+        except (ssl.SSLError, OSError) as error:
+            raw.close()
+            raise RuntimeError(f"TLS handshake failed: {error}")
+        # 首次：读服务端主动发的 banner（欢迎语/提示）。
+        sock.settimeout(2)
+        banner = b""
+        try:
+            while True:
+                chunk = sock.recv(65536)
+                if not chunk:
+                    break
+                banner += chunk
+        except socket.timeout:
+            pass
+        return sock, banner
+
+    def _close_conn() -> None:
+        conn = sock_state["conn"]
+        if conn is not None:
+            try:
+                conn[0].close()
+            except OSError:
+                pass
+        sock_state["conn"] = None
 
     def handler(args: dict[str, Any]) -> str:
         data = None
@@ -151,60 +191,53 @@ def nc_send_input_tool(host: str, port: int) -> Tool:
             data = str(args.get("text", "")).encode()
         if len(data) > 4096:
             return f"Error: payload too large ({len(data)} > 4096 bytes)."
-        import socket
-        import ssl
-        sock = sock_state["sock"]
-        banner = b""
-        if sock is None:
+        # gets()/fgets()/scanf 类读入要等换行才返回；payload 没有换行时补一个，否则程序
+        # 一直阻塞、永远读不到输出（read() 定长读对多出来的换行无害）。
+        if data and not data.endswith(b"\n"):
+            data += b"\n"
+
+        # 一次性 pwn 程序（读一次就退出）会让 socket EOF；复用旧 socket 时若发现对端已关
+        # （发送失败或读到 EOF），重连再投喂一次，这样「先探测后利用」也能把真 payload 送到。
+        for _attempt in range(2):
+            conn = sock_state["conn"]
+            sock, banner = conn if conn is not None else (None, b"")
+            if sock is None:
+                try:
+                    sock, banner = _connect()
+                except RuntimeError as error:
+                    return f"Error: {error}"
+                sock_state["conn"] = (sock, banner)
+            send_ok = True
             try:
-                raw = socket.create_connection((host, port), timeout=15)
-            except OSError as error:
-                return f"Error: connect {host}:{port} failed: {error}"
-            # tcp-ctf2:9999 is TLS-wrapped plaintext (the nc protocol runs after the TLS
-            # handshake), self-signed certs expected.
-            ctx = ssl.create_default_context()
-            ctx.check_hostname = False
-            ctx.verify_mode = ssl.CERT_NONE
-            try:
-                sock = ctx.wrap_socket(raw, server_hostname=host)
-            except (ssl.SSLError, OSError) as error:
-                raw.close()
-                return f"Error: TLS handshake failed: {error}"
-            sock_state["sock"] = sock
-            # 首次：读服务端主动发的 banner（欢迎语/提示）。
-            sock.settimeout(2)
+                if data:
+                    sock.sendall(data)
+            except (ssl.SSLEOFError, OSError):
+                send_ok = False
+            if not send_ok:
+                _close_conn()  # 旧连接已死，重连再投喂
+                continue
+            out = banner
+            sock.settimeout(10)
+            eof = False
             try:
                 while True:
-                    chunk = sock.recv(65536)
-                    if not chunk:
+                    try:
+                        chunk = sock.recv(65536)
+                    except socket.timeout:
                         break
-                    banner += chunk
-            except socket.timeout:
-                pass
-        # 投喂 payload（连接若已被对端关闭，忽略 send 的 EOF）。
-        try:
-            if data:
-                sock.sendall(data)
-        except (ssl.SSLEOFError, OSError):
-            pass
-        # 读输出。
-        out = banner
-        sock.settimeout(10)
-        try:
-            while True:
-                try:
-                    chunk = sock.recv(65536)
-                except socket.timeout:
-                    break
-                if not chunk:
-                    break
-                out += chunk
-                if len(out) > MAX_OUTPUT:
-                    out += b"\n...[truncated]"
-                    break
-        except (ssl.SSLEOFError, OSError):
-            pass
-        return out.decode("utf-8", "replace") or "[no output]"
+                    if not chunk:
+                        eof = True
+                        break
+                    out += chunk
+                    if len(out) > MAX_OUTPUT:
+                        out += b"\n...[truncated]"
+                        break
+            except (ssl.SSLEOFError, OSError):
+                eof = True
+            if eof:
+                _close_conn()  # 对端退出，下次调用重连
+            return out.decode("utf-8", "replace") or "[no output]"
+        return "[no output]"
 
     return Tool(
         name="send_input",
@@ -212,7 +245,9 @@ def nc_send_input_tool(host: str, port: int) -> Tool:
             "Send a payload to the REMOTE target service (nc to the challenge's TCP endpoint) "
             "and return its output. Provide the payload as 'hex' (hex-encoded bytes — best for "
             "packed addresses and NUL bytes) or 'text'. The flag lives in the remote service's "
-            "environment, so exploit the remote service (not the local binary) to read it."
+            "environment, so exploit the remote service (not the local binary) to read it. "
+            "A trailing newline is added automatically, and each call reconnects if the "
+            "service already exited after the previous input (one-shot binaries)."
         ),
         parameters={
             "type": "object",
