@@ -43,11 +43,14 @@ def worker_main(spec: dict[str, Any], events_q: Any, guidance_q: Any,
 
     # Real targets may not use flag{...}; honor a custom prefix.
     pattern = None
-    if spec.get("kind") == "custom" and not spec.get("platform_challenge_id"):
+    if (spec.get("kind") == "custom"
+            and not spec.get("platform_challenge_id")
+            and not spec.get("ctf2_token")):
         prefix = spec.get("flag_prefix")
         # Manual custom targets with an explicit prefix are strict. Platform specs
         # (even ones created before flag_prefix was emptied) use the generic extractor
-        # so CTF2/VNCTF/flag variants are candidates; submission decides.
+        # so CTF2/VNCTF/flag variants are candidates; submission decides. ctf2 打题
+        # sessions use the same generic extractor: the platform flag prefix is CTF2{}.
         if prefix:
             pattern = re.compile(re.escape(prefix) + r"\{[^}\n\"']+\}")
 
