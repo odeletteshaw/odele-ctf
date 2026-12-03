@@ -13,6 +13,7 @@ attachments / remote_service and no known flag. Both feed the same per-category 
 """
 
 import importlib
+import json
 import secrets
 import shutil
 import sys
@@ -236,6 +237,74 @@ _BUILDERS = {
 
 # ---- play mode (ctf2 role fetches the challenge dynamically) ----------------
 
+def _dynamic_pwn_tools(challenge_ctx: dict, workdir: Path) -> list[Tool]:
+    """打题模式 pwn 的动态工具：附件 ELF 从 workdir 找，远程 nc 从 targets 解析 host:port。
+    fetch 之后才有这些，所以 handler 运行时动态解析，而非 build 时静态绑定。"""
+    pwn_bin = importlib.import_module("agent.tools.pwn_bin")
+    tools: list[Tool] = []
+
+    def _find_elf() -> Path | None:
+        try:
+            for p in sorted(workdir.iterdir()):
+                if p.is_file() and p.read_bytes()[:4] == b"\x7fELF":
+                    return p
+        except OSError:
+            pass
+        return None
+
+    def _remote_addr() -> tuple[str, int] | None:
+        for u in challenge_ctx.get("targets") or []:
+            s = str(u)
+            if "://" in s:
+                s = s.split("://", 1)[1]
+            if ":" in s:
+                host, _, port = s.rpartition(":")
+                if port.isdigit():
+                    return host, int(port)
+        return None
+
+    # send_input：连远程 nc（host/port 动态，fetch 后才拿到；连接跨调用保持）。
+    _nc_tool: Tool | None = None
+
+    def nc_handler(args: dict) -> str:
+        nonlocal _nc_tool
+        if _nc_tool is None:
+            addr = _remote_addr()
+            if addr is None:
+                return "Error: 远程服务地址还没拿到（等 ctf2 拿题并开环境后）"
+            _nc_tool = pwn_bin.nc_send_input_tool(addr[0], addr[1])
+        return _nc_tool.handler(args)
+
+    tools.append(Tool(
+        name="send_input",
+        description=("连接远程 pwn 服务（nc 到靶机 tcp 端点）投喂 payload 并返回输出；"
+                     "payload 用 hex（推荐，便于 p64 地址与 NUL 字节）或 text。"
+                     "flag 在远程服务环境里，要打远程服务而不是本地二进制。"),
+        parameters={"type": "object", "properties": {
+            "hex": {"type": "string", "description": "Hex 编码的 payload 字节"},
+            "text": {"type": "string", "description": "纯文本 payload"},
+        }},
+        handler=nc_handler,
+        repeat_key=lambda args: ("send_input", json.dumps(args or {}, sort_keys=True)),
+    ))
+
+    # disassemble：附件 ELF 动态（fetch 下载附件后才有）。
+    def dis_handler(args: dict) -> str:
+        binary = _find_elf()
+        if binary is None:
+            return "Error: 工作区没有 ELF 附件（附件可能还没下载，或这道题无附件）"
+        return pwn_bin.disassemble_x64(binary)
+
+    tools.append(Tool(
+        name="disassemble",
+        description="反汇编附件 ELF（符号表 nm + objdump -d），分析漏洞函数、栈布局与关键地址。",
+        parameters={"type": "object", "properties": {}},
+        handler=dis_handler,
+        repeat_key=lambda args: ("disassemble", ""),
+    ))
+
+    return tools
+
 def _build_play(spec: dict[str, Any], ctf2_token: str) -> Built:
     """打题模式：ctf2 角色拿题后填充 challenge_ctx，专家工具动态读 targets/workdir。
 
@@ -271,10 +340,14 @@ def _build_play(spec: dict[str, Any], ctf2_token: str) -> Built:
         agent = importlib.import_module("agent.categories.forensics.agent")
         tools = [python_tool(workdir)]
         system = agent.WORKSPACE_SYSTEM_PROMPT
-    elif category in ("pwn", "reverse"):
-        agent = importlib.import_module(f"agent.categories.{category}.agent")
+    elif category == "pwn":
+        agent = importlib.import_module("agent.categories.pwn.agent")
+        tools = [python_tool(workdir)] + _dynamic_pwn_tools(challenge_ctx, workdir)
+        system = agent.REAL_SYSTEM_PROMPT
+    elif category == "reverse":
+        agent = importlib.import_module("agent.categories.reverse.agent")
         tools = [python_tool(workdir)]
-        system = agent.REAL_SYSTEM_PROMPT if category == "pwn" else agent.SYSTEM_PROMPT
+        system = agent.SYSTEM_PROMPT
     else:
         generic = importlib.import_module("agent.categories.generic.agent")
         tools = generic.text_tools(workdir)
