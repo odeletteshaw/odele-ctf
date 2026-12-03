@@ -9,6 +9,7 @@
 
 import json
 import re
+import tempfile
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
@@ -497,6 +498,7 @@ def run_team(
     approve: Callable[[dict], bool] | None = None,
     ask_user: Callable[[dict], str] | None = None,
     ctf2_token: str | None = None,
+    challenge_ctx: dict | None = None,
 ) -> TeamOutcome:
     raw_emit = on_event or (lambda event: None)
     timeline: list[dict[str, Any]] = []
@@ -527,26 +529,28 @@ def run_team(
     by_id = {w["id"]: w for w in workers}
     ctf2 = next((w for w in workers if w.get("kind") == "ctf2"), None)
 
-    # ---- ctf2 拿题阶段：拿题 + 开环境，产出题目信息给团队长 ---------------
+    # ---- ctf2 拿题阶段：确定性 play loop，填充 challenge_ctx，产出题目信息 ----
     challenge_info = ""
     if ctf2 is not None and ctf2_token is not None:
+        from pathlib import Path as _P
+        from agent.fetch import fetch_challenge
+
         role_event(ctf2, "fetch", "start", "拿题 + 开环境")
-        fetch_result = _run_node(
-            tools, system, user,
-            member=ctf2,
-            node={"id": "fetch", "depends_on": [], "needs_approval": False,
-                  "task": (f"拿一道 {category} 方向的题并开环境：先 ctf2_agent_whoami 看 quotas"
-                           "（active_environments/max_environments，满了就报告推荐换空闲 token）；"
-                           f"再 ctf2_agent_next_challenges 拿一道 category={category} 的题；"
-                           "有附件记下 file_id；有容器就 ctf2_start_challenge_environment 开环境，"
-                           "轮询 ctf2_get_environment 直到 access_ready 拿 access_url。"
-                           "最后把「题目名 / description / 附件 file_id / access_url / 建议方向」整理成清单。")},
-            context_text="", plan_summary="",
-            model=model, max_turns=max_turns, on_event=scoped(ctf2, "fetch"),
-            guidance=guidance, flag_pattern=flag_pattern, diagnostic=None,
-            ask_user=ask_user, ctf2_token=ctf2_token,
-        )
-        challenge_info = fetch_result.final_text
+        _ctx = challenge_ctx or {}
+        _workdir = _P(_ctx.get("workdir")) if _ctx.get("workdir") else _P(tempfile.mkdtemp())
+        fetch_challenge(ctf2_token, category, _workdir, _ctx)
+        c = _ctx
+        if c.get("error"):
+            challenge_info = f"拿题失败：{c['error']}"
+        else:
+            parts = [f"题目名：{c.get('name') or '-'}",
+                     f"题目描述：{c.get('description') or '-'}",
+                     f"靶机地址：{c.get('targets') or '无'}",
+                     f"附件：{c.get('attachments') or '无'}",
+                     f"challenge_id={c.get('challenge_id')} ground_id={c.get('ground_id')}"]
+            if c.get("token_busy"):
+                parts.insert(0, "⚠️ 当前 token 环境配额已满，建议换空闲 token")
+            challenge_info = "\n".join(parts)
         role_event(ctf2, "fetch", "end", _summary_text(challenge_info))
 
     # ---- lead: receive the command, emit the DAG ---------------------------

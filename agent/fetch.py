@@ -1,0 +1,109 @@
+"""Deterministic challenge fetching for the ctf2 role.
+
+The ctf2 role does NOT free-form the platform calls; instead this function runs the fixed
+play loop (whoami → next_challenges → get_practice_challenge → start_environment → download
+attachments) and returns a structured challenge_ctx. The team lead plans from it, and the
+experts' tools read targets/attachments out of it dynamically — because each direction's
+returned data is shaped differently.
+"""
+
+import time
+from pathlib import Path
+from typing import Any
+
+import httpx
+
+from agent.mcp_client import McpError, get_client
+
+
+def _download(url: str, dest: Path) -> str:
+    resp = httpx.get(url, follow_redirects=True, timeout=180)
+    resp.raise_for_status()
+    name = "attachment.bin"
+    cd = resp.headers.get("content-disposition", "")
+    if "filename=" in cd:
+        name = cd.split("filename=", 1)[1].strip('";')
+    path = dest / name
+    path.write_bytes(resp.content)
+    return str(path)
+
+
+def fetch_challenge(token: str, category: str, workdir: Path,
+                    ctx: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Run the ctf2 play loop for one token + direction, filling the shared challenge_ctx.
+
+    `ctx` is the mutable dict built by taskbuilder (its `targets` list is what the experts'
+    tools read), so this fills it in place rather than returning a fresh dict.
+    """
+    client = get_client(token)
+
+    def call(tool: str, args: dict) -> dict:
+        try:
+            return client.call(tool, args)
+        except McpError as e:
+            return {"_error": e.code, "_message": e.message}
+
+    if ctx is None:
+        ctx = {"targets": [], "attachments": [], "challenge_id": None, "ground_id": None,
+               "name": None, "description": "", "token_busy": False, "error": None}
+
+    who = call("ctf2_agent_whoami", {})
+    quotas = who.get("quotas") or {}
+    ctx["token_busy"] = (
+        quotas.get("active_environments", 0) >= quotas.get("max_environments", 1)
+    )
+    ctx["agent_name"] = (who.get("agent") or {}).get("name")
+
+    nc = call("ctf2_agent_next_challenges",
+              {"category": category, "limit": 1, "source": "practice"})
+    items = nc.get("items") or []
+    if not items:
+        ctx["error"] = f"没有 {category} 方向的未解题了"
+        return ctx
+    item = items[0]
+    ctx["challenge_id"] = item.get("id")
+    ctx["ground_id"] = item.get("practice_ground_id")
+    ctx["name"] = item.get("name")
+    ctx["category"] = item.get("category")
+
+    ch_resp = call("ctf2_get_practice_challenge",
+                   {"practice_ground_id": ctx["ground_id"], "challenge_id": ctx["challenge_id"]})
+    ch = ch_resp.get("challenge", ch_resp)  # 兼容嵌套 {"challenge": {...}} 与平铺
+    ctx["description"] = ch.get("description", "")
+    ctx["name"] = ch.get("name") or ctx["name"]
+    ctx["category"] = ch.get("category") or ctx.get("category")
+
+    # 附件：文件对象通常自带 url/download_url；否则走 get_attachment_url。
+    for f in ch.get("files") or []:
+        fid = f.get("id")
+        url = f.get("url") or f.get("download_url") or f.get("file_url")
+        if not url and fid:
+            u = call("ctf2_get_attachment_url",
+                     {"practice_ground_id": ctx["ground_id"],
+                      "challenge_id": ctx["challenge_id"], "file_id": fid})
+            url = u.get("url") if isinstance(u, dict) else u
+        if url:
+            try:
+                ctx["attachments"].append(_download(url, workdir))
+            except Exception as e:
+                ctx["attachments"].append(f"[下载失败] {e}")
+
+    # 容器环境：启动并轮询 access_url。
+    if ch.get("has_container"):
+        call("ctf2_start_challenge_environment",
+             {"practice_ground_id": ctx["ground_id"], "challenge_id": ctx["challenge_id"]})
+        for _ in range(24):
+            env = call("ctf2_get_environment",
+                       {"practice_ground_id": ctx["ground_id"],
+                        "challenge_id": ctx["challenge_id"]})
+            if env.get("access_ready"):
+                if env.get("access_url"):
+                    ctx["targets"].append(env["access_url"])
+                for au in env.get("access_urls") or []:
+                    u = au.get("url") if isinstance(au, dict) else au
+                    if u and u not in ctx["targets"]:
+                        ctx["targets"].append(u)
+                break
+            time.sleep(5)
+
+    return ctx

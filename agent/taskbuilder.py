@@ -27,7 +27,7 @@ from agent.loop import Tool  # noqa: E402
 from agent.knowledge import load_techniques  # noqa: E402
 from agent.tools.sandbox import python_tool  # noqa: E402
 
-Built = tuple[str | None, list[Tool], str, str, Callable[[], None]]
+Built = tuple[str | None, list[Tool], str, str, Callable[[], None], dict | None]
 
 # Directions with role experts/skill packs but no dedicated hermetic category.
 EXTRA_DIRECTIONS = {"cloud", "blockchain", "ics", "iot", "ir", "pentest"}
@@ -234,6 +234,65 @@ _BUILDERS = {
 }
 
 
+# ---- play mode (ctf2 role fetches the challenge dynamically) ----------------
+
+def _build_play(spec: dict[str, Any], ctf2_token: str) -> Built:
+    """打题模式：ctf2 角色拿题后填充 challenge_ctx，专家工具动态读 targets/workdir。
+
+    不同方向拿回来的数据形状不同，所以 targets/attachments 都是可变对象，由
+    agent.fetch.fetch_challenge 就地填充，工具闭包捕获同一份引用。
+    """
+    category = spec.get("category") or "web"
+    _RUN_ROOT.mkdir(exist_ok=True)
+    workdir = Path(tempfile.mkdtemp(prefix="ctf-", dir=_RUN_ROOT))
+    challenge_ctx: dict[str, Any] = {
+        "targets": [],          # fetch 后 append access_url，http 工具动态读
+        "attachments": [],      # fetch 后 append 下载的附件路径
+        "challenge_id": None,
+        "ground_id": None,
+        "name": None,
+        "description": "",
+        "token_busy": False,
+        "category": category,
+        "workdir": str(workdir),
+    }
+    cleanup_client = None
+    if category == "web":
+        web = importlib.import_module("agent.categories.web.agent")
+        client = web.new_http_client()
+        cleanup_client = client
+        tools = web.web_tools_multi(challenge_ctx["targets"], client, workdir)
+        system = _system_with_techniques(web.SYSTEM_PROMPT, "web")
+    elif category in ("crypto", "misc"):
+        agent = importlib.import_module(f"agent.categories.{category}.agent")
+        tools = [python_tool(workdir)]
+        system = _system_with_techniques(agent.SYSTEM_PROMPT, category)
+    elif category == "forensics":
+        agent = importlib.import_module("agent.categories.forensics.agent")
+        tools = [python_tool(workdir)]
+        system = agent.WORKSPACE_SYSTEM_PROMPT
+    elif category in ("pwn", "reverse"):
+        agent = importlib.import_module(f"agent.categories.{category}.agent")
+        tools = [python_tool(workdir)]
+        system = agent.REAL_SYSTEM_PROMPT if category == "pwn" else agent.SYSTEM_PROMPT
+    else:
+        generic = importlib.import_module("agent.categories.generic.agent")
+        tools = generic.text_tools(workdir)
+        system = generic.system_prompt(category)
+
+    user = spec.get("description") or f"用指定 token 打 {category} 方向的题"
+
+    def cleanup() -> None:
+        if cleanup_client is not None:
+            try:
+                cleanup_client.close()
+            except Exception:
+                pass
+        shutil.rmtree(workdir, ignore_errors=True)
+
+    return (None, tools, system, user, cleanup, challenge_ctx)
+
+
 # ---- unified entry ----------------------------------------------------------
 
 def _cleanup(ctx: TargetCtx) -> None:
@@ -258,6 +317,9 @@ def _cleanup(ctx: TargetCtx) -> None:
 
 def build_task(spec: dict[str, Any]) -> Built:
     category = spec.get("category") or "web"
+    ctf2_token = spec.get("ctf2_token")
+    if ctf2_token:
+        return _build_play(spec, ctf2_token)
     name = spec.get("name")
     known_flag = spec.get("known_flag")
 
@@ -294,4 +356,4 @@ def build_task(spec: dict[str, Any]) -> Built:
             raise ValueError(f"unsupported category: {category}")
 
     known, tools, system, user = builder(ctx)
-    return known, tools, system, user, (lambda _ctx=ctx: _cleanup(_ctx))
+    return known, tools, system, user, (lambda _ctx=ctx: _cleanup(_ctx)), None

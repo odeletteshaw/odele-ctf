@@ -52,7 +52,7 @@ def worker_main(spec: dict[str, Any], events_q: Any, guidance_q: Any,
 
     cleanup = lambda: None  # noqa: E731
     try:
-        known_flag, tools, system, user, cleanup = build_task(spec)
+        known_flag, tools, system, user, cleanup, challenge_ctx = build_task(spec)
         if spec.get("context"):
             user = spec["context"] + "\n\n---\n\n" + user
         # Category-specific "when stuck" checklist, injected by run_loop on repeated calls.
@@ -110,6 +110,7 @@ def worker_main(spec: dict[str, Any], events_q: Any, guidance_q: Any,
                 persist=(spec.get("kind") == "custom"), diagnostic=diagnostic,
                 approve=approve_request, ask_user=ask_user_callback,
                 ctf2_token=spec.get("ctf2_token"),
+                challenge_ctx=challenge_ctx,
             )
             result = outcome.result
             report = outcome.report

@@ -11,7 +11,7 @@ import os
 
 import httpx
 
-from backend.mcp_client import McpError, get_client
+from agent.mcp_client import McpError, get_client
 from backend.settings import settings
 
 DEFAULT_BASE = "https://ctf2.dasctf.com"

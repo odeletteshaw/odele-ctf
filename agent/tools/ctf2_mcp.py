@@ -11,7 +11,7 @@ import json
 from typing import Any
 
 from agent.loop import Tool
-from backend.mcp_client import McpError, get_client
+from agent.mcp_client import McpError, get_client
 
 
 def _wrap(client, meta: dict) -> Tool:
