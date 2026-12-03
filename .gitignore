@@ -8,3 +8,4 @@ __pycache__/
 .pwn-tmp/
 .pwn-runs/
 .uploads/
+.task-runs/

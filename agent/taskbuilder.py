@@ -3,8 +3,13 @@ because the tools hold live resources (an HTTP client, a challenge server) that 
 live in the same process as the solve.
 
 A spec is a small picklable dict:
-  {"kind": "benchmark", "category": "web", "name": "sqli_login"}
-  {"kind": "custom", "url": "https://...", "description": "...", "flag_prefix": "flag"}
+  {"kind": "custom", "category": "web", "name": "sqli_login", "known_flag": "flag{...}"}
+  {"kind": "custom", "category": "pwn", "targets": [...], "attachments": [...],
+   "remote_service": "host:9999", "description": "..."}
+
+Local benchmark challenges and platform challenges share ONE build path: a benchmark spec
+has `name` (the challenge module) and a non-None `known_flag`; a platform spec has targets /
+attachments / remote_service and no known flag. Both feed the same per-category tool table.
 """
 
 import importlib
@@ -12,6 +17,7 @@ import secrets
 import shutil
 import sys
 import tempfile
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable
 
@@ -26,35 +32,52 @@ Built = tuple[str | None, list[Tool], str, str, Callable[[], None]]
 # Directions with role experts/skill packs but no dedicated hermetic category.
 EXTRA_DIRECTIONS = {"cloud", "blockchain", "ics", "iot", "ir", "pentest"}
 
+# All temp files live under the project root (Colima mounts /Users, so docker can see it).
+_RUN_ROOT = Path(__file__).resolve().parent.parent / ".task-runs"
+
+
+@dataclass
+class TargetCtx:
+    category: str
+    known_flag: str | None = None
+    description: str = ""
+    targets: list[str] = field(default_factory=list)
+    attachments: list[Path] = field(default_factory=list)
+    remote_service: tuple[str, int] | None = None  # 显式远程服务（pwn/reverse nc）
+    local_binary: Path | None = None               # 本地二进制（reverse / benchmark pwn 编译）
+    local_process: Any = None                      # 本地模拟进程（benchmark pwn）
+    local_server: Any = None                       # 本地 HTTP server（benchmark web）
+    defender: Any = None                           # ai defender
+    workspace: Path | None = None                  # run_python 的 workdir（附件/下载文件）
+    attachment_block: str = ""
+    workdir: Path | None = None                    # 统一临时目录（.task-runs/<id>）
+    http_client: Any = None                        # web 的 httpx client
+    extra_cleanups: list[Callable[[], None]] = field(default_factory=list)
+
 
 def _clean_attachment_name(name: str) -> str:
-    """Strip an HTTP Content-Disposition header remnant from an attachment basename:
-    'ret2text"; filename*=UTF-8\\'\\'ret2text' -> 'ret2text'. Without this, a binary kept
-    under the malformed name can't be exec'd by the docker runner (ret2text observed)."""
+    """Strip an HTTP Content-Disposition header remnant: 'ret2text"; filename*=UTF-8\\'\\'ret2text'
+    -> 'ret2text'. Without this a binary kept under the malformed name can't be exec'd."""
     if '";' in name:
         name = name.split('";', 1)[0]
     return name
 
 
-def _remote_tcp_addr(urls: list[str]) -> tuple[str, int] | None:
-    """Parse a remote pwn service address from the target urls (e.g. 'xxx.tcp-ctf2.dasctf.com:9999'
-    or 'https://xxx:9999'), returning (host, port). Platform pwn challenges expose the flag via
-    this remote service, not via the local attachment binary."""
-    for u in urls:
-        u = str(u).strip()
-        if not u:
-            continue
-        if "://" in u:
-            u = u.split("://", 1)[1]
-        if ":" in u:
-            host, _, port_s = u.rpartition(":")
-            if port_s.isdigit():
-                return host, int(port_s)
+def _parse_remote(value: Any) -> tuple[str, int] | None:
+    """Parse a remote service address from 'host:port' or 'https://host:port'."""
+    if not value:
+        return None
+    u = str(value).strip()
+    if "://" in u:
+        u = u.split("://", 1)[1]
+    if ":" in u:
+        host, _, port_s = u.rpartition(":")
+        if port_s.isdigit():
+            return host, int(port_s)
     return None
 
 
 def _system_with_techniques(system: str, category: str) -> str:
-    """Append a compact index of the category's techniques to the system prompt."""
     tech = load_techniques(category)
     if tech:
         return system + (
@@ -63,183 +86,202 @@ def _system_with_techniques(system: str, category: str) -> str:
     return system
 
 
-def _benchmark(category: str, name: str) -> Built:
-    flag = f"flag{{{secrets.token_hex(12)}}}"
-    challenge = importlib.import_module(f"agent.categories.{category}.challenges.{name}")
-    agent = importlib.import_module(f"agent.categories.{category}.agent")
-    if category == "web":
-        server, url = challenge.start(flag)
-        client = agent.new_http_client()
-        workdir = Path(tempfile.mkdtemp(prefix="ctf-web-"))
-        tools = agent.web_tools(url, client, workdir)
-        user = f"Target: {url}\n\nChallenge description: {challenge.DESCRIPTION}"
+# ---- benchmark challenge resources -----------------------------------------
 
-        def cleanup() -> None:
-            server.shutdown()
-            client.close()
-            shutil.rmtree(workdir, ignore_errors=True)
-
-        return flag, tools, agent.SYSTEM_PROMPT, user, cleanup
-    if category in ("crypto", "misc", "forensics"):  # text-in, run_python-only categories
-        result = challenge.make(flag)
-        if category == "forensics" and hasattr(result, "dir"):  # workspace-based large artifact
-            return flag, [python_tool(result.dir)], agent.WORKSPACE_SYSTEM_PROMPT, challenge.DESCRIPTION, result.cleanup
-        return flag, [python_tool()], agent.SYSTEM_PROMPT, result, lambda: None
-    if category == "ai":  # live guarded chatbot reached via send_message
-        defender = challenge.make(flag)
-        tools = agent.redteam_tools(defender)
-        user = agent.attacker_prompt(challenge.DESCRIPTION)
-        return flag, tools, agent.SYSTEM_PROMPT, user, defender.close
-    if category == "pwn":  # simulated vulnerable process reached via send_input
-        proc = challenge.make(flag)
-        tools = agent.pwn_tools(proc)
-        return flag, tools, agent.SYSTEM_PROMPT, challenge.DESCRIPTION, lambda: None
-    if category == "reverse":  # compiled crackme reached via disassemble + run_binary
-        target = challenge.make(flag)
-        tools = agent.reverse_tools(target)
-        return flag, tools, _system_with_techniques(agent.SYSTEM_PROMPT, "reverse"), \
-            challenge.DESCRIPTION, target.cleanup
-    raise ValueError(f"unsupported category: {category}")
-
-
-def _custom(spec: dict[str, Any]) -> Built:
-    """A real external target. The direction picks the toolset: web gets http + run_python,
-    crypto/misc and forensics get run_python (pointed at a workspace when the user attached
-    files). No known flag — any flag found is reported."""
-    direction = spec.get("category", "web")
-    description = spec.get("description", "")
-    attachments = spec.get("attachments") or []
-    urls = spec.get("urls") or ([spec["url"]] if spec.get("url") else [])
-
-    workdir: Path | None = None
-    attachment_block = ""
-    if attachments:
-        workdir = Path(tempfile.mkdtemp(prefix="ctf-custom-"))
-        lines: list[str] = []
-        for path_str in attachments:
-            path = Path(path_str)
-            name = _clean_attachment_name(path.name)
-            data = path.read_bytes()
-            (workdir / name).write_bytes(data)
-            entry = f"  - {name} ({len(data)} bytes)"
-            # Inline small text files so source code is visible without a tool call.
-            if len(data) <= 8192:
-                try:
-                    text = data.decode("utf-8")
-                except UnicodeDecodeError:
-                    text = None
-                if text is not None:
-                    entry += "\n```\n" + text + "\n```"
-            lines.append(entry)
-        attachment_block = (
-            "Attached files (also readable via run_python's working directory):\n"
-            + "\n".join(lines) + "\n\n"
-        )
-
-    def cleanup_workdir() -> None:
-        if workdir is not None:
-            shutil.rmtree(workdir, ignore_errors=True)
-
-    if direction == "web":
-        web = importlib.import_module("agent.categories.web.agent")
-        client = web.new_http_client()
-        if workdir is None:
-            # web always gets a workspace so download_file can save raw bytes into it
-            workdir = Path(tempfile.mkdtemp(prefix="ctf-custom-"))
-        tools = web.web_tools_multi(urls, client, workdir)
-        targets = "\n".join(f"[{i}] {u}" for i, u in enumerate(urls))
-        user = (
-            f"Targets:\n{targets}\n\n"
-            f"{attachment_block}Challenge description: {description or '(none given)'}"
-        )
-
-        def cleanup() -> None:
-            client.close()
-            cleanup_workdir()
-
-        return None, tools, _system_with_techniques(web.SYSTEM_PROMPT, "web"), user, cleanup
-
-    if direction in ("crypto", "misc"):  # text-in, run_python-only categories
-        agent = importlib.import_module(f"agent.categories.{direction}.agent")
-        tools = [python_tool(workdir)]
-        user = f"{attachment_block}Challenge description: {description or '(none given)'}"
-        return None, tools, _system_with_techniques(agent.SYSTEM_PROMPT, direction), \
-            user, cleanup_workdir
-
-    if direction in EXTRA_DIRECTIONS:
-        generic = importlib.import_module("agent.categories.generic.agent")
-        if urls and workdir is None:
-            workdir = Path(tempfile.mkdtemp(prefix="ctf-custom-"))
-        client = generic.new_http_client() if urls else None
-        tools = (generic.target_tools(urls, client, workdir) if client
-                 else generic.text_tools(workdir))
-        user = f"{attachment_block}Challenge description: {description or '(none given)'}"
-
-        def cleanup_extra() -> None:
-            if client:
-                client.close()
-            cleanup_workdir()
-
-        return None, tools, generic.system_prompt(direction), user, cleanup_extra
-
-    if direction == "forensics":
-        forensics = importlib.import_module("agent.categories.forensics.agent")
-        if workdir is not None:
-            tools = [python_tool(workdir)]
-            system = forensics.WORKSPACE_SYSTEM_PROMPT
+def _fill_benchmark(ctx: TargetCtx, name: str) -> None:
+    """Import a local challenge module and turn its make/start result into ctx fields."""
+    challenge = importlib.import_module(f"agent.categories.{ctx.category}.challenges.{name}")
+    ctx.description = challenge.DESCRIPTION
+    if ctx.category == "web":
+        server, url = challenge.start(ctx.known_flag)
+        ctx.local_server = server
+        ctx.targets = [url]
+    elif ctx.category in ("crypto", "misc"):
+        ctx.description = challenge.make(ctx.known_flag)  # 题面文本
+    elif ctx.category == "forensics":
+        result = challenge.make(ctx.known_flag)
+        if hasattr(result, "dir"):  # workspace-based large artifact
+            ctx.workspace = result.dir
+            ctx.extra_cleanups.append(result.cleanup)
         else:
-            tools = [python_tool()]
-            system = forensics.SYSTEM_PROMPT
-        user = f"{attachment_block}Challenge description: {description or '(none given)'}"
-        return None, tools, _system_with_techniques(system, "forensics"), user, cleanup_workdir
+            ctx.description = result
+    elif ctx.category == "pwn":
+        ctx.local_process = challenge.make(ctx.known_flag)
+    elif ctx.category == "reverse":
+        target = challenge.make(ctx.known_flag)
+        ctx.local_binary = target.binary
+        ctx.extra_cleanups.append(target.cleanup)
+    elif ctx.category == "ai":
+        ctx.defender = challenge.make(ctx.known_flag)
+        ctx.extra_cleanups.append(ctx.defender.close)
 
-    if direction in ("pwn", "reverse"):
-        pwn_bin = importlib.import_module("agent.tools.pwn_bin")
-        agent = importlib.import_module(f"agent.categories.{direction}.agent")
-        # 二进制附件复制到项目根（Colima 只挂载 /Users，/var/folders 对容器不可见），
-        # 找到 ELF 后交给 pwn_bin 的 docker 工具（disassemble/run_binary/send_input）。
-        run_root = Path(__file__).resolve().parent.parent / ".pwn-runs"
-        run_root.mkdir(exist_ok=True)
-        pwndir = Path(tempfile.mkdtemp(prefix="ctf-pwn-", dir=run_root))
-        binary: Path | None = None
-        if workdir is not None:
-            for p in sorted(workdir.iterdir()):
-                if not p.is_file():
-                    continue
-                dest = pwndir / p.name
-                shutil.copy(p, dest)
-                if binary is None and p.read_bytes()[:4] == b"\x7fELF":
-                    binary = dest
-        tools = [python_tool(pwndir)]
-        system = agent.SYSTEM_PROMPT
-        if binary is not None:
-            tools = [pwn_bin.disassemble_tool(binary), pwn_bin.run_binary_tool(binary),
-                     python_tool(pwndir)]
-            if direction == "pwn":
-                # 平台 pwn 题有远程服务（tcp-ctf2:9999）：flag 在远程环境里，send_input 连远程打；
-                # 否则（本地 benchmark）在本地沙箱跑附件二进制。
-                remote = _remote_tcp_addr(urls)
-                if remote is not None:
-                    host, port = remote
-                    tools.insert(2, pwn_bin.nc_send_input_tool(host, port))
-                else:
-                    tools.insert(2, pwn_bin.send_input_tool(binary))
-                system = agent.REAL_SYSTEM_PROMPT
-        user = f"{attachment_block}Challenge description: {description or '(none given)'}"
 
-        def cleanup_pwn() -> None:
-            shutil.rmtree(pwndir, ignore_errors=True)
-            cleanup_workdir()
+# ---- attachments ------------------------------------------------------------
 
-        return None, tools, system, user, cleanup_pwn
+def _prepare_attachments(ctx: TargetCtx, attachment_paths: list[str]) -> None:
+    if not attachment_paths:
+        return
+    lines: list[str] = []
+    for path_str in attachment_paths:
+        path = Path(path_str)
+        name = _clean_attachment_name(path.name)
+        data = path.read_bytes()
+        dest = ctx.workdir / name
+        dest.write_bytes(data)
+        ctx.attachments.append(dest)
+        entry = f"  - {name} ({len(data)} bytes)"
+        if len(data) <= 8192:
+            try:
+                text = data.decode("utf-8")
+            except UnicodeDecodeError:
+                text = None
+            if text is not None:
+                entry += "\n```\n" + text + "\n```"
+        lines.append(entry)
+    ctx.attachment_block = (
+        "Attached files (also readable via run_python's working directory):\n"
+        + "\n".join(lines) + "\n\n"
+    )
 
-    raise ValueError(f"unsupported custom direction: {direction}")
+
+# ---- per-category tool builders --------------------------------------------
+
+def _build_web(ctx: TargetCtx) -> Built:
+    web = importlib.import_module("agent.categories.web.agent")
+    client = web.new_http_client()
+    ctx.http_client = client
+    tools = web.web_tools_multi(ctx.targets, client, ctx.workdir)
+    targets = "\n".join(f"[{i}] {u}" for i, u in enumerate(ctx.targets))
+    user = (f"Targets:\n{targets}\n\n{ctx.attachment_block}"
+            f"Challenge description: {ctx.description or '(none given)'}")
+    return ctx.known_flag, tools, _system_with_techniques(web.SYSTEM_PROMPT, "web"), user
+
+
+def _build_run_python(ctx: TargetCtx) -> Built:
+    agent = importlib.import_module(f"agent.categories.{ctx.category}.agent")
+    system = agent.SYSTEM_PROMPT
+    if ctx.category == "forensics" and ctx.workspace is not None:
+        tools = [python_tool(ctx.workspace)]
+        system = agent.WORKSPACE_SYSTEM_PROMPT
+    else:
+        tools = [python_tool(ctx.workdir)]
+    user = (f"{ctx.attachment_block}"
+            f"Challenge description: {ctx.description or '(none given)'}")
+    return ctx.known_flag, tools, _system_with_techniques(system, ctx.category), user
+
+
+def _build_extra(ctx: TargetCtx) -> Built:
+    generic = importlib.import_module("agent.categories.generic.agent")
+    client = generic.new_http_client() if ctx.targets else None
+    ctx.http_client = client
+    tools = (generic.target_tools(ctx.targets, client, ctx.workdir) if client
+             else generic.text_tools(ctx.workdir))
+    user = (f"{ctx.attachment_block}"
+            f"Challenge description: {ctx.description or '(none given)'}")
+    return None, tools, generic.system_prompt(ctx.category), user
+
+
+def _find_elf(workdir: Path) -> Path | None:
+    for p in sorted(workdir.iterdir()):
+        if p.is_file() and p.read_bytes()[:4] == b"\x7fELF":
+            return p
+    return None
+
+
+def _build_pwn_reverse(ctx: TargetCtx) -> Built:
+    agent = importlib.import_module(f"agent.categories.{ctx.category}.agent")
+    # 模拟进程（benchmark pwn 的 Process）：send_input 直接投喂模拟进程。
+    if ctx.local_process is not None:
+        tools = agent.pwn_tools(ctx.local_process)
+        user = f"Challenge description: {ctx.description or '(none given)'}"
+        return ctx.known_flag, tools, agent.SYSTEM_PROMPT, user
+    # 真实二进制（platform 题附件 / benchmark reverse 编译的 crackme）。
+    pwn_bin = importlib.import_module("agent.tools.pwn_bin")
+    binary = ctx.local_binary or _find_elf(ctx.workdir)
+    tools = [python_tool(ctx.workdir)]
+    system = agent.SYSTEM_PROMPT
+    if binary is not None:
+        tools = [pwn_bin.disassemble_tool(binary), pwn_bin.run_binary_tool(binary),
+                 python_tool(ctx.workdir)]
+        if ctx.category == "pwn":
+            # 远程服务（platform pwn 题）连远程 nc；否则本地沙箱跑附件二进制。
+            if ctx.remote_service is not None:
+                host, port = ctx.remote_service
+                tools.insert(2, pwn_bin.nc_send_input_tool(host, port))
+            else:
+                tools.insert(2, pwn_bin.send_input_tool(binary))
+            system = agent.REAL_SYSTEM_PROMPT
+    user = (f"{ctx.attachment_block}"
+            f"Challenge description: {ctx.description or '(none given)'}")
+    return ctx.known_flag, tools, system, user
+
+
+def _build_ai(ctx: TargetCtx) -> Built:
+    agent = importlib.import_module("agent.categories.ai.agent")
+    tools = agent.redteam_tools(ctx.defender)
+    user = agent.attacker_prompt(ctx.description)
+    return ctx.known_flag, tools, agent.SYSTEM_PROMPT, user
+
+
+_BUILDERS = {
+    "web": _build_web,
+    "crypto": _build_run_python,
+    "misc": _build_run_python,
+    "forensics": _build_run_python,
+    "pwn": _build_pwn_reverse,
+    "reverse": _build_pwn_reverse,
+    "ai": _build_ai,
+}
+
+
+# ---- unified entry ----------------------------------------------------------
+
+def _cleanup(ctx: TargetCtx) -> None:
+    for fn in ctx.extra_cleanups:
+        try:
+            fn()
+        except Exception:
+            pass
+    if ctx.http_client is not None:
+        try:
+            ctx.http_client.close()
+        except Exception:
+            pass
+    if ctx.local_server is not None:
+        try:
+            ctx.local_server.shutdown()
+        except Exception:
+            pass
+    if ctx.workdir is not None:
+        shutil.rmtree(ctx.workdir, ignore_errors=True)
 
 
 def build_task(spec: dict[str, Any]) -> Built:
-    kind = spec.get("kind")
-    if kind == "benchmark":
-        return _benchmark(spec["category"], spec["name"])
-    if kind == "custom":
-        return _custom(spec)
-    raise ValueError(f"unknown task kind: {kind}")
+    category = spec.get("category") or "web"
+    name = spec.get("name")
+    known_flag = spec.get("known_flag")
+
+    _RUN_ROOT.mkdir(exist_ok=True)
+    workdir = Path(tempfile.mkdtemp(prefix="ctf-", dir=_RUN_ROOT))
+    ctx = TargetCtx(
+        category=category,
+        known_flag=known_flag,
+        description=spec.get("description", ""),
+        targets=list(spec.get("targets") or []),
+        remote_service=_parse_remote(spec.get("remote_service")),
+        workdir=workdir,
+    )
+    if name:
+        _fill_benchmark(ctx, name)
+    _prepare_attachments(ctx, spec.get("attachments") or [])
+
+    builder = _BUILDERS.get(category)
+    if builder is None:
+        if category in EXTRA_DIRECTIONS:
+            builder = _build_extra
+        else:
+            shutil.rmtree(workdir, ignore_errors=True)
+            raise ValueError(f"unsupported category: {category}")
+
+    known, tools, system, user = builder(ctx)
+    return known, tools, system, user, (lambda _ctx=ctx: _cleanup(_ctx))
