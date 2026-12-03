@@ -273,6 +273,7 @@ class Manager:
         self.sessions: list[Session] = []
         self.folders: list[str] = []
         self.active: Session | None = None
+        self._last_save = 0.0  # throttle live transcript persistence
         self._load()
 
     def _load(self) -> None:
@@ -463,8 +464,18 @@ class Manager:
         return [_memory_row(r) for r in rows]
 
     def drain_all(self) -> None:
+        dirty = False
+        finalized = False
         for session in self.sessions:
             was_done = session.state["done"]
-            session.drain()
+            if session.drain():
+                dirty = True
             if not was_done and session.state["done"]:
-                self.save()  # persist the finalized transcript/status
+                dirty = True
+                finalized = True
+        # Persist the finalized transcript/status immediately; persist live progress on a
+        # throttle so the console shows ongoing work without a full upsert every 0.5s.
+        now = time.time()
+        if finalized or (dirty and now - self._last_save >= 2.0):
+            self.save()
+            self._last_save = now
