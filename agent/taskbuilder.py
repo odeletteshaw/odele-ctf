@@ -263,12 +263,22 @@ def build_task(spec: dict[str, Any]) -> Built:
 
     _RUN_ROOT.mkdir(exist_ok=True)
     workdir = Path(tempfile.mkdtemp(prefix="ctf-", dir=_RUN_ROOT))
+    # 现有 spec 用 `urls`（prepare_challenge / 前端手动解题），`targets` 是重构后的命名，
+    # 这里两者都兼容。
+    urls = list(spec.get("targets") or spec.get("urls") or [])
+    remote_service = _parse_remote(spec.get("remote_service"))
+    if remote_service is None:
+        # fallback：pwn 题的远程服务地址就在 urls 里的 tcp 端点（host:port 形式）
+        for u in urls:
+            remote_service = _parse_remote(u)
+            if remote_service:
+                break
     ctx = TargetCtx(
         category=category,
         known_flag=known_flag,
         description=spec.get("description", ""),
-        targets=list(spec.get("targets") or []),
-        remote_service=_parse_remote(spec.get("remote_service")),
+        targets=urls,
+        remote_service=remote_service,
         workdir=workdir,
     )
     if name:
