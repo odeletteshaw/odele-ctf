@@ -105,6 +105,11 @@ def status():
     return {"is_autosolving": controller.is_autosolving(), "version": controller.version}
 
 
+@app.get("/api/platform/status")
+def platform_status():
+    return controller.platform_status()
+
+
 @app.get("/api/sessions")
 def list_sessions():
     return [session_to_dict(s) for s in manager.sessions]

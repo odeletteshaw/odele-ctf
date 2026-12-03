@@ -12,6 +12,7 @@ import DeleteIcon from '@mui/icons-material/Delete'
 import {
   listSessions, getStatus, getSlots, startAutosolve, stopAutosolve,
   stopSession, deleteSession, retrySession, batchDelete, listTokens,
+  getPlatformStatus,
 } from '../api.js'
 import SessionPage from './SessionPage.jsx'
 
@@ -42,6 +43,7 @@ export default function CtfPage() {
   const [selectedId, setSelectedId] = useState(null)
   const [availableTokens, setAvailableTokens] = useState([])
   const [chosenTokens, setChosenTokens] = useState([])
+  const [platform, setPlatform] = useState(null)
 
   const refresh = useCallback(async () => {
     try {
@@ -53,6 +55,16 @@ export default function CtfPage() {
   }, [])
 
   useEffect(() => { refresh() }, [refresh])
+
+  // CTF2 平台状态（whoami 走 MCP 较慢，低频刷新，不随 5s 的 refresh 一起刷）
+  const loadPlatform = useCallback(async () => {
+    try { setPlatform(await getPlatformStatus()) } catch { /* ignore */ }
+  }, [])
+  useEffect(() => {
+    loadPlatform()
+    const timer = setInterval(loadPlatform, 60000)
+    return () => clearInterval(timer)
+  }, [loadPlatform])
 
   useEffect(() => {
     let ws
@@ -146,6 +158,25 @@ export default function CtfPage() {
               </IconButton>
             </Tooltip>
           </Stack>
+          {platform?.error ? (
+            <Typography variant="caption" color="error" sx={{ display: 'block', mb: 1 }}>
+              平台状态获取失败：{platform.error}
+            </Typography>
+          ) : platform && (
+            <Box sx={{ mb: 1, px: 1, py: 0.5, borderRadius: 1, bgcolor: 'background.paper', border: '1px solid', borderColor: 'divider' }}>
+              <Typography variant="caption" sx={{ display: 'block', fontWeight: 600 }}>
+                CTF2 平台 · {platform.name || '—'}
+                {platform.model_label ? `（${platform.model_label}）` : ''}
+              </Typography>
+              {platform.quotas && (
+                <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
+                  环境 {platform.quotas.active_environments ?? '?'}/{platform.quotas.max_environments ?? '?'}
+                  {' '}· 读 {platform.quotas.read_requests_per_minute ?? '?'}/min
+                  {' '}· 写 {platform.quotas.write_requests_per_minute ?? '?'}/min
+                </Typography>
+              )}
+            </Box>
+          )}
           <TextField fullWidth size="small" label="搜索题目 / 编号 / 大类" value={q}
             onChange={(e) => setQ(e.target.value)} sx={{ mb: 1 }} />
           <Stack direction="row" spacing={1}>

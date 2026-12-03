@@ -250,6 +250,22 @@ class Controller:
             "db_path": str(settings.path),
         }
 
+    def platform_status(self) -> dict:
+        """CTF2 Agent 身份 + 配额（whoami MCP 工具），供打题界面展示平台状态。"""
+        try:
+            client = PlatformClient()
+            who = client.whoami()
+            client.close()
+        except Exception as e:
+            return {"error": str(e)}
+        agent = who.get("agent") or {}
+        return {
+            "name": agent.get("name"),
+            "model_label": agent.get("model_label"),
+            "status": agent.get("status"),
+            "quotas": who.get("quotas") or {},
+        }
+
     def notify_changed(self) -> None:
         """Public hook, e.g. after settings are updated through the API."""
         self._bump()

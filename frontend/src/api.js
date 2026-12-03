@@ -15,6 +15,7 @@ async function api(path, opts = {}) {
 export const listSessions = () => api('/api/sessions')
 export const getSession = (id) => api(`/api/sessions/${id}`)
 export const getStatus = () => api('/api/status')
+export const getPlatformStatus = () => api('/api/platform/status')
 export const getSlots = () => api('/api/autosolve/slots')
 
 export const startAutosolve = (body) => api('/api/autosolve/start', { method: 'POST', body: JSON.stringify(body) })
