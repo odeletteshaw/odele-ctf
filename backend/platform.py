@@ -1,20 +1,18 @@
-"""CTF2 platform REST client for the Agent play API.
+"""CTF2 platform client — backed by the platform's MCP server (Streamable HTTP).
 
-A thin wrapper over the endpoints an Agent is allowed to use: identify itself, find
-unsolved challenges, read a challenge and download its attachments, start/read a target
-environment, submit a flag, and log solution notes. Auth is `Authorization: Bearer
-<CTF2_AGENT_TOKEN>`; tokens are stored in the console DB (editable from the Settings
-page) with the environment as a fallback.
-
-Responses use the envelope {success, data|error}. Errors raise PlatformError with the
-code/key from `error`.
+The controller calls the same methods as before; each maps to one MCP tool. Auth is
+`Authorization: Bearer <CTF2_AGENT_TOKEN>`; tokens live in the console DB (Settings page).
+Business errors (MCP isError=true) become PlatformError, preserving retryable /
+retry_after_ms / hint from the tool's error payload. Attachment downloads still use plain
+HTTP against the signed URL the MCP tool returns.
 """
 
 import os
 
 import httpx
 
-from backend.settings import settings  # also loads .env via agent.config
+from backend.mcp_client import McpError, get_client
+from backend.settings import settings
 
 DEFAULT_BASE = "https://ctf2.dasctf.com"
 
@@ -42,72 +40,49 @@ class PlatformClient:
         self.token = token or os.environ.get("CTF2_AGENT_TOKEN") or (tokens[0] if tokens else None)
         if not self.token:
             raise RuntimeError("no CTF2 agent token set (add CTF2_AGENT_TOKEN_0 to .env)")
-        self.client = httpx.Client(
-            base_url=base or DEFAULT_BASE,
-            headers={"Authorization": f"Bearer {self.token}"},
-            timeout=30,
-        )
+        self.mcp = get_client(self.token)
 
     def close(self) -> None:
-        self.client.close()
+        # The MCP session is cached per token; nothing to tear down per PlatformClient.
+        pass
 
-    def _request(self, method: str, path: str, **kwargs) -> dict:
-        response = self.client.request(method, path, **kwargs)
+    def _call(self, tool: str, args: dict) -> dict:
         try:
-            body = response.json()
-        except Exception:
-            body = None
-        if isinstance(body, dict) and (body.get("success") is False or response.status_code >= 400):
-            err = body.get("error") or {}
-            if isinstance(err, dict):
-                code = err.get("code", f"HTTP_{response.status_code}")
-                message = err.get("message") or err.get("key") or code or response.text[:200]
-                raise PlatformError(
-                    code=code, message=message,
-                    retryable=bool(err.get("retryable", False)),
-                    retry_after_ms=err.get("retry_after_ms"),
-                    hint=err.get("hint"),
-                    status=response.status_code,
-                )
-            raise PlatformError(f"HTTP_{response.status_code}", response.text[:200],
-                                status=response.status_code)
-        if isinstance(body, dict) and "data" in body:
-            return body.get("data", body)
-        return body
+            return self.mcp.call(tool, args)
+        except McpError as e:
+            raise PlatformError(
+                code=e.code, message=e.message,
+                retryable=bool(e.extra.get("retryable", False)),
+                retry_after_ms=e.extra.get("retry_after_ms"),
+                hint=e.extra.get("hint"),
+            ) from e
 
     # --- agent identity / discovery ----------------------------------------
     def whoami(self) -> dict:
-        return self._request("GET", "/api/open/v1/user/agent/me/")
+        return self._call("ctf2_agent_whoami", {})
 
     def next_challenges(self, limit: int = 1, category: str | None = None,
                         source: str = "practice", difficulty: str | None = None) -> dict:
-        params: dict = {"limit": limit, "source": source}
+        args: dict = {"limit": limit, "source": source}
         if category:
-            params["category"] = category
+            args["category"] = category
         if difficulty:
-            params["difficulty"] = difficulty
-        return self._request(
-            "GET", "/api/open/v1/user/agent/next-challenges/", params=params,
-        )
+            args["difficulty"] = difficulty
+        return self._call("ctf2_agent_next_challenges", args)
 
     # --- practice ----------------------------------------------------------
     def list_challenges(self, ground_id, **params) -> dict:
-        return self._request(
-            "GET", f"/api/open/v1/user/practice/{ground_id}/challenges/", params=params,
-        )
+        return self._call("ctf2_list_practice_challenges",
+                          {"practice_ground_id": ground_id, **params})
 
     def get_challenge(self, ground_id, challenge_id) -> dict:
-        return self._request(
-            "GET", f"/api/open/v1/user/practice/{ground_id}/challenges/{challenge_id}/",
-        )
+        return self._call("ctf2_get_practice_challenge",
+                          {"practice_ground_id": ground_id, "challenge_id": challenge_id})
 
     def get_attachment_url(self, ground_id, challenge_id, file_id) -> str:
-        """Return a signed download URL valid for ~5 minutes."""
-        data = self._request(
-            "GET",
-            f"/api/open/v1/user/practice/{ground_id}/challenges/{challenge_id}"
-            f"/files/{file_id}/download/",
-        )
+        data = self._call("ctf2_get_attachment_url",
+                          {"practice_ground_id": ground_id, "challenge_id": challenge_id,
+                           "file_id": file_id})
         if isinstance(data, dict) and "url" in data:
             return data["url"]
         if isinstance(data, str):
@@ -130,43 +105,29 @@ class PlatformClient:
 
     # --- environment (container challenges) ---------------------------------
     def get_environment(self, ground_id, challenge_id) -> dict:
-        return self._request(
-            "GET", f"/api/open/v1/user/practice/{ground_id}/challenges/{challenge_id}/environment/",
-        )
+        return self._call("ctf2_get_environment",
+                          {"practice_ground_id": ground_id, "challenge_id": challenge_id})
 
     def start_environment(self, ground_id, challenge_id) -> dict:
-        return self._request(
-            "POST",
-            f"/api/open/v1/user/practice/{ground_id}/challenges/{challenge_id}/environment/start/",
-            json={},
-        )
+        return self._call("ctf2_start_challenge_environment",
+                          {"practice_ground_id": ground_id, "challenge_id": challenge_id})
 
     def delete_environment(self, ground_id, challenge_id) -> dict:
-        return self._request(
-            "DELETE",
-            f"/api/open/v1/user/practice/{ground_id}/challenges/{challenge_id}/environment/",
-        )
+        return self._call("ctf2_user_delete_practice_id_challenges_challengeid_environment",
+                          {"practice_ground_id": ground_id, "challenge_id": challenge_id})
 
     def extend_environment(self, ground_id, challenge_id) -> dict:
-        return self._request(
-            "POST",
-            f"/api/open/v1/user/practice/{ground_id}/challenges/{challenge_id}/environment/extend/",
-            json={},
-        )
+        return self._call("ctf2_extend_environment",
+                          {"practice_ground_id": ground_id, "challenge_id": challenge_id})
 
     # --- submit / notes ----------------------------------------------------
     def submit_flag(self, ground_id, challenge_id, flag: str, sub_flag_id=None) -> dict:
-        body = {"confirmation": True, "flag": flag}
+        body = {"practice_ground_id": ground_id, "challenge_id": challenge_id,
+                "flag": flag, "confirmation": True}
         if sub_flag_id is not None:
             body["sub_flag_id"] = sub_flag_id
-        return self._request(
-            "POST",
-            f"/api/open/v1/user/practice/{ground_id}/challenges/{challenge_id}/submit/",
-            json=body,
-        )
+        return self._call("ctf2_submit_flag", body)
 
     def log_note(self, challenge_id: str, kind: str, content: str) -> dict:
-        return self._request(
-            "POST", "/api/open/v1/user/agent/notes/",
-            json={"challenge_id": challenge_id, "kind": kind, "content": content},
-        )
+        return self._call("ctf2_agent_log_note",
+                          {"challenge_id": challenge_id, "kind": kind, "content": content})
