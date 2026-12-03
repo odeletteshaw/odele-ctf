@@ -14,10 +14,11 @@ export default function App() {
     <Box sx={{ minHeight: '100vh', bgcolor: 'background.default' }}>
       <AppBar position="fixed" sx={{ zIndex: (t) => t.zIndex.drawer + 1 }}>
         <Toolbar sx={{ gap: 1 }}>
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mr: 2 }}>
-            <SecurityIcon />
+          <Button component={Link} to="/" color="inherit"
+            sx={{ textTransform: 'none', mr: 2, p: 0.5, '&:hover': { bgcolor: 'action.hover' } }}>
+            <SecurityIcon sx={{ mr: 1 }} />
             <Typography variant="h6" sx={{ fontWeight: 700 }}>Odele</Typography>
-          </Box>
+          </Button>
           <Box sx={{ flexGrow: 1 }} />
           {/* 右上角：团队与技能 + 配置管理 */}
           <Stack direction="row" spacing={0.5}>
