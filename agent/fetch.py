@@ -93,9 +93,10 @@ def fetch_challenge(token: str, category: str, workdir: Path,
         call("ctf2_start_challenge_environment",
              {"practice_ground_id": ctx["ground_id"], "challenge_id": ctx["challenge_id"]})
         for _ in range(24):
-            env = call("ctf2_get_environment",
-                       {"practice_ground_id": ctx["ground_id"],
-                        "challenge_id": ctx["challenge_id"]})
+            env_resp = call("ctf2_get_environment",
+                            {"practice_ground_id": ctx["ground_id"],
+                             "challenge_id": ctx["challenge_id"]})
+            env = env_resp.get("environment", env_resp)  # 兼容嵌套 {"environment": {...}}
             if env.get("access_ready"):
                 if env.get("access_url"):
                     ctx["targets"].append(env["access_url"])
