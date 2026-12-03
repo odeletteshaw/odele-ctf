@@ -261,26 +261,16 @@ def clear_failed():
     return {"cleared": n}
 
 
+class ManualSolveBody(BaseModel):
+    spec: dict
+    title: str = ""
+
+
 @app.post("/api/manual")
-async def manual_solve(
-    spec: str = Form(...),
-    title: str = Form(""),
-    files: list[UploadFile] = File(default=[]),
-):
-    spec = json.loads(spec) if isinstance(spec, str) else (spec or {})
-    # 附件落盘到项目根的 .uploads/（Colima 挂载 /Users，taskbuilder 会复制进 workdir）
-    upload_dir = Path(__file__).resolve().parent.parent / ".uploads"
-    upload_dir.mkdir(exist_ok=True)
-    attachments: list[str] = []
-    for f in files:
-        name = Path(f.filename or "upload.bin").name
-        dest = upload_dir / name
-        with dest.open("wb") as out:
-            shutil.copyfileobj(f.file, out)
-        attachments.append(str(dest))
-    if attachments:
-        spec["attachments"] = list(dict.fromkeys(attachments))
-    title = title or str(spec.get("category") or "manual")
+def manual_solve(body: ManualSolveBody):
+    # spec.attachments 是用户给的附件绝对路径（taskbuilder 直接读，不再上传文件）。
+    spec = body.spec or {}
+    title = body.title or str(spec.get("category") or "manual")
     session_id = controller.manual_solve(spec, title)
     return {"id": session_id}
 

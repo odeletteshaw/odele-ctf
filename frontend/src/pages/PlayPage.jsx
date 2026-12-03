@@ -1,0 +1,245 @@
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import {
+  Box, Paper, Typography, TextField, Button, Stack, Chip, List, ListItemButton,
+  Tabs, Tab, Tooltip, IconButton, MenuItem,
+} from '@mui/material'
+import PlayArrowIcon from '@mui/icons-material/PlayArrow'
+import StopIcon from '@mui/icons-material/Stop'
+import ReplayIcon from '@mui/icons-material/Replay'
+import DeleteIcon from '@mui/icons-material/Delete'
+import DeleteSweepIcon from '@mui/icons-material/DeleteSweep'
+import SendIcon from '@mui/icons-material/Send'
+import {
+  listSessions, getStatus, getSlots, startAutosolve, stopAutosolve,
+  stopSession, deleteSession, retrySession, batchDelete, manualSolve,
+} from '../api.js'
+import SessionPage from './SessionPage.jsx'
+
+const DIRECTIONS = ['web', 'crypto', 'misc', 'forensics', 'pwn', 'reverse', 'ai',
+  'cloud', 'blockchain', 'ics', 'iot', 'ir', 'pentest']
+
+const STATUS = {
+  running: { label: '进行中', color: 'warning' },
+  preparing: { label: '准备中', color: 'default' },
+  solved: { label: '已解', color: 'success' },
+  done: { label: '完成', color: 'info' },
+  failed: { label: '失败', color: 'error' },
+  error: { label: '错误', color: 'error' },
+  cancelled: { label: '已停止', color: 'warning' },
+}
+const FAILED = ['done', 'failed', 'error', 'cancelled']
+
+export default function PlayPage() {
+  const [dir, setDir] = useState('web')
+  const [tab, setTab] = useState('auto')
+  const [sessions, setSessions] = useState([])
+  const [autosolving, setAutosolving] = useState(false)
+  const [slots, setSlots] = useState([])
+  const [maxn, setMaxn] = useState(1)
+  const [statusFilter, setStatusFilter] = useState('all')
+  const [selectedId, setSelectedId] = useState(null)
+  const [manualText, setManualText] = useState('')
+
+  const refresh = useCallback(async () => {
+    try {
+      const [ss, st, sl] = await Promise.all([listSessions(), getStatus(), getSlots()])
+      setSessions(ss)
+      setAutosolving(st.is_autosolving)
+      setSlots(sl)
+    } catch { /* transient */ }
+  }, [])
+
+  useEffect(() => { refresh() }, [refresh])
+  useEffect(() => {
+    let ws
+    function connect() {
+      const proto = location.protocol === 'https:' ? 'wss' : 'ws'
+      ws = new WebSocket(`${proto}://${location.host}/ws`)
+      ws.onmessage = (e) => { if (JSON.parse(e.data).type === 'changed') refresh() }
+      ws.onclose = () => setTimeout(connect, 2000)
+    }
+    connect()
+    const timer = setInterval(refresh, 5000)
+    return () => { clearInterval(timer); if (ws) ws.close() }
+  }, [refresh])
+
+  // 会话按方向 + 手动/打题过滤
+  const dirSessions = useMemo(() =>
+    sessions.filter((s) => s.category === dir
+      && (tab === 'auto' ? !s.manual : s.manual)),
+  [sessions, dir, tab])
+
+  const visible = useMemo(() => {
+    return dirSessions
+      .filter((s) => statusFilter === 'all' || s.status === statusFilter)
+      .sort((a, b) => b.id - a.id)
+  }, [dirSessions, statusFilter])
+
+  useEffect(() => {
+    if (!visible.some((s) => s.id === selectedId)) {
+      setSelectedId(visible.length ? visible[0].id : null)
+    }
+  }, [visible, selectedId])
+
+  const act = (fn) => (e) => { e.stopPropagation(); fn() }
+
+  // 打题：打选中方向，自动选空闲 token（token 状态机在 controller）
+  const doStart = async () => {
+    try {
+      await startAutosolve({ directions: [dir], max: maxn, difficulty: null, tokens: [] })
+      await refresh()
+    } catch (e) { alert('启动失败: ' + e.message) }
+  }
+
+  // 手动解题：一段话里提取 URL + 附件绝对路径，方向用左侧选中的
+  const doManual = async () => {
+    const text = manualText.trim()
+    if (!text) { alert('请把 url 和附件绝对路径写成一段话'); return }
+    const urls = text.match(/https?:\/\/[^\s"'<>]+/g) || []
+    const paths = text.match(/(?:\/(?:Users|home|root)\/|~\/)[^\s"'<>]+/g) || []
+    if (!urls.length && !paths.length) {
+      alert('没识别到 URL 或附件绝对路径（URL 以 http(s):// 开头，附件以 /Users/ 或 ~/ 开头）')
+      return
+    }
+    const spec = {
+      kind: 'custom', category: dir, urls,
+      description: text, attachments: paths, manual: true,
+    }
+    const title = urls[0] ? urls[0].split('/')[2] : (paths[0] || dir)
+    try {
+      await manualSolve(spec, title)
+      setManualText('')
+      await refresh()
+    } catch (e) { alert('启动失败: ' + e.message) }
+  }
+
+  const slotText = slots
+    .filter((s) => s.direction === dir)
+    .map((s) => `t${s.token_index} ${s.running ? s.phase + (s.current_title ? ':' + s.current_title : '') : '停'}`)
+    .join(' | ')
+
+  return (
+    <Box sx={{ display: 'flex', gap: 2, height: 'calc(100vh - 96px)', minHeight: 560 }}>
+      {/* ---- 左侧：方向菜单 ---- */}
+      <Paper sx={{ width: 120, flexShrink: 0, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
+        <Typography variant="caption" color="text.secondary" sx={{ px: 1.5, py: 1 }}>方向</Typography>
+        <List dense sx={{ flex: 1, overflow: 'auto', px: 1 }}>
+          {DIRECTIONS.map((d) => {
+            const n = sessions.filter((s) => s.category === d && !s.manual).length
+            return (
+              <ListItemButton key={d} selected={d === dir} onClick={() => setDir(d)}
+                sx={{ borderRadius: 1, mb: 0.25, flexDirection: 'column', alignItems: 'stretch', px: 1.5, py: 0.5 }}>
+                <Typography variant="body2" sx={{ fontWeight: d === dir ? 700 : 400 }}>
+                  {d}
+                </Typography>
+                <Typography variant="caption" color="text.secondary">{n} 题</Typography>
+              </ListItemButton>
+            )
+          })}
+        </List>
+      </Paper>
+
+      {/* ---- 中：tab + 会话列表 ---- */}
+      <Paper sx={{ width: 400, flexShrink: 0, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
+        <Tabs value={tab} onChange={(e, v) => setTab(v)} variant="fullWidth"
+          sx={{ borderBottom: '1px solid', borderColor: 'divider' }}>
+          <Tab label="CTF 打题" value="auto" />
+          <Tab label="手动解题" value="manual" />
+        </Tabs>
+        <Box sx={{ p: 1.5, borderBottom: '1px solid', borderColor: 'divider' }}>
+          {tab === 'auto' ? (
+            <Stack direction="row" spacing={1}>
+              <Button fullWidth variant="contained" size="small"
+                startIcon={autosolving ? <StopIcon /> : <PlayArrowIcon />}
+                onClick={autosolving ? () => stopAutosolve().then(refresh) : doStart}>
+                {autosolving ? '停止打题' : `打 ${dir} 方向`}
+              </Button>
+              <TextField select size="small" label="题数" value={maxn}
+                onChange={(e) => setMaxn(parseInt(e.target.value, 10) || 1)} sx={{ width: 76 }}>
+                {[1, 2, 3, 5].map((n) => <MenuItem key={n} value={n}>{n}</MenuItem>)}
+              </TextField>
+              <Tooltip title="批量删除失败任务">
+                <IconButton color="error" size="small" onClick={() => batchDelete().then(refresh)}>
+                  <DeleteSweepIcon />
+                </IconButton>
+              </Tooltip>
+            </Stack>
+          ) : (
+            <Stack direction="column" spacing={1}>
+              <Typography variant="caption" color="text.secondary">
+                把 URL 和附件绝对路径写成一段话（如「靶机 http://1.2.3.4:8080，附件在 /Users/me/a.zip」），方向是左侧选中的 {dir}。
+              </Typography>
+              <TextField fullWidth size="small" multiline minRows={3}
+                placeholder={'http://1.2.3.4:8080  附件 /Users/me/flag.zip\n题目描述……'}
+                value={manualText} onChange={(e) => setManualText(e.target.value)} />
+              <Button fullWidth variant="contained" size="small" startIcon={<SendIcon />} onClick={doManual}>
+                开始解题
+              </Button>
+            </Stack>
+          )}
+          <Stack direction="row" spacing={1} sx={{ mt: 1 }}>
+            <TextField select size="small" label="状态" value={statusFilter} fullWidth
+              onChange={(e) => setStatusFilter(e.target.value)}>
+              <MenuItem value="all">全部状态</MenuItem>
+              {Object.entries(STATUS).map(([key, st]) => (
+                <MenuItem key={key} value={key}>{st.label}</MenuItem>
+              ))}
+            </TextField>
+          </Stack>
+          <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.75 }}>
+            {visible.length} / {dirSessions.length} 个任务{slotText ? ` · ${slotText}` : ''}
+          </Typography>
+        </Box>
+
+        <List dense sx={{ flex: 1, overflow: 'auto', px: 1, py: 1 }}>
+          {visible.map((s) => {
+            const st = STATUS[s.status] || { label: s.status, color: 'default' }
+            const selected = s.id === selectedId
+            return (
+              <ListItemButton key={s.id} selected={selected} onClick={() => setSelectedId(s.id)}
+                sx={{
+                  borderRadius: 1, mb: 0.5, flexDirection: 'column', alignItems: 'stretch',
+                  '&:hover .rowActions': { opacity: 1 },
+                }}>
+                <Stack direction="row" spacing={0.75} alignItems="center">
+                  <Typography variant="caption" color="text.secondary">#{s.id}</Typography>
+                  <Chip size="small" label={s.category} variant="outlined" sx={{ height: 18 }} />
+                  <Box sx={{ flex: 1 }} />
+                  <Chip size="small" label={st.label} color={st.color} sx={{ height: 20 }} />
+                </Stack>
+                <Typography variant="body2" noWrap title={s.title}
+                  sx={{ mt: 0.5, fontWeight: selected ? 600 : 400 }}>
+                  {s.title || '（未命名）'}
+                </Typography>
+                <Stack direction="row" spacing={0.5} alignItems="center" sx={{ mt: 0.5 }}>
+                  {s.pending_approvals > 0 && (
+                    <Chip size="small" color="warning" sx={{ height: 18 }} label={`待审批 ${s.pending_approvals}`} />
+                  )}
+                  {s.pending_mentions > 0 && (
+                    <Chip size="small" color="info" sx={{ height: 18 }} label={`@你 ${s.pending_mentions}`} />
+                  )}
+                  <Typography variant="caption" color="text.secondary">{s.created_at || '—'}</Typography>
+                  <Box sx={{ flex: 1 }} />
+                  <Stack direction="row" spacing={0.25} className="rowActions" sx={{ opacity: 0, transition: 'opacity .15s' }}>
+                    {s.is_running
+                      ? <Tooltip title="停止"><IconButton size="small" color="error" onClick={act(() => stopSession(s.id).then(refresh))}><StopIcon fontSize="small" /></IconButton></Tooltip>
+                      : FAILED.includes(s.status) && <Tooltip title="重试"><IconButton size="small" onClick={act(() => retrySession(s.id).then(refresh))}><ReplayIcon fontSize="small" /></IconButton></Tooltip>}
+                    <Tooltip title="删除"><IconButton size="small" color="error" onClick={act(() => deleteSession(s.id).then(refresh))}><DeleteIcon fontSize="small" /></IconButton></Tooltip>
+                  </Stack>
+                </Stack>
+              </ListItemButton>
+            )
+          })}
+          {!visible.length && (
+            <Typography color="text.secondary" sx={{ p: 2, textAlign: 'center' }}>没有匹配的任务</Typography>
+          )}
+        </List>
+      </Paper>
+
+      {/* ---- 右：选中任务详情 ---- */}
+      <Box sx={{ flex: 1, minWidth: 0 }}>
+        <SessionPage key={selectedId ?? 'none'} id={selectedId} embedded />
+      </Box>
+    </Box>
+  )
+}

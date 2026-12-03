@@ -31,13 +31,8 @@ export const listTokens = () => api('/api/tokens')
 export const addToken = (token) => api('/api/tokens', { method: 'POST', body: JSON.stringify({ token }) })
 export const deleteToken = (index) => api(`/api/tokens/${index}`, { method: 'DELETE' })
 export const clearFailed = () => api('/api/config/clear_failed', { method: 'POST' })
-export const manualSolve = (spec, title, files = []) => {
-  const fd = new FormData()
-  fd.append('spec', JSON.stringify(spec))
-  fd.append('title', title)
-  for (const f of files) fd.append('files', f)
-  return api('/api/manual', { method: 'POST', body: fd })
-}
+export const manualSolve = (spec, title) =>
+  api('/api/manual', { method: 'POST', body: JSON.stringify({ spec, title }) })
 export const getTeam = () => api('/api/team')
 export const saveTeam = (members) => api('/api/team', { method: 'POST', body: JSON.stringify({ members }) })
 export const getTeamSkills = () => api('/api/team/skills')

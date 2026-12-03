@@ -62,23 +62,41 @@ class Controller:
         return any(s["running"] for s in self._auto_slots)
 
     # ---- actions ----------------------------------------------------------
+    def _busy_token_indices(self) -> set[int]:
+        """token 占用中 = 有 running session 正在用它（同一 agent 环境配额共享）。"""
+        busy: set[int] = set()
+        for s in self.manager.sessions:
+            if s.is_running() and (s.spec or {}).get("token_index") is not None:
+                busy.add(s.spec["token_index"])
+        return busy
+
+    def _pick_free_token(self, busy: set[int]) -> int:
+        """选一个空闲 token；全忙则轮转回第一个。"""
+        tokens = list_tokens()
+        for i in range(len(tokens)):
+            if i not in busy:
+                return i
+        return 0
+
     def start_autosolve(self, directions: list[str], maxn: int, diff: str | None,
                         token_indices: list[int] | None = None) -> str | None:
-        """Start autosolve. `token_indices` picks which platform tokens this run may use;
-        directions are spread round-robin across the selected tokens."""
+        """Start autosolve. 每个方向自动选一个空闲 token（token 状态机：占用中 = 有
+        running session 用它）；用户可传 token_indices 指定优先 token，忙则顺延到空闲的。"""
         tokens = list_tokens()
         if not tokens:
             return "没有 token（在配置页添加 CTF2 agent token）"
-        selected: list[int] = []
+        busy = self._busy_token_indices()
+        preferred: list[int] = []
         for index in token_indices or []:
-            if isinstance(index, int) and 0 <= index < len(tokens) and index not in selected:
-                selected.append(index)
-        if not selected:
-            selected = list(range(len(tokens)))
+            if isinstance(index, int) and 0 <= index < len(tokens) and index not in preferred:
+                preferred.append(index)
         self._auto_slots = []
         persisted_failed = self.manager.failed_ids()
-        for position, direction in enumerate(directions):
-            ti = selected[position % len(selected)]
+        for direction in directions:
+            # 优先用用户指定且空闲的，否则选任意空闲 token。
+            ti = next((i for i in preferred if i not in busy),
+                      self._pick_free_token(busy))
+            busy.add(ti)
             self._auto_slots.append({
                 "running": True, "direction": direction, "token": tokens[ti],
                 "tokens": tokens, "token_index": ti,
@@ -489,6 +507,7 @@ class Controller:
                 "kind": "custom",
                 "category": slot["direction"],
                 "ctf2_token": slot["token"],
+                "token_index": slot["token_index"],
                 "team": load_team(),
                 "description": f"用指定 token 打 {slot['direction']} 方向的题（ctf2 角色拿题/开环境/提交）",
                 "flag_prefix": "flag",
