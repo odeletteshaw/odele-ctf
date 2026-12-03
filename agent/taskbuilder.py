@@ -27,6 +27,15 @@ Built = tuple[str | None, list[Tool], str, str, Callable[[], None]]
 EXTRA_DIRECTIONS = {"cloud", "blockchain", "ics", "iot", "ir", "pentest"}
 
 
+def _clean_attachment_name(name: str) -> str:
+    """Strip an HTTP Content-Disposition header remnant from an attachment basename:
+    'ret2text"; filename*=UTF-8\\'\\'ret2text' -> 'ret2text'. Without this, a binary kept
+    under the malformed name can't be exec'd by the docker runner (ret2text observed)."""
+    if '";' in name:
+        name = name.split('";', 1)[0]
+    return name
+
+
 def _system_with_techniques(system: str, category: str) -> str:
     """Append a compact index of the category's techniques to the system prompt."""
     tech = load_techniques(category)
@@ -92,7 +101,7 @@ def _custom(spec: dict[str, Any]) -> Built:
         lines: list[str] = []
         for path_str in attachments:
             path = Path(path_str)
-            name = path.name
+            name = _clean_attachment_name(path.name)
             data = path.read_bytes()
             (workdir / name).write_bytes(data)
             entry = f"  - {name} ({len(data)} bytes)"
