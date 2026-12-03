@@ -7,3 +7,4 @@ __pycache__/
 # pwn x86_64 build/run temp dirs
 .pwn-tmp/
 .pwn-runs/
+.uploads/

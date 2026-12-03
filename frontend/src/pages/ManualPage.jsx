@@ -30,6 +30,7 @@ export default function ManualPage() {
   const [desc, setDesc] = useState('')
   const [turns, setTurns] = useState(100)
   const [prefix, setPrefix] = useState('')
+  const [files, setFiles] = useState([])
   const [formOpen, setFormOpen] = useState(true)
   const [sessions, setSessions] = useState([])
   const [selectedId, setSelectedId] = useState(null)
@@ -74,8 +75,8 @@ export default function ManualPage() {
     }
     const title = urlsList[0] ? urlsList[0].split('/')[2] : direction
     try {
-      const r = await manualSolve(spec, title)
-      setUrls(''); setDesc('')
+      const r = await manualSolve(spec, title, files)
+      setUrls(''); setDesc(''); setFiles([])
       setFormOpen(false)
       await refresh()
       if (r?.id) setSelectedId(r.id)
@@ -110,6 +111,19 @@ export default function ManualPage() {
               value={urls} onChange={(e) => setUrls(e.target.value)} sx={{ mb: 1.5 }} />
             <TextField fullWidth size="small" label="题目描述 / 提示" value={desc}
               onChange={(e) => setDesc(e.target.value)} sx={{ mb: 1.5 }} />
+            <Box sx={{ mb: 1.5 }}>
+              <input
+                type="file"
+                multiple
+                onChange={(e) => setFiles([...e.target.files])}
+                style={{ width: '100%', fontSize: 13 }}
+              />
+              {files.length > 0 && (
+                <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5 }}>
+                  已选 {files.length} 个附件：{files.map((f) => f.name).join('、')}
+                </Typography>
+              )}
+            </Box>
             <Stack direction="row" spacing={1.5} sx={{ mb: 1.5 }}>
               <TextField size="small" type="number" label="max turns" value={turns}
                 onChange={(e) => setTurns(e.target.value)} sx={{ width: 120 }} />

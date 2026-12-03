@@ -10,12 +10,15 @@ Run:  python -m backend.app        (or: uvicorn backend.app:app --reload)
 """
 
 import asyncio
+import json
+import shutil
 import threading
 import time
 from contextlib import asynccontextmanager
 from datetime import datetime
+from pathlib import Path
 
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, File, Form, UploadFile, WebSocket, WebSocketDisconnect
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
@@ -254,9 +257,25 @@ def clear_failed():
 
 
 @app.post("/api/manual")
-def manual_solve(body: dict):
-    spec = body.get("spec") or {}
-    title = str(body.get("title") or spec.get("category") or "manual")
+async def manual_solve(
+    spec: str = Form(...),
+    title: str = Form(""),
+    files: list[UploadFile] = File(default=[]),
+):
+    spec = json.loads(spec) if isinstance(spec, str) else (spec or {})
+    # 附件落盘到项目根的 .uploads/（Colima 挂载 /Users，taskbuilder 会复制进 workdir）
+    upload_dir = Path(__file__).resolve().parent.parent / ".uploads"
+    upload_dir.mkdir(exist_ok=True)
+    attachments: list[str] = []
+    for f in files:
+        name = Path(f.filename or "upload.bin").name
+        dest = upload_dir / name
+        with dest.open("wb") as out:
+            shutil.copyfileobj(f.file, out)
+        attachments.append(str(dest))
+    if attachments:
+        spec["attachments"] = list(dict.fromkeys(attachments))
+    title = title or str(spec.get("category") or "manual")
     session_id = controller.manual_solve(spec, title)
     return {"id": session_id}
 
