@@ -39,8 +39,10 @@ def _fetch_with_client(client, category: str, workdir: Path, ctx: dict[str, Any]
         # retry 原题：跳过 next_challenges，直接用保存的题目 id 重新开环境。
         pass
     else:
-        nc = call("ctf2_agent_next_challenges",
-                  {"category": category, "limit": 1, "source": "practice"})
+        nc_args: dict[str, Any] = {"category": category, "limit": 1, "source": "practice"}
+        if ctx.get("difficulty"):
+            nc_args["difficulty"] = ctx["difficulty"]
+        nc = call("ctf2_agent_next_challenges", nc_args)
         items = nc.get("items") or []
         if not items:
             ctx["error"] = f"没有 {category} 方向的未解题了"

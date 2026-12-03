@@ -632,6 +632,7 @@ class Controller:
                 "description": f"用指定 token 打 {slot['direction']} 方向的题（ctf2 角色拿题/开环境/提交）",
                 # 平台 flag 前缀可能是 CTF2/flag 等变体，用通用提取器（空前缀）。
                 "flag_prefix": "",
+                "difficulty": slot.get("difficulty"),
             }
             session = self.manager.new_session(spec, f"{slot['direction']} 打题", slot["direction"])
             slot["current"] = session

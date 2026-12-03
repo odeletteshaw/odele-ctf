@@ -36,6 +36,7 @@ export default function PlayPage() {
   const [sessions, setSessions] = useState([])
   const [slots, setSlots] = useState([])
   const [maxn, setMaxn] = useState(1)
+  const [diff, setDiff] = useState('')
   const [statusFilter, setStatusFilter] = useState('all')
   const [selectedId, setSelectedId] = useState(null)
   const [manualText, setManualText] = useState('')
@@ -109,7 +110,8 @@ export default function PlayPage() {
   const doStart = async () => {
     try {
       await startAutosolve({
-        directions: [dir], max: maxn, difficulty: null,
+        directions: [dir], max: maxn,
+        difficulty: diff ? { 简单: 'Easy', 中等: 'Medium', 困难: 'Hard' }[diff] : null,
         tokens: selectedToken != null ? [selectedToken] : [],
       })
       await refresh()
@@ -185,16 +187,25 @@ export default function PlayPage() {
         <Box sx={{ p: 1.5, borderBottom: '1px solid', borderColor: 'divider' }}>
           {tab === 'auto' ? (
             <Stack direction="column" spacing={1}>
-              <TextField select size="small" fullWidth label="使用 token"
-                value={selectedToken ?? ''}
-                onChange={(e) => setSelectedToken(e.target.value === '' ? null : parseInt(e.target.value, 10))}>
-                {tokenStatuses.map((t) => (
-                  <MenuItem key={t.index} value={t.index} disabled={!t.usable}>
-                    #{t.index} {t.hint}{t.busy ? ' · 使用中' : t.quota_full ? ' · 配额满' : ''}
-                  </MenuItem>
-                ))}
-                {!tokenStatuses.length && <MenuItem value="" disabled>加载 token…</MenuItem>}
-              </TextField>
+              <Stack direction="row" spacing={1}>
+                <TextField select size="small" fullWidth label="使用 token"
+                  value={selectedToken ?? ''}
+                  onChange={(e) => setSelectedToken(e.target.value === '' ? null : parseInt(e.target.value, 10))}>
+                  {tokenStatuses.map((t) => (
+                    <MenuItem key={t.index} value={t.index} disabled={!t.usable}>
+                      #{t.index} {t.hint}{t.busy ? ' · 使用中' : t.quota_full ? ' · 配额满' : ''}
+                    </MenuItem>
+                  ))}
+                  {!tokenStatuses.length && <MenuItem value="" disabled>加载 token…</MenuItem>}
+                </TextField>
+                <TextField select size="small" label="难度" value={diff}
+                  onChange={(e) => setDiff(e.target.value)} sx={{ width: 92 }}>
+                  <MenuItem value="">不限</MenuItem>
+                  <MenuItem value="简单">简单</MenuItem>
+                  <MenuItem value="中等">中等</MenuItem>
+                  <MenuItem value="困难">困难</MenuItem>
+                </TextField>
+              </Stack>
               <Stack direction="row" spacing={1}>
                 <Button fullWidth variant="contained" size="small"
                   startIcon={dirRunning ? <StopIcon /> : <PlayArrowIcon />}
@@ -204,7 +215,7 @@ export default function PlayPage() {
                 </Button>
                 <TextField select size="small" label="题数" value={maxn}
                   onChange={(e) => setMaxn(parseInt(e.target.value, 10) || 1)} sx={{ width: 76 }}>
-                  {[1, 2, 3, 5].map((n) => <MenuItem key={n} value={n}>{n}</MenuItem>)}
+                  {[1, 3, 5, 10].map((n) => <MenuItem key={n} value={n}>{n}</MenuItem>)}
                 </TextField>
                 <Tooltip title="批量删除失败任务">
                   <IconButton color="error" size="small" onClick={() => batchDelete().then(refresh)}>

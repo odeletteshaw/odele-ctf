@@ -323,6 +323,7 @@ def _build_play(spec: dict[str, Any], ctf2_token: str) -> Built:
         "description": "",
         "token_busy": False,
         "category": category,
+        "difficulty": spec.get("difficulty"),
         "workdir": str(workdir),
     }
     cleanup_client = None
