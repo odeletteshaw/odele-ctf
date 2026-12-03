@@ -45,7 +45,7 @@ def compile_c(source: str, flag: str, name: str = "pwn") -> PwnTarget:
         ["docker", "run", "--rm", "-v", f"{workdir}:/work",
          "--platform", "linux/amd64", "-w", "/work", BUILDER_IMAGE,
          "sh", "-c",
-         f"gcc -O0 -fno-stack-protector -no-pie -static -o {name} {name}.c"],
+         f"gcc -O0 -fno-stack-protector -no-pie -o {name} {name}.c"],
         capture_output=True, text=True, timeout=180,
     )
     if proc.returncode != 0:

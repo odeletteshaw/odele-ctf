@@ -11,19 +11,17 @@ from typing import Any
 
 from agent.loop import Tool
 
-RUNNER_IMAGE = "alpine:latest"
-BUILDER_IMAGE = "pwn-builder:latest"
+RUNNER_IMAGE = "debian:bookworm-slim"  # glibc：平台 pwn 题的附件是 glibc 链接的 x86_64 ELF
+BUILDER_IMAGE = "pwn-builder:latest"   # debian+gcc（glibc），见 pwn/challenges/_common.py
 MAX_OUTPUT = 20_000
 
 
-def disassemble_x64(binary: Path) -> str:
-    """Disassemble the x86_64 ELF with GNU objdump (inside the container) — the host's
-    llvm-objdump renders symbols as `<_win>` and drops the disassembly under `-s`."""
+def _docker_run_ro(binary: Path, args: list[str], timeout: int = 60) -> str:
+    """Run a read-only command against the binary inside the container and return its text."""
     proc = subprocess.run(
         ["docker", "run", "--rm", "-v", f"{binary.parent}:/work",
-         "--platform", "linux/amd64", "-w", "/work", BUILDER_IMAGE,
-         "objdump", "-d", f"/work/{binary.name}"],
-        capture_output=True, text=True, timeout=60,
+         "--platform", "linux/amd64", "-w", "/work", BUILDER_IMAGE, *args],
+        capture_output=True, text=True, timeout=timeout,
     )
     out = proc.stdout
     if proc.stderr:
@@ -33,12 +31,21 @@ def disassemble_x64(binary: Path) -> str:
     return out
 
 
+def disassemble_x64(binary: Path) -> str:
+    """Symbol table (nm) + disassembly (GNU objdump -d), inside the container. The host's
+    llvm-objdump renders symbols as `<_win>` and drops the disassembly under `-s`."""
+    nm = _docker_run_ro(binary, ["nm", f"/work/{binary.name}"])
+    objdump = _docker_run_ro(binary, ["objdump", "-d", f"/work/{binary.name}"])
+    return "=== symbols (nm) ===\n" + nm + "\n\n=== disassembly (objdump -d) ===\n" + objdump
+
+
 def disassemble_tool(binary: Path) -> Tool:
     return Tool(
         name="disassemble",
         description=(
-            "Disassemble the target x86_64 binary (GNU objdump -d): x86_64 instructions. "
-            "Find the address of win() and any `ret` gadget (a `c3` byte) here."
+            "Dump the target x86_64 binary: its symbol table (nm — find win()'s address and "
+            "any useful function/gadget addresses) plus full disassembly (GNU objdump -d — find "
+            "`ret` gadgets, which are `c3` bytes). Use the symbol table first to locate win()."
         ),
         parameters={"type": "object", "properties": {}},
         handler=lambda _args: disassemble_x64(binary),
