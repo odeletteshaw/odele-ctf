@@ -575,6 +575,11 @@ def run_team(
         # 把 session 标题从「方向 打题」改成真实题目名。
         if c.get("name"):
             raw_emit({"type": "title", "title": c["name"]})
+        # 尽早把 challenge_id/ground_id 持久化到 state：会话中途被打断（重启/停止）
+        # 时，清理逻辑也能据此找到并释放这个容器环境，避免环境泄漏占满配额。
+        raw_emit({"type": "status", "status": "running",
+                  "challenge_id": c.get("challenge_id"),
+                  "ground_id": c.get("ground_id")})
 
     # ---- lead: receive the command, emit the DAG ---------------------------
     lead_entries = resolve(lead.get("skills"))

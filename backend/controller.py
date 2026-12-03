@@ -5,6 +5,7 @@ agent logic lives in exactly one place. No UI imports here — user-facing confi
 are the caller's job; this class just does the work and notifies listeners on change.
 """
 
+import concurrent.futures
 import queue
 import threading
 import time
@@ -29,6 +30,7 @@ class Controller:
         self._version = 0
         self._listeners: list[Callable[[], None]] = []
         self._target_gone_retries: dict[int, int] = {}
+        self._quota_cache: dict[int, tuple[float, dict[str, Any]]] = {}
         self._cleanup_stale_envs()
 
     # ---- change notification ---------------------------------------------
@@ -63,11 +65,15 @@ class Controller:
 
     # ---- actions ----------------------------------------------------------
     def _busy_token_indices(self) -> set[int]:
-        """token 占用中 = 有 running session 正在用它（同一 agent 环境配额共享）。"""
+        """token 占用中 = 有 running session 正在用它，或某个打题槽已占用它
+        （同一 agent 环境配额共享）。"""
         busy: set[int] = set()
         for s in self.manager.sessions:
             if s.is_running() and (s.spec or {}).get("token_index") is not None:
                 busy.add(s.spec["token_index"])
+        for slot in self._auto_slots:
+            if slot["running"]:
+                busy.add(slot["token_index"])
         return busy
 
     def _pick_free_token(self, busy: set[int]) -> int:
@@ -78,19 +84,67 @@ class Controller:
                 return i
         return 0
 
+    def token_statuses(self) -> list[dict[str, Any]]:
+        """每个 token 的占用/配额状态，供打题界面禁用「使用中 / 配额满」的 token。"""
+        busy = self._busy_token_indices()
+        tokens = list_tokens()
+        quotas: dict[int, dict[str, Any]] = {}
+
+        def _fetch(item: tuple[int, str]) -> tuple[int, dict[str, Any]]:
+            i, token = item
+            cached = self._quota_cache.get(i)
+            if cached and time.time() - cached[0] < 30:
+                return i, cached[1]
+            try:
+                client = PlatformClient(token=token)
+                who = client.whoami()
+                client.close()
+                quotas = who.get("quotas") or {}
+            except Exception:
+                quotas = {}
+            self._quota_cache[i] = (time.time(), quotas)
+            return i, quotas
+
+        if tokens:
+            # whoami 复用按 token 缓存的 MCP 会话，并行拉取避免逐个串行等待。
+            with concurrent.futures.ThreadPoolExecutor(max_workers=len(tokens)) as pool:
+                for i, q in pool.map(_fetch, list(enumerate(tokens))):
+                    quotas[i] = q
+
+        out: list[dict[str, Any]] = []
+        for i, t in enumerate(tokens):
+            q = quotas.get(i) or {}
+            max_env = q.get("max_environments")
+            active_env = q.get("active_environments")
+            quota_full = bool(max_env is not None and (active_env or 0) >= max_env)
+            out.append({
+                "index": i,
+                "hint": mask_secret(t),
+                "busy": i in busy,
+                "active_environments": active_env,
+                "max_environments": max_env,
+                "quota_full": quota_full,
+                "usable": (i not in busy) and not quota_full,
+            })
+        return out
+
     def start_autosolve(self, directions: list[str], maxn: int, diff: str | None,
                         token_indices: list[int] | None = None) -> str | None:
-        """Start autosolve. 每个方向自动选一个空闲 token（token 状态机：占用中 = 有
-        running session 用它）；用户可传 token_indices 指定优先 token，忙则顺延到空闲的。"""
+        """Start autosolve. 不同方向可同时打题：只在已有的 running 槽上叠加新方向，
+        不重置现有槽。每个方向选一个空闲 token（token 状态机：占用中 = 有 running
+        session 或打题槽在用）；用户可传 token_indices 指定优先 token，忙则顺延到空闲的。"""
         tokens = list_tokens()
         if not tokens:
             return "没有 token（在配置页添加 CTF2 agent token）"
         busy = self._busy_token_indices()
+        active_dirs = {s["direction"] for s in self._auto_slots if s["running"]}
+        dup = [d for d in directions if d in active_dirs]
+        if dup:
+            return f"方向已在打题中：{', '.join(dup)}"
         preferred: list[int] = []
         for index in token_indices or []:
             if isinstance(index, int) and 0 <= index < len(tokens) and index not in preferred:
                 preferred.append(index)
-        self._auto_slots = []
         persisted_failed = self.manager.failed_ids()
         for direction in directions:
             # 优先用用户指定且空闲的，否则选任意空闲 token。
@@ -113,6 +167,21 @@ class Controller:
         self._auto_slots = []
         self._bump()
 
+    def stop_direction(self, direction: str) -> int:
+        """停止某个方向的打题槽（不打断其它方向）。返回停掉的槽数。"""
+        n = 0
+        for s in self._auto_slots:
+            if s["direction"] == direction and s["running"]:
+                s["running"] = False
+                s["phase"] = "idle"
+                s["current"] = None
+                s["current_meta"] = None
+                n += 1
+        self._auto_slots = [s for s in self._auto_slots if s["running"]]
+        if n:
+            self._bump()
+        return n
+
     def stop_session(self, session_id: int) -> None:
         s = self.get_session(session_id)
         if s and s.is_running():
@@ -128,12 +197,20 @@ class Controller:
                 self._cleanup_session_env(s)
 
     def _cleanup_session_env(self, session: "Session") -> None:
-        """异步删除一个 session 的容器环境（若它是有容器的 web 题）。"""
+        """异步删除一个 session 的容器环境。老平台流程看 spec 里的 platform_* 与 urls；
+        ctf2 打题流程看 state 里的 challenge_id/ground_id + spec 里的 ctf2_token。"""
         spec = session.spec or {}
         gid = spec.get("platform_ground_id")
         cid = spec.get("platform_challenge_id")
         if gid and cid and spec.get("urls"):
             threading.Thread(target=self._delete_env, args=(gid, cid), daemon=True).start()
+            return
+        if spec.get("ctf2_token"):
+            gid2 = session.state.get("ground_id")
+            cid2 = session.state.get("challenge_id")
+            if gid2 and cid2:
+                threading.Thread(target=self._delete_ctf2_env,
+                                 args=(spec["ctf2_token"], gid2, cid2), daemon=True).start()
 
     def _delete_env(self, gid: str, cid: str) -> None:
         try:
@@ -144,6 +221,33 @@ class Controller:
                 client.close()
         except Exception as e:
             print(f"[env] delete {cid}: {e}")
+
+    def _delete_ctf2_env(self, token: str, gid: str, cid: str) -> None:
+        try:
+            client = PlatformClient(token=token)
+            try:
+                client.delete_environment(gid, cid)
+            finally:
+                client.close()
+        except Exception as e:
+            print(f"[env] release {cid}: {e}")
+
+    def release_all_envs(self) -> int:
+        """释放所有非 running 的 ctf2 打题会话的容器环境（清泄漏存量 + 兜底）。"""
+        n = 0
+        for s in self.manager.sessions:
+            if s.is_running():
+                continue
+            spec = s.spec or {}
+            token = spec.get("ctf2_token")
+            if not token:
+                continue
+            cid = s.state.get("challenge_id")
+            gid = s.state.get("ground_id")
+            if gid and cid:
+                self._delete_ctf2_env(token, gid, cid)
+                n += 1
+        return n
 
     def set_writeup(self, session_id: int, text: str) -> bool:
         session = self.get_session(session_id)

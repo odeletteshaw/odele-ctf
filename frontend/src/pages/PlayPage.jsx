@@ -10,8 +10,9 @@ import DeleteIcon from '@mui/icons-material/Delete'
 import DeleteSweepIcon from '@mui/icons-material/DeleteSweep'
 import SendIcon from '@mui/icons-material/Send'
 import {
-  listSessions, getStatus, getSlots, startAutosolve, stopAutosolve,
+  listSessions, getSlots, startAutosolve, stopDirection,
   stopSession, deleteSession, retrySession, batchDelete, manualSolve,
+  getTokenStatuses,
 } from '../api.js'
 import SessionPage from './SessionPage.jsx'
 
@@ -33,23 +34,44 @@ export default function PlayPage() {
   const [dir, setDir] = useState('web')
   const [tab, setTab] = useState('auto')
   const [sessions, setSessions] = useState([])
-  const [autosolving, setAutosolving] = useState(false)
   const [slots, setSlots] = useState([])
   const [maxn, setMaxn] = useState(1)
   const [statusFilter, setStatusFilter] = useState('all')
   const [selectedId, setSelectedId] = useState(null)
   const [manualText, setManualText] = useState('')
+  const [tokenStatuses, setTokenStatuses] = useState([])
+  const [selectedToken, setSelectedToken] = useState(null)
 
   const refresh = useCallback(async () => {
     try {
-      const [ss, st, sl] = await Promise.all([listSessions(), getStatus(), getSlots()])
+      const [ss, sl] = await Promise.all([listSessions(), getSlots()])
       setSessions(ss)
-      setAutosolving(st.is_autosolving)
       setSlots(sl)
     } catch { /* transient */ }
   }, [])
 
+  // token 占用/配额状态（whoami 较慢，低频拉取；busy 变化时在 start/stop 后立即补一次）
+  const refreshTokens = useCallback(async () => {
+    try {
+      const r = await getTokenStatuses()
+      setTokenStatuses(r.tokens || [])
+    } catch { /* transient */ }
+  }, [])
+
   useEffect(() => { refresh() }, [refresh])
+  useEffect(() => {
+    refreshTokens()
+    const timer = setInterval(refreshTokens, 30000)
+    return () => clearInterval(timer)
+  }, [refreshTokens])
+  // 自动选中第一个可用 token；当前选中的不可用（变忙/配额满）时回退到下一个可用的。
+  useEffect(() => {
+    if (!tokenStatuses.length) return
+    const usable = tokenStatuses.filter((t) => t.usable)
+    if (!usable.some((t) => t.index === selectedToken)) {
+      setSelectedToken(usable.length ? usable[0].index : null)
+    }
+  }, [tokenStatuses, selectedToken])
   useEffect(() => {
     let ws
     function connect() {
@@ -83,12 +105,24 @@ export default function PlayPage() {
 
   const act = (fn) => (e) => { e.stopPropagation(); fn() }
 
-  // 打题：打选中方向，自动选空闲 token（token 状态机在 controller）
+  // 打题：打选中方向，用选中的 token（不可用的 token 已在 UI 禁用）
   const doStart = async () => {
     try {
-      await startAutosolve({ directions: [dir], max: maxn, difficulty: null, tokens: [] })
+      await startAutosolve({
+        directions: [dir], max: maxn, difficulty: null,
+        tokens: selectedToken != null ? [selectedToken] : [],
+      })
       await refresh()
+      await refreshTokens()
     } catch (e) { alert('启动失败: ' + e.message) }
+  }
+
+  const doStopDir = async () => {
+    try {
+      await stopDirection(dir)
+      await refresh()
+      await refreshTokens()
+    } catch (e) { alert('停止失败: ' + e.message) }
   }
 
   // 手动解题：一段话里提取 URL + 附件绝对路径，方向用左侧选中的
@@ -112,6 +146,8 @@ export default function PlayPage() {
       await refresh()
     } catch (e) { alert('启动失败: ' + e.message) }
   }
+
+  const dirRunning = slots.some((s) => s.direction === dir && s.running)
 
   const slotText = slots
     .filter((s) => s.direction === dir)
@@ -148,21 +184,34 @@ export default function PlayPage() {
         </Tabs>
         <Box sx={{ p: 1.5, borderBottom: '1px solid', borderColor: 'divider' }}>
           {tab === 'auto' ? (
-            <Stack direction="row" spacing={1}>
-              <Button fullWidth variant="contained" size="small"
-                startIcon={autosolving ? <StopIcon /> : <PlayArrowIcon />}
-                onClick={autosolving ? () => stopAutosolve().then(refresh) : doStart}>
-                {autosolving ? '停止打题' : `打 ${dir} 方向`}
-              </Button>
-              <TextField select size="small" label="题数" value={maxn}
-                onChange={(e) => setMaxn(parseInt(e.target.value, 10) || 1)} sx={{ width: 76 }}>
-                {[1, 2, 3, 5].map((n) => <MenuItem key={n} value={n}>{n}</MenuItem>)}
+            <Stack direction="column" spacing={1}>
+              <TextField select size="small" fullWidth label="使用 token"
+                value={selectedToken ?? ''}
+                onChange={(e) => setSelectedToken(e.target.value === '' ? null : parseInt(e.target.value, 10))}>
+                {tokenStatuses.map((t) => (
+                  <MenuItem key={t.index} value={t.index} disabled={!t.usable}>
+                    #{t.index} {t.hint}{t.busy ? ' · 使用中' : t.quota_full ? ' · 配额满' : ''}
+                  </MenuItem>
+                ))}
+                {!tokenStatuses.length && <MenuItem value="" disabled>加载 token…</MenuItem>}
               </TextField>
-              <Tooltip title="批量删除失败任务">
-                <IconButton color="error" size="small" onClick={() => batchDelete().then(refresh)}>
-                  <DeleteSweepIcon />
-                </IconButton>
-              </Tooltip>
+              <Stack direction="row" spacing={1}>
+                <Button fullWidth variant="contained" size="small"
+                  startIcon={dirRunning ? <StopIcon /> : <PlayArrowIcon />}
+                  onClick={dirRunning ? doStopDir : doStart}
+                  disabled={!dirRunning && selectedToken == null}>
+                  {dirRunning ? `停止 ${dir} 方向` : `打 ${dir} 方向`}
+                </Button>
+                <TextField select size="small" label="题数" value={maxn}
+                  onChange={(e) => setMaxn(parseInt(e.target.value, 10) || 1)} sx={{ width: 76 }}>
+                  {[1, 2, 3, 5].map((n) => <MenuItem key={n} value={n}>{n}</MenuItem>)}
+                </TextField>
+                <Tooltip title="批量删除失败任务">
+                  <IconButton color="error" size="small" onClick={() => batchDelete().then(refresh)}>
+                    <DeleteSweepIcon />
+                  </IconButton>
+                </Tooltip>
+              </Stack>
             </Stack>
           ) : (
             <Stack direction="column" spacing={1}>

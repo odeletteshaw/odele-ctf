@@ -144,6 +144,22 @@ def stop_autosolve():
     return {"ok": True}
 
 
+class StopDirection(BaseModel):
+    direction: str
+
+
+@app.post("/api/autosolve/stop_direction")
+def stop_direction(body: StopDirection):
+    n = controller.stop_direction(body.direction)
+    return {"stopped": n}
+
+
+@app.post("/api/env/release_all")
+def release_all_envs():
+    n = controller.release_all_envs()
+    return {"released": n}
+
+
 @app.post("/api/sessions/{session_id}/stop")
 def stop_session(session_id: int):
     controller.stop_session(session_id)
@@ -234,6 +250,11 @@ def update_config(body: ModelConfig):
 @app.get("/api/tokens")
 def list_tokens():
     return {"tokens": settings.token_hints()}
+
+
+@app.get("/api/tokens/status")
+def tokens_status():
+    return {"tokens": controller.token_statuses()}
 
 
 @app.post("/api/tokens")
