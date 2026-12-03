@@ -36,6 +36,23 @@ def _clean_attachment_name(name: str) -> str:
     return name
 
 
+def _remote_tcp_addr(urls: list[str]) -> tuple[str, int] | None:
+    """Parse a remote pwn service address from the target urls (e.g. 'xxx.tcp-ctf2.dasctf.com:9999'
+    or 'https://xxx:9999'), returning (host, port). Platform pwn challenges expose the flag via
+    this remote service, not via the local attachment binary."""
+    for u in urls:
+        u = str(u).strip()
+        if not u:
+            continue
+        if "://" in u:
+            u = u.split("://", 1)[1]
+        if ":" in u:
+            host, _, port_s = u.rpartition(":")
+            if port_s.isdigit():
+                return host, int(port_s)
+    return None
+
+
 def _system_with_techniques(system: str, category: str) -> str:
     """Append a compact index of the category's techniques to the system prompt."""
     tech = load_techniques(category)
@@ -199,7 +216,14 @@ def _custom(spec: dict[str, Any]) -> Built:
             tools = [pwn_bin.disassemble_tool(binary), pwn_bin.run_binary_tool(binary),
                      python_tool(pwndir)]
             if direction == "pwn":
-                tools.insert(2, pwn_bin.send_input_tool(binary))
+                # 平台 pwn 题有远程服务（tcp-ctf2:9999）：flag 在远程环境里，send_input 连远程打；
+                # 否则（本地 benchmark）在本地沙箱跑附件二进制。
+                remote = _remote_tcp_addr(urls)
+                if remote is not None:
+                    host, port = remote
+                    tools.insert(2, pwn_bin.nc_send_input_tool(host, port))
+                else:
+                    tools.insert(2, pwn_bin.send_input_tool(binary))
                 system = agent.REAL_SYSTEM_PROMPT
         user = f"{attachment_block}Challenge description: {description or '(none given)'}"
 

@@ -131,3 +131,96 @@ def send_input_tool(binary: Path, env: dict[str, str] | None = None) -> Tool:
         handler=handler,
         repeat_key=lambda args: [str(args.get("hex", "")), str(args.get("text", ""))],
     )
+
+
+def nc_send_input_tool(host: str, port: int) -> Tool:
+    """send_input that connects to a REMOTE pwn service (nc to host:port) instead of running
+    the binary locally. Platform pwn challenges keep the flag in the remote service's
+    environment; the attachment binary is only for offline analysis (disassemble)."""
+
+    sock_state: dict[str, Any] = {"sock": None}
+
+    def handler(args: dict[str, Any]) -> str:
+        data = None
+        if args.get("hex"):
+            try:
+                data = bytes.fromhex("".join(str(args["hex"]).split()))
+            except ValueError as error:
+                return f"Error: hex was not valid: {error}"
+        else:
+            data = str(args.get("text", "")).encode()
+        if len(data) > 4096:
+            return f"Error: payload too large ({len(data)} > 4096 bytes)."
+        import socket
+        import ssl
+        sock = sock_state["sock"]
+        banner = b""
+        if sock is None:
+            try:
+                raw = socket.create_connection((host, port), timeout=15)
+            except OSError as error:
+                return f"Error: connect {host}:{port} failed: {error}"
+            # tcp-ctf2:9999 is TLS-wrapped plaintext (the nc protocol runs after the TLS
+            # handshake), self-signed certs expected.
+            ctx = ssl.create_default_context()
+            ctx.check_hostname = False
+            ctx.verify_mode = ssl.CERT_NONE
+            try:
+                sock = ctx.wrap_socket(raw, server_hostname=host)
+            except (ssl.SSLError, OSError) as error:
+                raw.close()
+                return f"Error: TLS handshake failed: {error}"
+            sock_state["sock"] = sock
+            # 首次：读服务端主动发的 banner（欢迎语/提示）。
+            sock.settimeout(2)
+            try:
+                while True:
+                    chunk = sock.recv(65536)
+                    if not chunk:
+                        break
+                    banner += chunk
+            except socket.timeout:
+                pass
+        # 投喂 payload（连接若已被对端关闭，忽略 send 的 EOF）。
+        try:
+            if data:
+                sock.sendall(data)
+        except (ssl.SSLEOFError, OSError):
+            pass
+        # 读输出。
+        out = banner
+        sock.settimeout(10)
+        try:
+            while True:
+                try:
+                    chunk = sock.recv(65536)
+                except socket.timeout:
+                    break
+                if not chunk:
+                    break
+                out += chunk
+                if len(out) > MAX_OUTPUT:
+                    out += b"\n...[truncated]"
+                    break
+        except (ssl.SSLEOFError, OSError):
+            pass
+        return out.decode("utf-8", "replace") or "[no output]"
+
+    return Tool(
+        name="send_input",
+        description=(
+            "Send a payload to the REMOTE target service (nc to the challenge's TCP endpoint) "
+            "and return its output. Provide the payload as 'hex' (hex-encoded bytes — best for "
+            "packed addresses and NUL bytes) or 'text'. The flag lives in the remote service's "
+            "environment, so exploit the remote service (not the local binary) to read it."
+        ),
+        parameters={
+            "type": "object",
+            "properties": {
+                "hex": {"type": "string", "description": "Hex-encoded payload bytes."},
+                "text": {"type": "string", "description": "UTF-8 payload (alternative to hex)."},
+            },
+        },
+        handler=handler,
+        repeat_key=lambda args: [str(args.get("hex", "")), str(args.get("text", ""))],
+    )
