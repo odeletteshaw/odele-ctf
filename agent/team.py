@@ -958,6 +958,13 @@ def run_team(
                    "accepted" if submit_result.get("accepted")
                    else f"rejected: {submit_result.get('code')}")
 
+    # 打完题释放容器环境（fetch 开了容器，用完删，避免 active_environments 累积占满配额）
+    if ctf2 is not None and ctf2_token is not None and challenge_ctx:
+        from agent.fetch import release_environment
+        _gid, _cid = challenge_ctx.get("ground_id"), challenge_ctx.get("challenge_id")
+        if _gid and _cid:
+            release_environment(ctf2_token, _gid, _cid)
+
     if result is None:
         result = SolveResult(None, "\n\n".join(outputs.values()), total_calls)
     else:

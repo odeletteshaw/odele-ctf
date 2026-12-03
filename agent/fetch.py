@@ -110,6 +110,17 @@ def fetch_challenge(token: str, category: str, workdir: Path,
     return ctx
 
 
+def release_environment(token: str, ground_id: str, challenge_id: str) -> bool:
+    """打完题释放容器环境，避免 active_environments 累积占满配额。"""
+    client = get_client(token)
+    try:
+        client.call("ctf2_user_delete_practice_id_challenges_challengeid_environment",
+                    {"practice_ground_id": ground_id, "challenge_id": challenge_id})
+        return True
+    except Exception:
+        return False
+
+
 def submit_challenge(token: str, ground_id: str, challenge_id: str, flag: str) -> dict[str, Any]:
     """Deterministic flag submission (not free-form by the LLM). Returns:
       accepted         — True if the platform took the flag (solved) or it was already solved
