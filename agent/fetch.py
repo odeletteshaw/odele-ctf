@@ -16,14 +16,23 @@ import httpx
 from agent.mcp_client import McpError, get_client
 
 
-def _download(url: str, dest: Path) -> str:
+def _download(url: str, dest: Path, name: str | None = None) -> str:
     resp = httpx.get(url, follow_redirects=True, timeout=180)
     resp.raise_for_status()
-    name = "attachment.bin"
-    cd = resp.headers.get("content-disposition", "")
-    if "filename=" in cd:
-        name = cd.split("filename=", 1)[1].strip('";')
+    if not name:
+        name = "attachment.bin"
+        cd = resp.headers.get("content-disposition", "")
+        if "filename=" in cd:
+            name = cd.split("filename=", 1)[1].strip('";')
+    # 防重名覆盖：同名文件加序号后缀（多附件题不能互相覆盖）。
+    name = Path(name).name or "attachment.bin"
     path = dest / name
+    if path.exists():
+        stem, suffix = path.stem, path.suffix
+        i = 1
+        while (dest / f"{stem}.{i}{suffix}").exists():
+            i += 1
+        path = dest / f"{stem}.{i}{suffix}"
     path.write_bytes(resp.content)
     return str(path)
 
@@ -73,7 +82,8 @@ def _fetch_with_client(client, category: str, workdir: Path, ctx: dict[str, Any]
             url = u.get("url") if isinstance(u, dict) else u
         if url:
             try:
-                ctx["attachments"].append(_download(url, workdir))
+                fname = (f.get("file") or {}).get("original_name") or None
+                ctx["attachments"].append(_download(url, workdir, fname))
             except Exception as e:
                 ctx["attachments"].append(f"[下载失败] {e}")
 
