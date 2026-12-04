@@ -9,10 +9,12 @@ import ReplayIcon from '@mui/icons-material/Replay'
 import DeleteIcon from '@mui/icons-material/Delete'
 import DeleteSweepIcon from '@mui/icons-material/DeleteSweep'
 import SendIcon from '@mui/icons-material/Send'
+import RefreshIcon from '@mui/icons-material/Refresh'
+import CleaningServicesIcon from '@mui/icons-material/CleaningServices'
 import {
   listSessions, getSlots, startAutosolve, stopDirection,
   stopSession, deleteSession, retrySession, batchDelete, manualSolve,
-  getTokenStatuses,
+  getTokenStatuses, releaseAllEnvs,
 } from '../api.js'
 import SessionPage from './SessionPage.jsx'
 
@@ -125,6 +127,15 @@ export default function PlayPage() {
     } catch (e) { alert('停止失败: ' + e.message) }
   }
 
+  // 手动释放所有未在使用的容器环境（清泄漏/陈旧槽位），然后重新拉取 token 状态
+  const doReleaseEnvs = async () => {
+    try {
+      const r = await releaseAllEnvs()
+      await refreshTokens()
+      alert(`已请求释放 ${r.released ?? 0} 个环境，token 状态已刷新`)
+    } catch (e) { alert('释放失败: ' + e.message) }
+  }
+
   // 手动解题：一段话里提取 URL + 附件绝对路径，方向用左侧选中的
   const doManual = async () => {
     const text = manualText.trim()
@@ -152,7 +163,7 @@ export default function PlayPage() {
 
   const slotText = slots
     .filter((s) => s.direction === dir)
-    .map((s) => `t${s.token_index} ${s.running ? s.phase + (s.current_title ? ':' + s.current_title : '') : '停'}`)
+    .map((s) => `t${s.token_index} ${s.done}/${s.max} ${s.running ? s.phase + (s.current_title ? ':' + s.current_title : '') : '停'}`)
     .join(' | ')
 
   return (
@@ -204,6 +215,16 @@ export default function PlayPage() {
                   <MenuItem value="中等">中等</MenuItem>
                   <MenuItem value="困难">困难</MenuItem>
                 </TextField>
+                <Tooltip title="重新检查 token 状态（whoami 配额）">
+                  <IconButton size="small" onClick={() => refreshTokens()}>
+                    <RefreshIcon fontSize="small" />
+                  </IconButton>
+                </Tooltip>
+                <Tooltip title="释放所有未在使用的容器环境（清泄漏/陈旧槽位）">
+                  <IconButton size="small" onClick={doReleaseEnvs}>
+                    <CleaningServicesIcon fontSize="small" />
+                  </IconButton>
+                </Tooltip>
               </Stack>
               <Stack direction="row" spacing={1}>
                 <Button fullWidth variant="contained" size="small"
