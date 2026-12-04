@@ -11,6 +11,7 @@ import json
 import re
 import tempfile
 import threading
+import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from typing import Any, Callable
@@ -374,6 +375,57 @@ def _report_finding_tool(on_finding: Callable[[str, str], None]) -> Tool:
     )
 
 
+# 每个 subagent 节点的墙钟超时（秒）：超过就中止该节点、标记超时，不再卡住整会话。
+NODE_TIMEOUT = 900
+
+# 各角色 subagent 的 JSON 输出 schema（用自然语言约束，不强校验字段）。
+_JSON_SCHEMAS = {
+    "recon": '{"summary": "一句话结论", "findings": ["带证据的可利用信息"], "exclusions": ["排除项/负结果"]}',
+    "explorer": '{"summary": "一句话结论", "hypotheses": [{"hypothesis": "...", "evidence": "...", "confidence": "高/中/低", "direction": "web"}]}',
+    "expert": '{"summary": "一句话结论", "flag": "flag{...} 或 null", "findings": ["发现/新线索"], "evidence": "关键证据"}',
+    "ctf2": '{"summary": "一句话结论", "result": "拿题/提交结果"}',
+    "reporter": '{"writeup": "完整题解 markdown"}',
+    "harvest": '{"summary": "一句话结论", "cards": ["收割的卡"]}',
+}
+
+
+def _json_instruction(kind: str) -> str:
+    if kind == "reporter":
+        # 报告员输出 markdown 题解（后面有格式校验），不走 JSON。
+        return ""
+    schema = _JSON_SCHEMAS.get(kind)
+    if not schema:
+        return ""
+    return (
+        "\n\n[输出格式] 你的最终回复必须是**一个合法的 JSON 对象**，不要输出任何 JSON 之外的文字。"
+        f"结构如下：\n```json\n{schema}\n```\n"
+        "没有的字段填 null；内容写在对应字段里，不要再套 markdown 标题。"
+    )
+
+
+def _parse_json(text: str) -> dict[str, Any]:
+    """把 subagent 的最终文本解析成 dict；解析失败则兜底为 {"raw": 原文}。"""
+    text = (text or "").strip()
+    # 去掉可能包裹的 ```json ... ``` 代码块
+    if text.startswith("```"):
+        text = re.sub(r"^```(?:json)?\s*|\s*```$", "", text).strip()
+    try:
+        data = json.loads(text)
+        if isinstance(data, dict):
+            return data
+    except (json.JSONDecodeError, TypeError):
+        pass
+    m = re.search(r"\{.*\}", text, re.S)
+    if m:
+        try:
+            data = json.loads(m.group(0))
+            if isinstance(data, dict):
+                return data
+        except (json.JSONDecodeError, TypeError):
+            pass
+    return {"raw": text}
+
+
 def _run_node(
     tools: list[Tool],
     system: str,
@@ -466,20 +518,30 @@ def _run_node(
         role_system += (
             "\n\n[你的技能索引] 需要细节时调用 search_role_skill(query)：\n" + skill_index
         )
+    role_system += _json_instruction(member.get("kind"))
     role_user = (
         f"用户命令 / 题目：\n{user}\n\n"
         f"团队计划：\n{plan_summary or '(无)'}\n\n"
         f"本节点任务：{node['task']}\n\n"
         f"前序执行记录：\n{context_text or '(无)'}"
     )
+    # 节点墙钟超时：deadline 一到就通过 should_stop 优雅中止，避免卡死整会话。
+    deadline = time.time() + NODE_TIMEOUT
+
+    def _deadline_stop(_should_stop=should_stop) -> bool:
+        if time.time() > deadline:
+            return True
+        return bool(_should_stop() if _should_stop else False)
+
     chat = chat_fn(model)
     final_text, calls = run_loop(
         chat, node_tools, role_system, role_user, min(max_turns, 20),
         on_event=on_event, guidance=guidance, flag_pattern=flag_pattern,
-        persist=False, diagnostic=diagnostic, should_stop=should_stop,
+        persist=False, diagnostic=diagnostic, should_stop=_deadline_stop,
     )
+    timed_out = time.time() > deadline
     flags = extract_flags(final_text, flag_pattern)
-    return SolveResult(flags[-1] if flags else None, final_text, calls)
+    return SolveResult(flags[-1] if flags else None, final_text, calls, timed_out)
 
 
 def run_team(
@@ -618,7 +680,8 @@ def run_team(
             summary = "自动兜底计划：由方向专家解题，报告员复盘。"
     role_event(lead, "plan", "end", _summary_text(summary))
 
-    outputs: dict[str, str] = {}
+    outputs: dict[str, str] = {}      # 各节点的原始最终文本（供报告/flag 提取用）
+    json_pool: dict[str, dict] = {}   # 各节点的结构化 JSON 输出（共享输出池）
     traces: dict[str, list[dict[str, Any]]] = {}
     node_meta: dict[str, dict] = {}
     skipped: set[str] = set()
@@ -727,9 +790,13 @@ def run_team(
             for context_id in context_ids:
                 context_member = by_id.get(node_meta.get(context_id, {}).get("role", ""), {})
                 trace = _render_trace(traces.get(context_id, []), 6000)
+                pooled = json_pool.get(context_id)
+                pooled_text = (json.dumps(pooled, ensure_ascii=False)
+                               if isinstance(pooled, dict)
+                               else str(pooled or outputs.get(context_id, "")))
                 blocks.append(
                     f"### {context_id} · {context_member.get('name') or context_member.get('id')}\n"
-                    f"最终输出：\n{outputs[context_id][:2500]}\n"
+                    f"输出（JSON）：\n{pooled_text[:2500]}\n"
                     f"执行记录：\n{trace or '(无)'}"
                 )
             context_text = "\n\n".join(blocks)
@@ -765,10 +832,13 @@ def run_team(
             with lock:
                 total_calls += node_result.tool_calls
                 outputs[node["id"]] = node_result.final_text
+                json_pool[node["id"]] = _parse_json(node_result.final_text)
                 traces[node["id"]] = list(node_events)
                 collect_events(node_events)
                 collect_flags(node_result.final_text)
-            if holder.get("stop"):
+            if node_result.timed_out:
+                role_event(member, node["id"], "timeout", "节点超时中止")
+            elif holder.get("stop"):
                 role_event(member, node["id"], "interrupted", "发现新线索，上报后中断")
             else:
                 role_event(member, node["id"], "end", _summary_text(node_result.final_text))
@@ -805,8 +875,15 @@ def run_team(
 
     def replan(instruction: str, limit: int) -> tuple[str, list[dict]]:
         """Ask the lead for the next solve nodes, given everything that ran so far."""
+
+        def _pool_summary(nid: str) -> str:
+            p = json_pool.get(nid)
+            if isinstance(p, dict):
+                return json.dumps(p, ensure_ascii=False)[:1500]
+            return outputs[nid][:1500]
+
         prior = "\n\n".join(
-            f"### {nid}\n{outputs[nid][:1500]}\n{_render_trace(traces.get(nid, []), 2500)}"
+            f"### {nid}\n{_pool_summary(nid)}\n{_render_trace(traces.get(nid, []), 2500)}"
             for nid in outputs
         )
         if findings:

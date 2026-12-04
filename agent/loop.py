@@ -140,6 +140,7 @@ class SolveResult:
     flag: str | None
     final_text: str
     tool_calls: int
+    timed_out: bool = False
 
 
 # A chat function takes (messages, tool schemas) and returns one assistant message
