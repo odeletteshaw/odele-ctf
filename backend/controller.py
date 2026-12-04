@@ -362,7 +362,15 @@ class Controller:
                 new_spec = dict(spec)
                 new_spec["challenge_id"] = cid
                 new_spec["ground_id"] = gid
+                # 保留用户此前提供的 guidance / ask_user 回复：reset 会清空 state，
+                # 自动重连（实例失效）重跑时不该丢掉用户给过的题解/提示。
+                carry = [m for m in s.state.get("messages", []) if m.get("from") == "你"]
                 s.reset(new_spec)
+                if carry:
+                    s.state["messages"] = list(carry)
+                    for m in carry:
+                        if m.get("text"):
+                            s.send_guidance(m["text"])
                 s.start()
                 self.manager.save()
                 self._bump()
