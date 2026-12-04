@@ -427,6 +427,7 @@ class Controller:
                 "running": s["running"],
                 "phase": s["phase"],
                 "done": s["done"],
+                "max": s["max"],
                 "current_title": s["current"].title if s["current"] else None,
             })
         return out
@@ -637,6 +638,8 @@ class Controller:
                 # 平台 flag 前缀可能是 CTF2/flag 等变体，用通用提取器（空前缀）。
                 "flag_prefix": "",
                 "difficulty": slot.get("difficulty"),
+                # 失败黑名单：ctf2 拿题时跳过这些反复失败/卡死的题，避免空转。
+                "failed": sorted(self.manager.failed_ids()),
             }
             session = self.manager.new_session(spec, f"{slot['direction']} 打题", slot["direction"])
             slot["current"] = session
@@ -644,6 +647,10 @@ class Controller:
         elif slot["phase"] == "solving":
             session = slot["current"]
             if session is not None and session.state["done"]:
+                # 未解出（done/failed/error/cancelled）的题记入 failed 黑名单。
+                cid = session.state.get("challenge_id")
+                if cid and session.state.get("status") != "solved":
+                    self.manager.add_failed(cid, slot["direction"])
                 slot["done"] += 1
                 slot["current"] = None
                 slot["phase"] = "idle"

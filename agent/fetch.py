@@ -39,15 +39,17 @@ def _fetch_with_client(client, category: str, workdir: Path, ctx: dict[str, Any]
         # retry 原题：跳过 next_challenges，直接用保存的题目 id 重新开环境。
         pass
     else:
-        nc_args: dict[str, Any] = {"category": category, "limit": 1, "source": "practice"}
+        failed = set(ctx.get("failed") or [])
+        nc_args: dict[str, Any] = {"category": category, "limit": 30, "source": "practice"}
         if ctx.get("difficulty"):
             nc_args["difficulty"] = ctx["difficulty"]
         nc = call("ctf2_agent_next_challenges", nc_args)
         items = nc.get("items") or []
-        if not items:
-            ctx["error"] = f"没有 {category} 方向的未解题了"
+        # 跳过反复失败（卡死/未解）的题，避免每一轮都空转在同一道题上。
+        item = next((it for it in items if it.get("id") not in failed), None)
+        if item is None:
+            ctx["error"] = f"没有 {category} 方向的未解题了（或都在失败黑名单里）"
             return ctx
-        item = items[0]
         ctx["challenge_id"] = item.get("id")
         ctx["ground_id"] = item.get("practice_ground_id")
         ctx["name"] = item.get("name")
