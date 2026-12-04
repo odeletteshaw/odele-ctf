@@ -15,12 +15,16 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from agent.loop import flag_candidates, generate_writeup, solve  # noqa: E402
 from agent.taskbuilder import build_task  # noqa: E402
 from agent.team import run_team  # noqa: E402
+import agent.config as agent_config  # noqa: E402
 
 
 def worker_main(spec: dict[str, Any], events_q: Any, guidance_q: Any,
                 approvals_q: Any = None, replies_q: Any = None) -> None:
     events_log: list[dict[str, Any]] = []
     target_gone = False
+    # 方向绑定了专用 LLM key 时，本 worker 用那个 key（否则沿用 primary）。
+    if spec.get("llm_api_key"):
+        agent_config.API_KEY = spec["llm_api_key"]
 
     def on_event(event: dict[str, Any]) -> None:
         nonlocal target_gone

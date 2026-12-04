@@ -87,6 +87,109 @@ class Settings:
             del tokens[index]
             self.set("ctf2_tokens", tokens)
 
+    # ---- 方向 → token 绑定 ------------------------------------------------
+    def direction_tokens(self) -> dict[str, int]:
+        """每个方向固定使用的 token 索引，如 {"pwn": 1, "web": 0}。"""
+        stored = self.get("direction_tokens")
+        if isinstance(stored, dict):
+            return {str(k): int(v) for k, v in stored.items()
+                    if isinstance(v, int) and v >= 0}
+        return {}
+
+    def set_direction_tokens(self, mapping: dict) -> None:
+        cleaned: dict[str, int] = {}
+        for k, v in (mapping or {}).items():
+            if v is None or v == "":
+                continue
+            try:
+                cleaned[str(k)] = int(v)
+            except (TypeError, ValueError):
+                continue
+        self.set("direction_tokens", cleaned)
+
+    # ---- LLM key 池 + 方向绑定 -------------------------------------------
+    def llm_keys(self) -> list[str]:
+        """额外的 LLM API key（primary 之外的池子）。"""
+        stored = self.get("llm_keys")
+        if isinstance(stored, list):
+            return [k for k in stored if isinstance(k, str) and k.strip()]
+        return []
+
+    def llm_key_hints(self) -> list[dict[str, Any]]:
+        return [{"index": i, "hint": mask_secret(k)} for i, k in enumerate(self.llm_keys())]
+
+    def llm_key_aliases(self) -> dict[int, str]:
+        """每个 LLM key 的别名（全列表 index：0 = primary，1+ = llm_keys）。"""
+        stored = self.get("llm_key_aliases")
+        if isinstance(stored, dict):
+            return {int(k): str(v) for k, v in stored.items() if str(v).strip()}
+        return {}
+
+    def set_llm_key_aliases(self, aliases: dict) -> None:
+        cleaned: dict[int, str] = {}
+        for k, v in (aliases or {}).items():
+            v = str(v or "").strip()
+            if v:
+                try:
+                    cleaned[int(k)] = v
+                except (TypeError, ValueError):
+                    continue
+        self.set("llm_key_aliases", cleaned)
+
+    def all_llm_key_hints(self) -> list[dict[str, Any]]:
+        """完整 key 列表（primary 在前）+ 别名，供展示与方向绑定。"""
+        aliases = self.llm_key_aliases()
+        return [{"index": i, "hint": mask_secret(k), "alias": aliases.get(i, "")}
+                for i, k in enumerate(self.all_llm_keys())]
+
+    def add_llm_key(self, key: str) -> None:
+        key = key.strip()
+        if not key:
+            return
+        keys = self.llm_keys()
+        if key not in keys:
+            self.set("llm_keys", keys + [key])
+
+    def remove_llm_key(self, index: int) -> None:
+        keys = self.llm_keys()
+        if 0 <= index < len(keys):
+            del keys[index]
+            self.set("llm_keys", keys)
+
+    def llm_key_directions(self) -> dict[str, int]:
+        stored = self.get("llm_key_directions")
+        if isinstance(stored, dict):
+            return {str(k): int(v) for k, v in stored.items()
+                    if isinstance(v, int) and v >= 0}
+        return {}
+
+    def set_llm_key_directions(self, mapping: dict) -> None:
+        cleaned: dict[str, int] = {}
+        for k, v in (mapping or {}).items():
+            if v is None or v == "":
+                continue
+            try:
+                cleaned[str(k)] = int(v)
+            except (TypeError, ValueError):
+                continue
+        self.set("llm_key_directions", cleaned)
+
+    def all_llm_keys(self) -> list[str]:
+        """完整 key 列表：index 0 = primary，之后是 llm_keys 池。"""
+        primary = self.effective_api_key()
+        extra = [k for k in self.llm_keys() if k != primary]
+        return ([primary] if primary else []) + extra
+
+    def llm_key_for_direction(self, direction: str) -> str | None:
+        """某方向使用的 LLM key；没绑定或池子为空时返回 primary（index 0）。"""
+        keys = self.all_llm_keys()
+        if not keys:
+            return None
+        idx = self.llm_key_directions().get(direction)
+        if idx is not None and 0 <= idx < len(keys):
+            return keys[idx]
+        return keys[0]
+
     # ---- model / provider --------------------------------------------------
     def effective_api_key(self) -> str:
         return (self.get("api_key") or os.environ.get("CTF_API_KEY")

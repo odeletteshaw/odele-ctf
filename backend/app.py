@@ -257,6 +257,55 @@ def tokens_status():
     return {"tokens": controller.token_statuses()}
 
 
+@app.get("/api/direction_tokens")
+def get_direction_tokens():
+    return {"direction_tokens": settings.direction_tokens()}
+
+
+@app.post("/api/direction_tokens")
+def set_direction_tokens(body: dict):
+    settings.set_direction_tokens(body.get("direction_tokens") or {})
+    controller.notify_changed()
+    return {"direction_tokens": settings.direction_tokens()}
+
+
+@app.get("/api/llm_keys")
+def get_llm_keys():
+    return {"keys": settings.all_llm_key_hints(),
+            "llm_key_directions": settings.llm_key_directions()}
+
+
+@app.post("/api/llm_keys")
+def add_llm_key(body: dict):
+    key = str(body.get("key") or "").strip()
+    if not key:
+        return JSONResponse({"error": "key is required"}, status_code=400)
+    settings.add_llm_key(key)
+    controller.notify_changed()
+    return {"keys": settings.all_llm_key_hints()}
+
+
+@app.delete("/api/llm_keys/{index}")
+def delete_llm_key(index: int):
+    settings.remove_llm_key(index)
+    controller.notify_changed()
+    return {"keys": settings.all_llm_key_hints()}
+
+
+@app.post("/api/llm_key_aliases")
+def set_llm_key_aliases(body: dict):
+    settings.set_llm_key_aliases(body.get("aliases") or {})
+    controller.notify_changed()
+    return {"keys": settings.all_llm_key_hints()}
+
+
+@app.post("/api/llm_key_directions")
+def set_llm_key_directions(body: dict):
+    settings.set_llm_key_directions(body.get("llm_key_directions") or {})
+    controller.notify_changed()
+    return {"llm_key_directions": settings.llm_key_directions()}
+
+
 @app.post("/api/tokens")
 def add_token(body: dict):
     token = str(body.get("token") or "").strip()

@@ -147,7 +147,14 @@ class Controller:
                 preferred.append(index)
         persisted_failed = self.manager.failed_ids()
         for direction in directions:
-            if preferred:
+            pinned = settings.direction_tokens().get(direction)
+            if pinned is not None:
+                # 方向绑定了固定 token：严格使用，忙则报错，忽略用户选择。
+                if pinned not in busy and 0 <= pinned < len(tokens):
+                    ti = pinned
+                else:
+                    return f"方向 {direction} 绑定的 token #{pinned} 不可用（正在使用或不存在）"
+            elif preferred:
                 # 用户显式选了 token：严格使用，忙则报错，不自动回退到 0-2。
                 ti = next((i for i in preferred if i not in busy), None)
                 if ti is None:
@@ -640,6 +647,8 @@ class Controller:
                 "difficulty": slot.get("difficulty"),
                 # 失败黑名单：ctf2 拿题时跳过这些反复失败/卡死的题，避免空转。
                 "failed": sorted(self.manager.failed_ids()),
+                # 该方向绑定的 LLM key（None = 用 primary）。
+                "llm_api_key": settings.llm_key_for_direction(slot["direction"]),
             }
             session = self.manager.new_session(spec, f"{slot['direction']} 打题", slot["direction"])
             slot["current"] = session
