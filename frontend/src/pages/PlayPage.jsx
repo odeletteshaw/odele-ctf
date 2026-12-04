@@ -14,7 +14,7 @@ import CleaningServicesIcon from '@mui/icons-material/CleaningServices'
 import {
   listSessions, getSlots, startAutosolve, stopDirection,
   stopSession, deleteSession, retrySession, batchDelete, manualSolve,
-  getTokenStatuses, releaseAllEnvs,
+  getTokenStatuses, releaseAllEnvs, getDirectionTokens,
 } from '../api.js'
 import SessionPage from './SessionPage.jsx'
 
@@ -44,6 +44,7 @@ export default function PlayPage() {
   const [manualText, setManualText] = useState('')
   const [tokenStatuses, setTokenStatuses] = useState([])
   const [selectedToken, setSelectedToken] = useState(null)
+  const [dirTokens, setDirTokens] = useState({})
 
   const refresh = useCallback(async () => {
     try {
@@ -56,8 +57,9 @@ export default function PlayPage() {
   // token 占用/配额状态（whoami 较慢，低频拉取；busy 变化时在 start/stop 后立即补一次）
   const refreshTokens = useCallback(async () => {
     try {
-      const r = await getTokenStatuses()
+      const [r, dt] = await Promise.all([getTokenStatuses(), getDirectionTokens()])
       setTokenStatuses(r.tokens || [])
+      setDirTokens(dt.direction_tokens || {})
     } catch { /* transient */ }
   }, [])
 
@@ -106,13 +108,15 @@ export default function PlayPage() {
 
   const act = (fn) => (e) => { e.stopPropagation(); fn() }
 
-  // 打题：打选中方向，用选中的 token（不可用的 token 已在 UI 禁用）
+  // 打题：打选中方向，用选中的 token（不可用的 token 已在 UI 禁用）；方向绑定了固定 token 则用它
   const doStart = async () => {
+    const pinned = dirTokens[dir]
+    const tok = pinned != null ? [pinned] : (selectedToken != null ? [selectedToken] : [])
     try {
       await startAutosolve({
         directions: [dir], max: maxn,
         difficulty: diff ? { 简单: 'Easy', 中等: 'Medium', 困难: 'Hard' }[diff] : null,
-        tokens: selectedToken != null ? [selectedToken] : [],
+        tokens: tok,
       })
       await refresh()
       await refreshTokens()
@@ -159,7 +163,9 @@ export default function PlayPage() {
   }
 
   const dirRunning = slots.some((s) => s.direction === dir && s.running)
-  const selectedUsable = tokenStatuses.some((t) => t.index === selectedToken && t.usable)
+  const pinnedToken = dirTokens[dir]
+  const effectiveToken = pinnedToken != null ? pinnedToken : selectedToken
+  const selectedUsable = tokenStatuses.some((t) => t.index === effectiveToken && t.usable)
 
   const slotText = slots
     .filter((s) => s.direction === dir)
@@ -198,8 +204,10 @@ export default function PlayPage() {
           {tab === 'auto' ? (
             <Stack direction="column" spacing={1}>
               <Stack direction="row" spacing={1}>
-                <TextField select size="small" fullWidth label="使用 token"
-                  value={selectedToken ?? ''}
+                <TextField select size="small" fullWidth
+                  label={pinnedToken != null ? `使用 token（已绑定 #${pinnedToken}）` : '使用 token'}
+                  value={pinnedToken != null ? pinnedToken : (selectedToken ?? '')}
+                  disabled={pinnedToken != null}
                   onChange={(e) => setSelectedToken(e.target.value === '' ? null : parseInt(e.target.value, 10))}>
                   {tokenStatuses.map((t) => (
                     <MenuItem key={t.index} value={t.index} disabled={!t.usable}>

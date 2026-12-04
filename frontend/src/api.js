@@ -31,6 +31,15 @@ export const updateConfig = (body) => api('/api/config', { method: 'PUT', body: 
 export const listTokens = () => api('/api/tokens')
 export const getTokenStatuses = () => api('/api/tokens/status')
 export const releaseAllEnvs = () => api('/api/env/release_all', { method: 'POST' })
+export const getDirectionTokens = () => api('/api/direction_tokens')
+export const setDirectionTokens = (directionTokens) =>
+  api('/api/direction_tokens', { method: 'POST', body: JSON.stringify({ direction_tokens: directionTokens }) })
+export const getLlmKeys = () => api('/api/llm_keys')
+export const addLlmKey = (key) => api('/api/llm_keys', { method: 'POST', body: JSON.stringify({ key }) })
+export const deleteLlmKey = (index) => api(`/api/llm_keys/${index}`, { method: 'DELETE' })
+export const setLlmKeyAliases = (aliases) => api('/api/llm_key_aliases', { method: 'POST', body: JSON.stringify({ aliases }) })
+export const setLlmKeyDirections = (llmKeyDirections) =>
+  api('/api/llm_key_directions', { method: 'POST', body: JSON.stringify({ llm_key_directions: llmKeyDirections }) })
 export const addToken = (token) => api('/api/tokens', { method: 'POST', body: JSON.stringify({ token }) })
 export const deleteToken = (index) => api(`/api/tokens/${index}`, { method: 'DELETE' })
 export const clearFailed = () => api('/api/config/clear_failed', { method: 'POST' })
