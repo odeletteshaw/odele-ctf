@@ -6,6 +6,7 @@ stays host-side: the host's objdump can disassemble an x86_64 ELF.
 """
 
 import subprocess
+import threading
 from pathlib import Path
 from typing import Any
 
@@ -142,12 +143,15 @@ def nc_send_input_tool(host: str, port: int) -> Tool:
     import ssl
 
     sock_state: dict[str, Any] = {"conn": None}  # (sock, banner)
+    lock = threading.Lock()  # 并发角色共用一个 socket 会互相污染/卡死，这里串行化 send_input
 
     def _connect() -> tuple[Any, bytes]:
         try:
             raw = socket.create_connection((host, port), timeout=15)
         except OSError as error:
+            print(f"[nc] connect {host}:{port} FAILED: {error}", flush=True)
             raise RuntimeError(f"connect {host}:{port} failed: {error}")
+        print(f"[nc] tcp connected {host}:{port}", flush=True)
         # tcp-ctf2:9999 is TLS-wrapped plaintext (the nc protocol runs after the TLS
         # handshake), self-signed certs expected.
         ctx = ssl.create_default_context()
@@ -156,8 +160,10 @@ def nc_send_input_tool(host: str, port: int) -> Tool:
         try:
             sock = ctx.wrap_socket(raw, server_hostname=host)
         except (ssl.SSLError, OSError) as error:
+            print(f"[nc] TLS handshake FAILED: {error}", flush=True)
             raw.close()
             raise RuntimeError(f"TLS handshake failed: {error}")
+        print("[nc] TLS ok", flush=True)
         # 首次：读服务端主动发的 banner（欢迎语/提示）。
         sock.settimeout(2)
         banner = b""
@@ -169,6 +175,7 @@ def nc_send_input_tool(host: str, port: int) -> Tool:
                 banner += chunk
         except socket.timeout:
             pass
+        print(f"[nc] banner ({len(banner)}B): {banner[:200]!r}", flush=True)
         return sock, banner
 
     def _close_conn() -> None:
@@ -180,7 +187,7 @@ def nc_send_input_tool(host: str, port: int) -> Tool:
                 pass
         sock_state["conn"] = None
 
-    def handler(args: dict[str, Any]) -> str:
+    def _handler(args: dict[str, Any]) -> str:
         data = None
         if args.get("hex"):
             try:
@@ -191,10 +198,9 @@ def nc_send_input_tool(host: str, port: int) -> Tool:
             data = str(args.get("text", "")).encode()
         if len(data) > 4096:
             return f"Error: payload too large ({len(data)} > 4096 bytes)."
-        # gets()/fgets()/scanf 类读入要等换行才返回；payload 没有换行时补一个，否则程序
-        # 一直阻塞、永远读不到输出（read() 定长读对多出来的换行无害）。
-        if data and not data.endswith(b"\n"):
-            data += b"\n"
+        # 原样发送（send 语义，不自动补换行）：read() 定长读对多出来的换行很敏感，
+        # 会自动覆盖 saved ebp 首字节等关键位置，污染泄漏/偏移。行式输入（gets/scanf）
+        # 需要换行时，由调用方自己在 hex/text 里带上 0x0a。
 
         # 一次性 pwn 程序（读一次就退出）会让 socket EOF；复用旧 socket 时若发现对端已关
         # （发送失败或读到 EOF），重连再投喂一次，这样「先探测后利用」也能把真 payload 送到。
@@ -213,6 +219,7 @@ def nc_send_input_tool(host: str, port: int) -> Tool:
                     sock.sendall(data)
             except (ssl.SSLEOFError, OSError):
                 send_ok = False
+            print(f"[nc] send {len(data)}B ok={send_ok}", flush=True)
             if not send_ok:
                 _close_conn()  # 旧连接已死，重连再投喂
                 continue
@@ -224,9 +231,11 @@ def nc_send_input_tool(host: str, port: int) -> Tool:
                     try:
                         chunk = sock.recv(65536)
                     except socket.timeout:
+                        print(f"[nc] recv timeout, got {len(out)}B so far", flush=True)
                         break
                     if not chunk:
                         eof = True
+                        print(f"[nc] recv EOF, got {len(out)}B", flush=True)
                         break
                     out += chunk
                     if len(out) > MAX_OUTPUT:
@@ -234,20 +243,28 @@ def nc_send_input_tool(host: str, port: int) -> Tool:
                         break
             except (ssl.SSLEOFError, OSError):
                 eof = True
+                print(f"[nc] recv error, got {len(out)}B", flush=True)
+            print(f"[nc] out ({len(out)}B): {out[:200]!r}", flush=True)
             if eof:
                 _close_conn()  # 对端退出，下次调用重连
             return out.decode("utf-8", "replace") or "[no output]"
         return "[no output]"
+
+    def handler(args: dict[str, Any]) -> str:
+        with lock:
+            return _handler(args)
 
     return Tool(
         name="send_input",
         description=(
             "Send a payload to the REMOTE target service (nc to the challenge's TCP endpoint) "
             "and return its output. Provide the payload as 'hex' (hex-encoded bytes — best for "
-            "packed addresses and NUL bytes) or 'text'. The flag lives in the remote service's "
-            "environment, so exploit the remote service (not the local binary) to read it. "
-            "A trailing newline is added automatically, and each call reconnects if the "
-            "service already exited after the previous input (one-shot binaries)."
+            "packed addresses and NUL bytes) or 'text'. The payload is sent AS-IS (no implicit "
+            "newline): for fixed-size read() you must send the exact byte count, and for "
+            "line-based input (gets/fgets/scanf) you must include a trailing 0x0a yourself. "
+            "The flag lives in the remote service's environment, so exploit the remote service "
+            "(not the local binary) to read it. Each call reconnects if the service already "
+            "exited after the previous input (one-shot binaries)."
         ),
         parameters={
             "type": "object",
