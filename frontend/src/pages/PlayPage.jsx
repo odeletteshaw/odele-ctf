@@ -20,6 +20,7 @@ import SessionPage from './SessionPage.jsx'
 
 const DIRECTIONS = ['web', 'crypto', 'misc', 'forensics', 'pwn', 'reverse', 'ai',
   'cloud', 'blockchain', 'ics', 'iot', 'ir', 'pentest']
+const ALL = '__all__'
 
 const STATUS = {
   running: { label: '进行中', color: 'warning' },
@@ -88,11 +89,12 @@ export default function PlayPage() {
     return () => { clearInterval(timer); if (ws) ws.close() }
   }, [refresh])
 
-  // 会话按方向 + 手动/打题过滤
-  const dirSessions = useMemo(() =>
-    sessions.filter((s) => s.category === dir
-      && (tab === 'auto' ? !s.manual : s.manual)),
-  [sessions, dir, tab])
+  // 会话按方向 + 手动/打题过滤；「全部」= 跨方向全部题目（不分手动/打题）
+  const dirSessions = useMemo(() => {
+    if (dir === ALL) return sessions
+    return sessions.filter((s) => s.category === dir
+      && (tab === 'auto' ? !s.manual : s.manual))
+  }, [sessions, dir, tab])
 
   const visible = useMemo(() => {
     return dirSessions
@@ -178,6 +180,13 @@ export default function PlayPage() {
       <Paper sx={{ width: 120, flexShrink: 0, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
         <Typography variant="caption" color="text.secondary" sx={{ px: 1.5, py: 1 }}>方向</Typography>
         <List dense sx={{ flex: 1, overflow: 'auto', px: 1 }}>
+          <ListItemButton key={ALL} selected={dir === ALL} onClick={() => setDir(ALL)}
+            sx={{ borderRadius: 1, mb: 0.25, flexDirection: 'column', alignItems: 'stretch', px: 1.5, py: 0.5 }}>
+            <Typography variant="body2" sx={{ fontWeight: dir === ALL ? 700 : 400 }}>
+              全部
+            </Typography>
+            <Typography variant="caption" color="text.secondary">{sessions.length} 题</Typography>
+          </ListItemButton>
           {DIRECTIONS.map((d) => {
             const n = sessions.filter((s) => s.category === d && !s.manual).length
             return (
@@ -195,13 +204,19 @@ export default function PlayPage() {
 
       {/* ---- 中：tab + 会话列表 ---- */}
       <Paper sx={{ width: 400, flexShrink: 0, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
-        <Tabs value={tab} onChange={(e, v) => setTab(v)} variant="fullWidth"
-          sx={{ borderBottom: '1px solid', borderColor: 'divider' }}>
-          <Tab label="CTF 打题" value="auto" />
-          <Tab label="手动解题" value="manual" />
-        </Tabs>
+        {dir !== ALL && (
+          <Tabs value={tab} onChange={(e, v) => setTab(v)} variant="fullWidth"
+            sx={{ borderBottom: '1px solid', borderColor: 'divider' }}>
+            <Tab label="CTF 打题" value="auto" />
+            <Tab label="手动解题" value="manual" />
+          </Tabs>
+        )}
         <Box sx={{ p: 1.5, borderBottom: '1px solid', borderColor: 'divider' }}>
-          {tab === 'auto' ? (
+          {dir === ALL ? (
+            <Typography variant="caption" color="text.secondary">
+              全部题目（跨所有方向），仅浏览。
+            </Typography>
+          ) : tab === 'auto' ? (
             <Stack direction="column" spacing={1}>
               <Stack direction="row" spacing={1}>
                 <TextField select size="small" fullWidth

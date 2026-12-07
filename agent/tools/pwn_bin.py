@@ -247,7 +247,9 @@ def nc_send_input_tool(host: str, port: int) -> Tool:
             print(f"[nc] out ({len(out)}B): {out[:200]!r}", flush=True)
             if eof:
                 _close_conn()  # 对端退出，下次调用重连
-            return out.decode("utf-8", "replace") or "[no output]"
+            # 非 UTF-8 字节（如泄漏的 libc 地址）用 \xNN 转义保留，别用 "replace"（会
+            # 变成 U+FFFD 让地址无法还原）。agent 拿回后把 \xNN 反解成字节即可。
+            return out.decode("utf-8", "backslashreplace") or "[no output]"
         return "[no output]"
 
     def handler(args: dict[str, Any]) -> str:
@@ -264,7 +266,9 @@ def nc_send_input_tool(host: str, port: int) -> Tool:
             "line-based input (gets/fgets/scanf) you must include a trailing 0x0a yourself. "
             "The flag lives in the remote service's environment, so exploit the remote service "
             "(not the local binary) to read it. Each call reconnects if the service already "
-            "exited after the previous input (one-shot binaries)."
+            "exited after the previous input (one-shot binaries). "
+            "Non-UTF-8 bytes in the output (e.g. leaked libc addresses) are shown as \\xNN "
+            "escapes — decode them back to bytes to recover the address."
         ),
         parameters={
             "type": "object",
