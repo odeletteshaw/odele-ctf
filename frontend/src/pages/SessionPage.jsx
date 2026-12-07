@@ -9,6 +9,7 @@ import SendIcon from '@mui/icons-material/Send'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { getSession, approveSession, sendGuidance, sendReply } from '../api.js'
+import FlowGraph from '../components/FlowGraph.jsx'
 
 const STATUS = {
   running: { label: '进行中', color: 'warning' },
@@ -148,7 +149,10 @@ export default function SessionPage({ id: propId, embedded = false }) {
   const send = async () => {
     if (!session || !text.trim()) return
     try {
-      if (pendingMention) await sendReply(id, text.trim())
+      // 只有在「会话还活着 + 有 pending @mention」时才走 reply（去接住阻塞中的
+      // ask_user）；否则一律走 guidance——已结束的会话会用它重跑（带上用户给的题解）。
+      const live = session.status === 'running' || session.status === 'preparing'
+      if (live && pendingMention) await sendReply(id, text.trim())
       else await sendGuidance(id, text.trim())
       setText('')
       refresh()
@@ -226,7 +230,7 @@ export default function SessionPage({ id: propId, embedded = false }) {
 
       <Paper sx={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
         <Tabs value={tab} onChange={(e, v) => setTab(v)} sx={{ px: 1.5, borderBottom: '1px solid', borderColor: 'divider' }}>
-          <Tab label="通话" /><Tab label="题解" /><Tab label="Findings" />
+          <Tab label="通话" /><Tab label="题解" /><Tab label="Findings" /><Tab label="流程" />
         </Tabs>
         <Box ref={chatBoxRef} sx={{
           flex: 1, overflow: 'auto', px: 2.5, py: 2, fontSize: 14, lineHeight: 1.75,
@@ -278,6 +282,7 @@ export default function SessionPage({ id: propId, embedded = false }) {
               </Box>
             </Stack>
           )}
+          {tab === 3 && <FlowGraph session={session} />}
         </Box>
         {tab === 0 && (
           <>
