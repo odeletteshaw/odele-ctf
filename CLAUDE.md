@@ -31,9 +31,11 @@ agent/        解题能力层（纯库）
     chat.py message_tool() · bin.py disassemble_tool()/run_binary_tool()
   knowledge/    技巧卡（按类别）+ search_knowledge 检索（待与 skill_library 合并，见 ROADMAP「待重构」）
   skills.py     技能库加载 / 检索 / search_role_skill 工具（kind 由子目录决定；stage/domain/phase 由 frontmatter + 推导）
+  memory.py     记忆系统：lessons 表（signal/action/pitfall 紧凑教训 + 向量嵌入）· recall_lesson 检索 ·
+                harvest_lesson 收割（去重合并）；实战累积移到这里，不再进技能库
   skill_library/ 技能库，按 kind 分三个子目录：methods/（**技能**＝角色方法/策略卡）、
-                reference/（**参考知识**＝导入的技术资料）、harvested/（**实战累积**＝收割员
-                从解题中攒的经验）；每篇 md 带 id/name/description/tags + stage（加载档位：
+                reference/（**参考知识**＝导入的技术资料）、harvested/（**实战累积**＝已迁移到
+                memory.py 的 lessons 表，此目录清空）；每篇 md 带 id/name/description/tags + stage（加载档位：
                 brief 启动内联 / index 只进索引 / search 按需检索）、domain（方向）、
                 phase（角色分支）；角色用 skill id 或 tag:xxx 绑定；Hello-CTF hc-skill 资料在此
                 （CC BY-SA 4.0，见 NOTICE.md）；导入用 scripts/import_skills.py --source ... --tags ...，
@@ -80,8 +82,10 @@ agent/        解题能力层（纯库）
 - **用户给的 flag 不算解出**：`ask_user` 的 `Tool.flag_source=False`，回复带「仅作线索」头；
   run_loop 不把其中的 flag 当「已找到」，并催 agent 用工具自己复现；team/worker 的提交候选只收
   工具（tool_result 事件 `trusted`）原样打印过的 flag，或从未出现在用户文本里的 flag。
-- **知识收割**（`agent/harvest.py`，kind=harvest）：不再由团队长事前判断；解出（或用户给过题解）
-  后系统自动安排一次，`harvest_skill` 强制防冗杂（一题≤2 张、去重、禁 flag/目标域名、标签白名单、不改旧卡）。
+- **记忆系统**（`agent/memory.py` + SQLite `lessons` 表）：实战累积不再写成技能卡，而是沉淀成紧凑教训
+  `{category, signal, action, pitfall, success, count}`，每条带向量嵌入。检索 `recall_lesson`（sentence-transformers
+  本地嵌入 + 余弦相似度，挂到 recon/expert/explorer），写入 `harvest_lesson`（近重复自动合并 count+1，一题≤2 条新教训）。
+  收割（kind=harvest）仍由系统在解出（或用户给过题解）后自动安排一次；不写 flag/目标域名/IP/一次性 payload。
 - HTTP 客户端 `verify=False`：CTF 靶机常用自签名证书，范围靠 origin 锁定而不是证书信任。
 - **团队通话**：run_team 发出 `message` 事件（团队长计划 / 分派 / 角色结果），manager 存到
   session.state.messages；每个节点工具集里都有 `ask_user`，角色可 @ 用户并阻塞等待

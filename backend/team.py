@@ -66,9 +66,10 @@ DEFAULT_TEAM = [
     ],
     {"id": "knowledge-harvester", "role": "worker", "kind": "harvest",
      "name": "知识收割员", "directions": [],
-     "skills": ["harvest-method", "tag:harvested"],
-     "description": "从本次解题中提取此前未覆盖的通用技术写入技能库；已有覆盖则跳过，"
-                    "一题最多 2 张卡，避免知识库冗杂"},
+     "skills": ["harvest-method"],
+     "description": "从本次解题中沉淀此前未覆盖的可复用教训写入记忆系统（recall_lesson 查重、"
+                    "harvest_lesson 写入，signal/action/pitfall 三字段）；已有覆盖则跳过，"
+                    "一题最多 2 条新教训，避免记忆冗杂"},
     {"id": "reporter", "role": "worker", "kind": "reporter", "name": "报告收集员",
      "directions": [], "skills": ["reporter-method"],
      "description": "整理题解与团队复盘：分工、关键发现、利用链、成败原因"},

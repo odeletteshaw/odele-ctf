@@ -27,7 +27,7 @@ from agent.loop import (
     flag_candidates,
     run_loop,
 )
-from agent.harvest import harvest_tool
+from agent.memory import harvest_lesson_tool, recall_tool
 from agent.skills import briefing, index, playbook, resolve, role_skill_tool
 from agent.tools.ctf2_mcp import ctf2_tools
 from agent.tools.sandbox import python_tool
@@ -449,15 +449,20 @@ def _run_node(
     skill_index = index(entries)
     skill_tool = role_skill_tool(entries)
     ask_tool = _ask_user_tool(ask_user, member, node)
+    recall = recall_tool()
     if member.get("kind") == "ctf2":
         # ctf2 角色只用 MCP 工具 + run_python 操作平台，不碰解题工具。
         node_tools = (ctf2_tools(ctf2_token) if ctf2_token else []) + [python_tool(), ask_tool]
-    elif member.get("kind") in ("reporter", "explorer"):
-        # A reporter writes and an explorer hypothesizes; neither may probe the target.
+    elif member.get("kind") == "reporter":
+        # A reporter writes the final writeup; it neither probes the target nor recalls.
         # A failed reporter asks the user for a writeup/hint instead of inventing one.
         node_tools = ([skill_tool] if skill_tool else []) + [ask_tool]
+    elif member.get("kind") == "explorer":
+        # An explorer hypothesizes from recon + memory; it may not probe the target.
+        node_tools = ([skill_tool] if skill_tool else []) + [recall] + [ask_tool]
     else:
-        node_tools = list(tools) + ([skill_tool] if skill_tool else []) + [ask_tool]
+        # recon / expert / harvest: target tools + skill library + accumulated memory.
+        node_tools = list(tools) + ([skill_tool] if skill_tool else []) + [recall] + [ask_tool]
 
     role_system = (
         f"{system}\n\n[团队协作] 你是 {member.get('name') or member.get('id')}。"
@@ -473,12 +478,12 @@ def _run_node(
     if playbook_text:
         role_system += "\n\n[你的技能剧本] 严格按剧本工作，需要细节时调用 search_role_skill：\n" + playbook_text
     if member.get("kind") == "harvest":
-        node_tools.append(harvest_tool())
+        node_tools.append(harvest_lesson_tool())
         role_system += (
-            "\n\n[知识收割规则] 只把可复用、此前未覆盖的技术写入技能库，宁缺毋滥："
-            "一题最多 2 张卡；不写 flag/题目名/目标域名/IP/一次性 payload；"
-            "标签必须来自现有标签；先 search_role_skill 或 search_knowledge 确认没有覆盖，"
-            "已有覆盖就跳过并说明。正文结构：触发信号 / 步骤 / 证据 / 坑。"
+            "\n\n[知识收割规则] 只把可复用、此前未覆盖的技术沉淀成一条紧凑教训，宁缺毋滥："
+            "一题最多 2 条新教训；不写 flag/题目名/目标域名/IP/一次性 payload；"
+            "先 recall_lesson 检索已有教训，已有覆盖就跳过并说明。"
+            "教训三字段：signal（触发信号，一句话）/ action（可复用做法）/ pitfall（坑，可空）。"
         )
     if member.get("kind") == "recon":
         role_system += (
@@ -1007,15 +1012,14 @@ def run_team_legacy(
     # ---- knowledge harvest: decided after the solve, not before ---------------
     # The lead cannot know up front whether the run will teach anything new. Whenever the
     # team solved it (or the user had to supply a writeup) give the harvester one pass;
-    # harvest_skill itself enforces dedup and the per-run card limit.
+    # harvest_lesson itself enforces dedup/merge and the per-run new-lesson limit.
     if harvester is not None and (has_flag() or user_hints):
         execute([{"id": "harvest", "role": harvester["id"],
-                  "task": ("从本次执行记录中提炼可复用的解题技术写入技能库（如混淆/编码还原手法、"
-                           "协议细节、方向判断信号）。先 search_role_skill / search_knowledge 检索，"
-                           "已有覆盖就跳过并说明；不写 flag、题目名、目标地址。用户提供的题解可作素材，"
-                           "但只收录本次已用工具验证过的步骤。本次反复失败后才走通的细节（解码语义、"
-                           "参数位置、易错点）正是最值得收录的「坑」，库里没有覆盖时应写卡，不要因为"
-                           "「看起来是通用能力」就跳过。"),
+                  "task": ("从本次执行记录中提炼可复用的解题教训写入记忆系统（如混淆/编码还原手法、"
+                           "协议细节、方向判断信号）。先 recall_lesson 检索已有教训，已有覆盖就跳过并说明；"
+                           "不写 flag、题目名、目标地址。每条教训写成 signal/action/pitfall 三字段的紧凑要点，"
+                           "不要长篇步骤或证据。本次反复失败后才走通的细节（解码语义、参数位置、易错点）正是"
+                           "最值得沉淀的「坑」，没有覆盖时应写，不要因为「看起来是通用能力」就跳过。"),
                   "depends_on": [], "needs_approval": False}])
 
     # ---- one final reporter node (always reflects the final outcome) --------
@@ -1610,12 +1614,11 @@ def run_team(
     # ---- 收尾（与旧逻辑一致）---------------------------------------------
     if harvester is not None and (has_flag() or user_hints):
         execute([{"id": "harvest", "role": harvester["id"],
-                  "task": ("从本次执行记录中提炼可复用的解题技术写入技能库（如混淆/编码还原手法、"
-                           "协议细节、方向判断信号）。先 search_role_skill / search_knowledge 检索，"
-                           "已有覆盖就跳过并说明；不写 flag、题目名、目标地址。用户提供的题解可作素材，"
-                           "但只收录本次已用工具验证过的步骤。本次反复失败后才走通的细节（解码语义、"
-                           "参数位置、易错点）正是最值得收录的「坑」，库里没有覆盖时应写卡，不要因为"
-                           "「看起来是通用能力」就跳过。"),
+                  "task": ("从本次执行记录中提炼可复用的解题教训写入记忆系统（如混淆/编码还原手法、"
+                           "协议细节、方向判断信号）。先 recall_lesson 检索已有教训，已有覆盖就跳过并说明；"
+                           "不写 flag、题目名、目标地址。每条教训写成 signal/action/pitfall 三字段的紧凑要点，"
+                           "不要长篇步骤或证据。本次反复失败后才走通的细节（解码语义、参数位置、易错点）正是"
+                           "最值得沉淀的「坑」，没有覆盖时应写，不要因为「看起来是通用能力」就跳过。"),
                   "depends_on": [], "needs_approval": False}])
 
     report = ""

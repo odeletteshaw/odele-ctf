@@ -48,6 +48,19 @@ CREATE TABLE IF NOT EXISTS memories (
     created_at REAL
 );
 CREATE INDEX IF NOT EXISTS idx_memories_category ON memories(category);
+CREATE TABLE IF NOT EXISTS lessons (
+    id INTEGER PRIMARY KEY,
+    category TEXT,
+    signal TEXT,
+    action TEXT,
+    pitfall TEXT,
+    success INTEGER DEFAULT 0,
+    count INTEGER DEFAULT 1,
+    last_seen REAL,
+    created_at REAL,
+    embedding BLOB
+);
+CREATE INDEX IF NOT EXISTS idx_lessons_category ON lessons(category);
 CREATE TABLE IF NOT EXISTS settings (
     key TEXT PRIMARY KEY,
     value TEXT NOT NULL
