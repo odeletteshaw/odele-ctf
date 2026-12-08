@@ -179,7 +179,13 @@ def worker_main(spec: dict[str, Any], events_q: Any, guidance_q: Any,
             status = "solved" if result.flag else "done"  # custom: can't verify, just report
             if status == "done":
                 note = "已跑完，但结果无法验证（自定义目标无平台校验）"
-        events_q.put({"type": "status", "status": status, "flag": result.flag,
+        # A "failed" run has no real flag: result.flag here is a rejected candidate —
+        # often a placeholder/test value the model echoed from the challenge text
+        # (e.g. flag{token_hex(12)}). Never surface it in the session's flag slot, or
+        # the page shows a fake flag as if the challenge were solved. Only a confirmed
+        # (solved) or unverifiable-but-reported (done/custom) flag belongs there.
+        shown_flag = result.flag if status != "failed" else None
+        events_q.put({"type": "status", "status": status, "flag": shown_flag,
                       "flags": candidates, "error": note,
                       "challenge_id": (challenge_ctx or {}).get("challenge_id"),
                       "ground_id": (challenge_ctx or {}).get("ground_id")})
