@@ -3,6 +3,9 @@ id: rsa-int-plaintext-hex-string-not-ascii
 name: RSA 已知 p/q/e/c 解出整数明文：按「十进制→hex 串」取 flag，别当 ASCII 字节
 description: p/q/e/c 全给的 RSA 题，m=pow(c,d,n) 得到整数后，flag 内容常是该整数的十六进制串（hex(m)[2:]），而非 m 的 ASCII 字节；附自证与误判排除。
 tags: [crypto, harvested]
+stage: search
+domain: [crypto]
+phase: expert
 source: harvested
 imported_at: 2026-11-30
 ---

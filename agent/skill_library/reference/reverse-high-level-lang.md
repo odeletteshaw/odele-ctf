@@ -1,8 +1,11 @@
 ---
 id: reverse-high-level-lang
 name: 高级语言逆向
-description: ```bash
+description: REVERSE · 知识域。各类高级语言编译产物的识别与还原。标签:**C/C++逆向分析**、**C#逆向分析**、**Python逆向分析**、**Java逆向分析**、**Golang逆向分析**、**Rust逆向分析**。
 tags: [hello-ctf, reverse]
+stage: index
+domain: [reverse]
+phase: expert
 ---
 
 # 高级语言逆向

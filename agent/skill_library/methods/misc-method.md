@@ -3,6 +3,9 @@ id: misc-method
 name: expert-misc 技能包
 description: 角色专属方法与资料，按需检索使用。
 tags: [method, misc]
+stage: brief
+domain: [misc]
+phase: expert
 ---
 
 # expert-misc 技能包

@@ -3,6 +3,9 @@ id: landing-page-body-first-decoy-flag-triage
 name: 首页默认响应即含 flag：先读全量 body 再谈利用，并用「诱饵同格式」自证
 description: 无参数 GET / 的响应体里可能直接含真 flag 与同格式诱饵；先读全量 body、按格式分组、用「诱饵 vs 真值」区分，避免在无需利用的题上堆载荷。
 tags: [web, recon, harvested]
+stage: search
+domain: [web]
+phase: expert
 source: harvested
 imported_at: 2026-12-02
 ---

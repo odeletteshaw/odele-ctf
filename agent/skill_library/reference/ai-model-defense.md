@@ -1,8 +1,11 @@
 ---
 id: ai-model-defense
 name: 模型防御
-description: model-defense
+description: AI · 知识域。模型加固与防御机制,以及"绕过防御"的对抗视角。标签:**增强训练**、**模型加密**、**输入规范化**、**输出结果校验**、**防御性蒸馏**、**隐私保护技术**。
 tags: [hello-ctf, ai]
+stage: index
+domain: [ai]
+phase: expert
 ---
 
 # 模型防御

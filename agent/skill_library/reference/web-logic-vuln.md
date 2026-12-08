@@ -1,8 +1,11 @@
 ---
 id: web-logic-vuln
 name: 逻辑漏洞
-description: 1. 画出完整业务流:注册 → 登录 → 重置 → 支付 → 兑换。
+description: WEB · 知识域。不依赖"注入"的纯业务逻辑缺陷:让程序在非法状态下接受操作。标签:**权限控制绕过**、**业务逻辑漏洞**、**数据校验绕过**。
 tags: [hello-ctf, web]
+stage: index
+domain: [web]
+phase: expert
 ---
 
 # 逻辑漏洞

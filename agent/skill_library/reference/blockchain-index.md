@@ -1,8 +1,11 @@
 ---
 id: blockchain-index
 name: ETH - 区块链安全
-description: ```bash
+description: 方向技能索引。目标为智能合约、链上交易、钱包/DApp 时从本索引路由。区块链基础教学( Move 语言入门等)见主站 [blockchain 章节](https://hello-ctf.com/)。
 tags: [hello-ctf, blockchain]
+stage: index
+domain: [blockchain]
+phase: expert
 ---
 
 # ETH - 区块链安全

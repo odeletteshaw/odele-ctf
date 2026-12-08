@@ -1,8 +1,11 @@
 ---
 id: reverse-index
 name: REVERSE - 逆向工程
-description: ```bash
+description: 方向技能索引。目标是还原独立可执行文件/固件/字节码的算法与逻辑时从本索引路由。不要用于:内存破坏型利用(转 [Pwn](../pwn/index.md));题目只需解码数据(转 [Crypto](../crypto/index.md)/[Misc](../misc/index.md))。
 tags: [hello-ctf, reverse]
+stage: index
+domain: [reverse]
+phase: expert
 ---
 
 # REVERSE - 逆向工程

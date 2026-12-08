@@ -3,6 +3,9 @@ id: platform-env-limit-transient-retry-and-tls-flag
 name: 平台开环境报 environment_limit 但配额为 0：瞬时槽位，取证后原样重试；别漏 nc_ssl 标志
 description: 平台 start_environment 报 agent_environment_limit 但 whoami 显示 active_environments=0 时，是瞬时/陈旧槽位而非配额满：取证后原样重试一次即可；并注意 access_url 的 nc_ssl/TLS 标志与 requires_running_target_for_submit 的过期约束。
 tags: [pwn, misc, harvested]
+stage: search
+domain: [pwn, misc]
+phase: expert
 source: harvested
 imported_at: 2026-12-03
 ---

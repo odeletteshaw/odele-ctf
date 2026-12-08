@@ -1,8 +1,11 @@
 ---
 id: reverse-anti-debug
 name: 动态调试对抗
-description: 1. 通用插件先行:ScyllaHide(x64dbg/IDA)、gdb 反反调试脚本。
+description: REVERSE · 知识域。反调试/反虚拟机/反插桩的识别与绕过。标签:**基于内存标志检测**、**基于API检测**、**基于进程跟踪检测**、**基于TLS**、**基于时间差检测**、**基于调试器特征检测**。
 tags: [hello-ctf, reverse]
+stage: index
+domain: [reverse]
+phase: expert
 ---
 
 # 动态调试对抗

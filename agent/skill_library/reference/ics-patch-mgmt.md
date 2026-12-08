@@ -1,8 +1,11 @@
 ---
 id: ics-patch-mgmt
 name: 补丁管理
-description: patch-mgmt
+description: ICS · 知识域。工控补丁体系与漏洞窗口。标签:**补丁缺失**、**补丁管理不当**、**漏洞未修复**、**补丁回退**。
 tags: [hello-ctf, ics]
+stage: index
+domain: [ics]
+phase: expert
 ---
 
 # 补丁管理

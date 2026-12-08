@@ -1,8 +1,11 @@
 ---
 id: iot-firmware
 name: 固件分析
-description: firmware
+description: IOT · 知识域。固件全生命周期分析。标签:**固件提取**、**固件解包**、**固件逆向**、**固件补丁分析**、**固件签名验证**、**固件解密**。
 tags: [hello-ctf, iot]
+stage: index
+domain: [iot]
+phase: expert
 ---
 
 # 固件分析

@@ -1,8 +1,11 @@
 ---
 id: web-java
 name: Java
-description: ```bash
+description: WEB · 语言专题。Java/Spring 生态攻防:反序列化、模板注入、命令执行。标签:**反序列化**、**模板注入**、**命令执行**。
 tags: [hello-ctf, web]
+stage: index
+domain: [web]
+phase: expert
 ---
 
 # Java

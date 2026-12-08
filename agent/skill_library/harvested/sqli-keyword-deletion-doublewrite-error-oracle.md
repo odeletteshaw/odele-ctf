@@ -3,6 +3,9 @@ id: sqli-keyword-deletion-doublewrite-error-oracle
 name: SQLi 关键字被「删除」而非拦截：用报错回显反推过滤形状 + 双写折叠绕过
 description: 报错原文回显时，用「报错 near '...' 里少了什么」判定关键字是被删除还是被拦截，再用 oorr/ununionion 双写折叠绕过，并注意 information_schema 因含 or 子串被连带删除。
 tags: [web, harvested]
+stage: search
+domain: [web]
+phase: expert
 source: harvested
 imported_at: 2026-12-03
 ---

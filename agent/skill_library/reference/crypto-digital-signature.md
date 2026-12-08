@@ -1,8 +1,11 @@
 ---
 id: crypto-digital-signature
 name: 电子签名
-description: ```bash
+description: CRYPTO · 知识域。数字签名体系攻击。标签:**RSA数字签名**、**ElGamal数字签名**、**DSA数字签名**。
 tags: [hello-ctf, crypto]
+stage: index
+domain: [crypto]
+phase: expert
 ---
 
 # 电子签名

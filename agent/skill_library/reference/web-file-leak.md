@@ -1,8 +1,11 @@
 ---
 id: web-file-leak
 name: 文件泄露
-description: 1. `grep -rE "key|secret|pass|token|flag" .`
+description: WEB · 知识域。定位并利用暴露在 Web 侧的源码、备份、版本库与配置。标签:**源码文件泄露**、**备份文件泄露**、**网站信息泄露**。
 tags: [hello-ctf, web]
+stage: index
+domain: [web]
+phase: expert
 ---
 
 # 文件泄露

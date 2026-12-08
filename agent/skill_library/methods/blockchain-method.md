@@ -3,6 +3,9 @@ id: blockchain-method
 name: expert-blockchain 技能包
 description: 角色专属方法与资料，按需检索使用。
 tags: [method, blockchain]
+stage: brief
+domain: [blockchain]
+phase: expert
 ---
 
 # expert-blockchain 技能包

@@ -1,8 +1,11 @@
 ---
 id: ics-physical
 name: 物理安全
-description: physical
+description: ICS · 知识域。物理与硬件层攻防。标签:**物理访问控制**、**设备篡改**、**硬件调试接口**、**旁路攻击**、**物理破坏**。
 tags: [hello-ctf, ics]
+stage: index
+domain: [ics]
+phase: expert
 ---
 
 # 物理安全

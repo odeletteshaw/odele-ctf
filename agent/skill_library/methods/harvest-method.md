@@ -3,6 +3,9 @@ id: harvest-method
 name: 知识收割规则
 description: 只把可复用、此前未覆盖的技术写入技能库；宁缺毋滥，一题最多 2 张卡。
 tags: [method, harvest]
+stage: brief
+domain: []
+phase: harvest
 ---
 
 # 知识收割规则

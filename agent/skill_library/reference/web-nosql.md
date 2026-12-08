@@ -1,8 +1,11 @@
 ---
 id: web-nosql
 name: NoSQL注入
-description: ```bash
+description: WEB · 知识域。非关系型数据库注入:MongoDB/Redis/ArangoDB 等。标签:**PHP数组注入**、**Ruby数组注入**、**JS注入攻击**、**MongoShell注入**、**永真式攻击**、**联合查询攻击**。
 tags: [hello-ctf, web]
+stage: index
+domain: [web]
+phase: expert
 ---
 
 # NoSQL注入

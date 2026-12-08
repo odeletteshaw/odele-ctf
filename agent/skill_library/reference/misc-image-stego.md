@@ -1,8 +1,11 @@
 ---
 id: misc-image-stego
 name: 图片隐写
-description: ```bash
+description: MISC · 知识域。图片载体隐写。标签:**附加内容**、**图种**、**EXIF**、**图片宽高隐写**、**LSB隐写**、**数字水印隐写**。
 tags: [hello-ctf, misc]
+stage: index
+domain: [misc]
+phase: expert
 ---
 
 # 图片隐写

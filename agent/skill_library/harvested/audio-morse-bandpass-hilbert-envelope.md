@@ -3,6 +3,9 @@ id: audio-morse-bandpass-hilbert-envelope
 name: 音频摩斯题：先看频谱定位音调，点划靠时长（短 beep=点、长 boop=划）
 description: 机器人嗓音音频的摩斯题：先做全局频谱定位摩斯元素所在频段（别锁死在 2.5–3.5kHz 共振峰）；点划靠元素时长区分（短=点、长=划），多个音调只是 beep/boop 音色、不是点划依据。
 tags: [misc, crypto, forensics, harvested]
+stage: search
+domain: [misc, crypto, forensics]
+phase: expert
 source: harvested
 imported_at: 2026-11-27
 ---

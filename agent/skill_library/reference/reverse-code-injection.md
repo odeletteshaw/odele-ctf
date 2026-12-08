@@ -1,8 +1,11 @@
 ---
 id: reverse-code-injection
 name: 代码注入
-description: 1. 判定注入方向:谁注入谁(loaderdll→svchost?)。
+description: REVERSE · 知识域。进程注入/Hook 类技术的识别与逆向(红蓝双向知识)。标签:**远程线程注入**、**DLL注入**、**IAT Hook**、**Inline Hook**、**Process Hollowing**、**Message Hook**。
 tags: [hello-ctf, reverse]
+stage: index
+domain: [reverse]
+phase: expert
 ---
 
 # 代码注入

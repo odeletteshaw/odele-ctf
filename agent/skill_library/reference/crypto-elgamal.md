@@ -1,8 +1,11 @@
 ---
 id: crypto-elgamal
 name: ElGamal
-description: ```python
+description: CRYPTO · 知识域。ElGamal 加密/签名攻击。标签:**完全破译攻击**、**通用伪造签名**、**已知签名伪造**、**选择签名伪造**。
 tags: [hello-ctf, crypto]
+stage: index
+domain: [crypto]
+phase: expert
 ---
 
 # ElGamal

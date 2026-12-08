@@ -3,6 +3,9 @@ id: placeholder-static-200-dynamic-404-cachebust-origin
 name: 占位期「静态 200 / 动态 404」分叉：加查询串绕过边缘缓存回源，证明源站已死
 description: 实例失效时静态文件仍 200（边缘缓存命中）而动态路由全 404，易误判「部分存活」；给静态 URL 加查询串绕过缓存回源即可证明源站已死。
 tags: [web, harvested]
+stage: search
+domain: [web]
+phase: expert
 source: harvested
 imported_at: 2026-12-03
 ---

@@ -3,6 +3,9 @@ id: htaccess-addtype-upload-jpg-as-php
 name: 上传 .htaccess 用 AddType 让 .jpg 被当 PHP 解析（Apache 上传点 RCE）
 description: Apache 上传点里 `.htaccess` 返回 403（存在但禁读）时，上传 `AddType application/x-httpd-php .jpg` 让同目录 `.jpg` 被当 PHP 执行，配合不含 `<?` 的代码块完成 RCE。
 tags: [web, harvested]
+stage: search
+domain: [web]
+phase: expert
 source: harvested
 imported_at: 2026-12-02
 ---

@@ -1,8 +1,11 @@
 ---
 id: iot-wireless
 name: 无线安全
-description: wireless
+description: IOT · 知识域。无线协议攻防。标签:**Wi-Fi安全**、**Bluetooth安全**、**Zigbee安全**、**NFC安全**、**RF信号分析**。
 tags: [hello-ctf, iot]
+stage: index
+domain: [iot]
+phase: expert
 ---
 
 # 无线安全

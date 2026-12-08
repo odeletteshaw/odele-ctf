@@ -3,6 +3,9 @@ id: upload-filename-traversal-write-webroot
 name: 上传文件名 ../ 穿越写 web 根：回显 basename 但落盘用原始名，直接 GET 读回
 description: 上传点回显 uploads/<basename> 但 move_uploaded_file 用的是原始 filename，传 ../x.txt 即写到 web 根，随后 GET /x.txt 直接读回；同时用「回显路径 vs 实际落盘路径」差异判定穿越是否生效。
 tags: [web, harvested]
+stage: search
+domain: [web]
+phase: expert
 source: harvested
 imported_at: 2026-12-04
 ---

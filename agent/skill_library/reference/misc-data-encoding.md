@@ -1,8 +1,11 @@
 ---
 id: misc-data-encoding
 name: 数据及编解码转换
-description: 1. **字符集**:纯 0/1 → 二进制位(按 8/7 位分组, LSB/MSB 两种序);0-9A-F → hex;A-Z2-7+`=` → base32;含 `+/=` → base64。
+description: MISC · 知识域。数据格式转换与编码识别的中枢页。标签:**编码转换**。
 tags: [hello-ctf, misc]
+stage: index
+domain: [misc]
+phase: expert
 ---
 
 # 数据及编解码转换

@@ -112,7 +112,7 @@ def test_explorer_stage():
     def chat_logic(system):
         if "探索者" in system:
             return msg("假设：/api.php score 疑似 SQLi（高，建议 expert-web）")
-        if "Web 专家" in system:
+        if "Web 渗透测试" in system:
             return msg("解得 " + FLAG)
         if "侦察员" in system:
             return msg("发现 score 字段")
@@ -133,11 +133,11 @@ def test_report_finding_interrupt():
             return '{"summary":"改派reverse","nodes":[{"id":"n2","role":"expert-reverse","task":"逆向"}]}'
         return '{"summary":"none","nodes":[]}'
     def chat_logic(system):
-        if "Web 专家" in system:
+        if "Web 渗透测试" in system:
             return msg(None, calls=[("report_finding",
                                      {"finding": "这是前端 JS 混淆逆向题",
                                       "evidence": "app.js 被 obfuscator.io 混淆"})])
-        if "Reverse 专家" in system:
+        if "Reverse 渗透测试" in system:
             return msg("解得 " + FLAG)
         return msg("done")
     o, events, plans = _run_with(_default_team(), plans_fn, chat_logic)

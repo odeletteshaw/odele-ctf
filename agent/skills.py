@@ -7,10 +7,22 @@ Layout: `agent/skill_library/*.md`, one file per skill, with frontmatter:
     name: SQL注入
     description: ...
     tags: [hello-ctf, web]
+    kind: reference      # 性质/来源（method/reference/harvested，由子目录决定）
+    stage: index         # 加载生命周期（brief/index/search）
+    domain: [web]        # 方向（13 方向之一，[] 表示跨方向）
+    phase: expert        # 角色分支（lead/recon/explorer/expert/reporter/harvest/common）
     ---
 
 Roles bind skills by id or by tag selector (`tag:web`); `*` selects everything.
 The library is flat — there are no per-role pack directories.
+
+`stage` decides *when* the agent injects a card's body:
+- brief  → 节点启动时正文直接内联进 prompt（角色剧本/checklist）
+- index  → 只进一行索引（name/id/description）
+- search → 不进索引，只在 search_role_skill 命中时读全文
+
+Defaults derive from kind (method→brief, reference→index, harvested→search) when a
+card omits `stage`; `domain`/`phase` are stamped for UI filtering and per-branch loading.
 """
 
 import math
@@ -22,8 +34,22 @@ from agent.loop import Tool
 
 ROOT = Path(__file__).resolve().parent
 LIBRARY = ROOT / "skill_library"
-MAX_INDEX_CHARS = 3000
+MAX_INDEX_CHARS = 6000
 SKIP_FILES = {"NOTICE.md"}
+
+# Canonical challenge directions (the "domain" a skill serves). Keep in sync with
+# backend/team.py DIRECTION_LABELS (which adds Chinese labels for role naming).
+DIRECTIONS = {
+    "web", "crypto", "misc", "forensics", "pwn", "reverse", "ai",
+    "cloud", "blockchain", "ics", "iot", "ir", "pentest",
+}
+# Which role-kind branch primarily loads a card (matches backend/team.py VALID_KINDS
+# plus "common" for cross-branch playbooks).
+PHASES = {"lead", "recon", "explorer", "expert", "reporter", "harvest", "common"}
+# Loading lifecycle: when the agent injects a card's body into its context.
+STAGES = {"brief", "index", "search"}
+_STAGE_BY_KIND = {"method": "brief", "reference": "index", "harvested": "search"}
+_LIST_KEYS = {"tags", "domain"}
 
 _CACHE: dict[str, Any] = {"stamp": None, "entries": []}
 
@@ -41,9 +67,9 @@ def _parse_frontmatter(text: str) -> tuple[dict[str, Any], str]:
         key, _, value = line.partition(":")
         key = key.strip()
         value = value.strip()
-        if key == "tags":
+        if key in _LIST_KEYS:
             value = value.strip("[]")
-            meta["tags"] = [t.strip() for t in value.split(",") if t.strip()]
+            meta[key] = [t.strip() for t in value.split(",") if t.strip()]
         else:
             meta[key] = value
     return meta, text[end + 4:].lstrip("\n")
@@ -87,6 +113,47 @@ def read(entry: dict[str, Any]) -> str:
 _KIND_BY_DIR = {"methods": "method", "reference": "reference", "harvested": "harvested"}
 
 
+def derive_stage(kind: str) -> str:
+    """Default loading stage for a kind, used when a card omits `stage`."""
+    return _STAGE_BY_KIND.get(kind, "index")
+
+
+def derive_domain(meta: dict[str, Any], skill_id: str) -> list[str]:
+    """Directions a card serves; [] means cross-cutting (no single direction)."""
+    dom = meta.get("domain")
+    if isinstance(dom, list):
+        return [d for d in dom if d in DIRECTIONS]
+    doms = [t for t in meta.get("tags", []) if t in DIRECTIONS]
+    if doms:
+        return doms
+    # recon-{direction}-* routing cards carry their direction in the id, not a tag.
+    m = re.match(r"recon-([a-z]+)(?:-|$)", skill_id)
+    if m and m.group(1) in DIRECTIONS:
+        return [m.group(1)]
+    return []
+
+
+def derive_phase(meta: dict[str, Any], skill_id: str, kind: str) -> str:
+    """Primary role-kind branch that loads a card (UI filter + per-branch hint)."""
+    phase = str(meta.get("phase") or "").strip()
+    if phase in PHASES:
+        return phase
+    tags = set(meta.get("tags", []))
+    if kind == "method":
+        role_tags = tags & {"lead", "recon", "explorer", "reporter", "harvest", "common"}
+        if role_tags:
+            return next(iter(role_tags))
+        return "expert" if (tags & DIRECTIONS) else "common"
+    if kind == "harvested":
+        return "expert"
+    # reference
+    if skill_id.startswith("recon-"):
+        return "recon"
+    if skill_id in ("hello-ctf-skill", "hello-ctf-taxonomy"):
+        return "common"
+    return "expert"
+
+
 def _stamp() -> float:
     if not LIBRARY.is_dir():
         return 0.0
@@ -119,12 +186,18 @@ def entries() -> list[dict[str, Any]]:
             rel = path.relative_to(LIBRARY)
             kind = _KIND_BY_DIR.get(rel.parts[0] if len(rel.parts) > 1 else "",
                                     "method" if "method" in tags else "reference")
+            stage = str(meta.get("stage") or "").strip() or derive_stage(kind)
+            domain = derive_domain(meta, skill_id)
+            phase = derive_phase(meta, skill_id, kind)
             found.append({
                 "id": skill_id,
                 "name": name,
                 "description": description,
                 "tags": tags,
                 "kind": kind,
+                "stage": stage,
+                "domain": domain,
+                "phase": phase,
                 "path": path,
             })
     _CACHE.update(stamp=stamp, entries=found)
@@ -155,8 +228,17 @@ def resolve(selectors: list[str] | None) -> list[dict[str, Any]]:
     return picked
 
 
+# Loading lifecycle in the index: only `index`-stage cards get a one-liner; `brief` cards
+# are inlined in full (playbook), `search` cards stay out of the prompt until retrieved —
+# that keeps the injected index lean (the harvested tips are the most numerous and were
+# the ones crowding the reference cards out of the truncated index).
+
+
 def index(items: list[dict[str, Any]]) -> str:
-    lines = [f"- {e['name']}（{e['id']}）：{e['description']}" for e in items]
+    """One-line entry per `stage: index` card (brief cards are inlined separately)."""
+    visible = [e for e in items if e.get("stage") == "index"]
+    ordered = sorted(visible, key=lambda e: e.get("name", ""))
+    lines = [f"- {e['name']}（{e['id']}）：{e['description']}" for e in ordered]
     text = "\n".join(lines)
     if len(text) > MAX_INDEX_CHARS:
         text = text[:MAX_INDEX_CHARS] + "\n…（索引已截断，用检索读取）"
@@ -198,7 +280,12 @@ def _corpus_df(items: list[dict[str, Any]]) -> tuple[dict[str, int], int]:
     """Document frequency of each token across the bound skills, for idf weighting."""
     df: dict[str, int] = {}
     for entry in items:
-        present = set(_tokenize(str(entry["name"]))) | set(_tokenize(str(entry["description"])))
+        # The id is a slug of the canonical technique name (e.g. "...-ret2win-..."), and
+        # often the ONLY place an English keyword like "ret2win" lives — so index it, or a
+        # query for the standard term can never surface the card.
+        present = (set(_tokenize(str(entry["name"])))
+                   | set(_tokenize(str(entry["id"])))
+                   | set(_tokenize(str(entry["description"]))))
         present.update(t.lower() for t in entry["tags"])
         present.update(_tokenize(read(entry)))
         for token in present:
@@ -232,6 +319,7 @@ def search(items: list[dict[str, Any]], query: str, limit: int = 3,
     scored: list[tuple[float, dict[str, Any]]] = []
     for entry in items:
         name = str(entry["name"]).lower()
+        identifier = str(entry["id"]).lower()
         description = str(entry["description"]).lower()
         tagtext = " ".join(entry["tags"]).lower()
         body = read(entry).lower()
@@ -243,7 +331,7 @@ def search(items: list[dict[str, Any]], query: str, limit: int = 3,
         for token in q_tokens:
             weight = idf(token)
             topical = not _is_generic(df.get(token, 0), n)
-            if _contains(token, name) or _contains(token, tagtext):
+            if _contains(token, name) or _contains(token, identifier) or _contains(token, tagtext):
                 score += 6.0 * weight
             elif _contains(token, description):
                 score += 3.0 * weight
@@ -270,19 +358,24 @@ def search(items: list[dict[str, Any]], query: str, limit: int = 3,
     return "\n\n---\n\n".join(parts)
 
 
-def briefing(items: list[dict[str, Any]], max_chars: int = 4000) -> str:
+def playbook(items: list[dict[str, Any]], max_chars: int = 4000) -> str:
+    """Inline the bodies of `stage: brief` cards — the role's own playbook/checklist."""
     parts: list[str] = []
-    idx = index(items)
-    if idx:
-        parts.append(idx)
-    budget = max_chars - len(idx)
+    budget = max_chars
     for entry in items:
-        if entry["kind"] != "method" or budget <= 0:
+        if entry.get("stage") != "brief" or budget <= 0:
             continue
         body = read(entry)[:max(400, budget)]
-        parts.append(f"\n### {entry['name']}\n{body}")
+        parts.append(f"### {entry['name']}\n{body}")
         budget -= len(body)
     return "\n".join(parts)
+
+
+def briefing(items: list[dict[str, Any]], max_chars: int = 4000) -> str:
+    """Lead briefing: inline playbook bodies + one-line index of reference cards."""
+    idx = index(items)
+    body = playbook(items, max_chars=max(0, max_chars - len(idx)))
+    return "\n".join(p for p in (idx, body) if p)
 
 
 def role_skill_tool(items: list[dict[str, Any]]) -> Tool | None:
@@ -302,10 +395,10 @@ def role_skill_tool(items: list[dict[str, Any]]) -> Tool | None:
     return Tool(
         name="search_role_skill",
         description=(
-            "Search the skills bound to YOUR role in the shared flat skill library "
-            "(methods, checklists, imported reference material) and return matching text. "
-            "A card may name a related technique (e.g. 'SSTI', '信息搜集') — search that name "
-            "to pull up its own card; there are no clickable links to follow."
+            "Search the skills bound to YOUR role (your playbook, canonical references, and "
+            "accumulated tips) and return matching text. A card may name a related technique "
+            "(e.g. 'SSTI', '信息搜集') — search that name to pull up its own card; there are "
+            "no clickable links to follow."
         ),
         parameters={
             "type": "object",
@@ -323,7 +416,8 @@ def role_skill_tool(items: list[dict[str, Any]]) -> Tool | None:
 def available() -> list[dict[str, Any]]:
     """Library listing for the UI (no body)."""
     return [{"id": e["id"], "name": e["name"], "description": e["description"],
-             "tags": e["tags"], "kind": e["kind"]} for e in entries()]
+             "tags": e["tags"], "kind": e["kind"], "stage": e["stage"],
+             "domain": e["domain"], "phase": e["phase"]} for e in entries()]
 
 
 def tags() -> list[str]:
@@ -331,6 +425,21 @@ def tags() -> list[str]:
     for entry in entries():
         found.update(entry["tags"])
     return sorted(found)
+
+
+def stages() -> list[str]:
+    return sorted({e["stage"] for e in entries() if e.get("stage")})
+
+
+def domains() -> list[str]:
+    found: set[str] = set()
+    for entry in entries():
+        found.update(entry.get("domain") or [])
+    return sorted(found)
+
+
+def phases() -> list[str]:
+    return sorted({e["phase"] for e in entries() if e.get("phase")})
 
 
 def summary(items: list[dict[str, Any]]) -> dict[str, Any]:

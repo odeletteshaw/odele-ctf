@@ -1,8 +1,11 @@
 ---
 id: cloud-iam
 name: 身份与访问管理
-description: iam
+description: CLD · 知识域。云 IAM 体系攻击。标签:**弱口令攻击**、**权限提升**、**多因素认证绕过**、**API密钥泄露**、**临时凭证滥用**、**角色切换攻击**。
 tags: [hello-ctf, cloud]
+stage: index
+domain: [cloud]
+phase: expert
 ---
 
 # 身份与访问管理

@@ -1,8 +1,11 @@
 ---
 id: pwn-memory-corruption
 name: 内存破坏漏洞
-description: ```python
+description: PWN · 知识域。基础内存错误类 bug 的识别与利用入口。标签:**内存未初始化**、**内存溢出**、**off-by-one**、**off-by-null**、**内存越界写**、**内存越界读**。
 tags: [hello-ctf, pwn]
+stage: index
+domain: [pwn]
+phase: expert
 ---
 
 # 内存破坏漏洞

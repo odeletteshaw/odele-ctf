@@ -3,6 +3,9 @@ id: cmd-injection-slash-bypass-param-expansion
 name: 命令注入：斜杠被 ban 时用 ${PWD%xxx} 参数展开造 /，并区分 bash 子串与 dash
 description: 黑名单同时 ban 空格与 / 时，用 ${PWD%html} 让斜杠只出现在展开值里；${VAR:0:1} 在 dash 下失效，需先判 shell。
 tags: [web, harvested]
+stage: search
+domain: [web]
+phase: expert
 source: harvested
 imported_at: 2026-11-27
 ---

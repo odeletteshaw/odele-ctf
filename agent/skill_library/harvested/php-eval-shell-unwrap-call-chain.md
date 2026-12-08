@@ -3,6 +3,9 @@ id: php-eval-shell-unwrap-call-chain
 name: PHP 源码"加密"去壳：按调用链由内向外递归剥 eval 解码层
 description: PHP 混淆源码多为 eval(解码链) 而非真加密；按字面量所在位置的包裹函数链由内向外逐层解码，可静态还原源码，无需运行环境。
 tags: [web, reverse, harvested]
+stage: search
+domain: [web, reverse]
+phase: expert
 source: harvested
 imported_at: 2026-12-02
 ---

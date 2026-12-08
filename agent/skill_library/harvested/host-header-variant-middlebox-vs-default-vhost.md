@@ -3,6 +3,9 @@ id: host-header-variant-middlebox-vs-default-vhost
 name: 占位层下换 Host 头得到不同响应：区分中间盒拦截页 / 网关默认 vhost / 真实后端
 description: 占位层判定后换 Host 头会返回三种截然不同的响应，必须按 server/长度/文案归因，别把机房拦截页或网关默认 vhost 当成"真实后端复活"。
 tags: [web, harvested]
+stage: search
+domain: [web]
+phase: expert
 source: harvested
 imported_at: 2026-12-02
 ---

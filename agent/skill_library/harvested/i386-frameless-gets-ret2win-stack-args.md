@@ -1,8 +1,11 @@
 ---
 id: i386-frameless-gets-ret2win-stack-args
 name: i386 无帧指针 gets 溢出：偏移 = sub esp 值 − 缓冲区偏移，返回地址后紧跟 cdecl 参数
-description: 32 位 ELF 的 main 省略 push ebp 时，偏移不能套 x86_64 的「缓冲区+8」公式；后门函数校验的常量参数要按 cdecl 放在返回地址之后，并用 exit 兜底刷新 stdout。
+description: 32 位 i386 ELF ret2win/cdecl：main 省略 push ebp 时偏移不能套 x86_64 的「缓冲区+8」公式；后门函数校验的常量参数按 cdecl 放在返回地址之后（函数地址互为返回地址），并用 exit 兜底刷新 stdout。
 tags: [pwn, harvested]
+stage: search
+domain: [pwn]
+phase: expert
 source: harvested
 imported_at: 2026-12-03
 ---

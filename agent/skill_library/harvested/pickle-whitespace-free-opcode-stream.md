@@ -3,6 +3,9 @@ id: pickle-whitespace-free-opcode-stream
 name: pickle.loads(input().split()[0]) 型入口：手工拼无空白 opcode 流，别用 pickle.dumps
 description: 服务端 pickle.loads(input().split()[0].encode()) 时，pickle.dumps 产物必含 0x0a/0x20 被 split 截断；用 SHORT_BINUNICODE+STACK_GLOBAL+REDUCE 手工拼无空白流，并区分「解析成功无回显」与「未执行」。
 tags: [misc, harvested]
+stage: search
+domain: [misc]
+phase: expert
 source: harvested
 imported_at: 2026-12-08
 ---

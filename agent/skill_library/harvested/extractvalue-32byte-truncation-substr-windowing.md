@@ -3,6 +3,9 @@ id: extractvalue-32byte-truncation-substr-windowing
 name: 报错注入 extractvalue 回显被截断 32 字节：先 length() 再 substr 分段，别误判 right() 失效
 description: extractvalue/updatexml 报错文本被 MySQL 截断到 32 字节，导致 right()/mid() 看似失效；正确做法是先 length() 量长度，再用 substr 以 30 字节窗口分段读并用 right() 校验尾部。
 tags: [web, harvested]
+stage: search
+domain: [web]
+phase: expert
 source: harvested
 imported_at: 2026-12-03
 ---

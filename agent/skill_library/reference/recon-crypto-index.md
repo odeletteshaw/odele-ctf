@@ -1,8 +1,11 @@
 ---
 id: recon-crypto-index
 name: CRYPTO - 密码学
-description: ```bash
+description: 方向技能索引。攻击对象为加密、哈希、签名、PRNG、ZKP、数论类题目时从本索引路由。不要用于:二进制逆向出的自定义密码(先转 [Reverse](../reverse/index.md)),纯编码解谜(转 [Misc](../misc/index.md)),题目主体是 Web 但用了 JWT/哈希(转 [WEB](.
 tags: [hello-ctf, recon]
+stage: index
+domain: [crypto]
+phase: recon
 ---
 
 # CRYPTO - 密码学

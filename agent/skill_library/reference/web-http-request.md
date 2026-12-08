@@ -1,8 +1,11 @@
 ---
 id: web-http-request
 name: HTTP请求
-description: ```bash
+description: WEB · 知识域。HTTP 协议层攻防:请求头伪造、响应分析、解析器分歧利用。标签:**来源头伪造**、**UA头伪造**、**返回头分析**、**返回内容分析**、**请求伪造**。
 tags: [hello-ctf, web]
+stage: index
+domain: [web]
+phase: expert
 ---
 
 # HTTP请求

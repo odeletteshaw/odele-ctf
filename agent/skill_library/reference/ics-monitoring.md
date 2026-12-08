@@ -1,8 +1,11 @@
 ---
 id: ics-monitoring
 name: 安全监控
-description: monitoring
+description: ICS · 知识域。工控环境监控与入侵检测。标签:**日志分析**、**入侵检测**、**异常行为检测**、**实时监控**、**事件响应**。
 tags: [hello-ctf, ics]
+stage: index
+domain: [ics]
+phase: expert
 ---
 
 # 安全监控

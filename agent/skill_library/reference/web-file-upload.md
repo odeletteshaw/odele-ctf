@@ -1,8 +1,11 @@
 ---
 id: web-file-upload
 name: 文件上传
-description: 1. 验证解析:`curl URL/shell.php?cmd=id`。
+description: WEB · 知识域。从上传到 getshell 的全链路对抗。标签:**基础上传利用**、**前端绕过**、**黑名单绕过**、**白名单绕过**、**服务端特性绕过**、**文件内容检查绕过**。
 tags: [hello-ctf, web]
+stage: index
+domain: [web]
+phase: expert
 ---
 
 # 文件上传

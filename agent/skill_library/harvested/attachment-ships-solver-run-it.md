@@ -3,6 +3,9 @@ id: attachment-ships-solver-run-it
 name: 附件自带求解脚本：直接移植执行，别另起攻击方向
 description: zip 内是出题人自带的穷举/求解脚本时，先移植到 Python3 跑一遍（先算空间），命中后用摘要子串条件自证，不要另起字典/字符集暴力。
 tags: [crypto, misc, harvested]
+stage: search
+domain: [crypto, misc]
+phase: expert
 source: harvested
 imported_at: 2026-11-27
 ---

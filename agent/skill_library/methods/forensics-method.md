@@ -3,6 +3,9 @@ id: forensics-method
 name: expert-forensics 技能包
 description: 角色专属方法与资料，按需检索使用。
 tags: [method, forensics]
+stage: brief
+domain: [forensics]
+phase: expert
 ---
 
 # expert-forensics 技能包

@@ -3,6 +3,9 @@ id: send-input-arg-size-limit-compact-hex
 name: 投递工具参数体积上限：payload 由 run_python 生成只回传紧凑 hex，别把填充串当字面量粘贴
 description: pwn 投递工具报 tool arguments were too large 时，是调用形态问题而非载荷问题：在 run_python 里构造 payload 并只回传 hex，禁止在参数中重复粘贴 padding。
 tags: [pwn, harvested]
+stage: search
+domain: [pwn]
+phase: expert
 source: harvested
 imported_at: 2026-12-04
 ---

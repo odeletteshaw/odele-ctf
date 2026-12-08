@@ -3,6 +3,9 @@ id: self-mmap-rwx-fixed-addr-ret2shellcode
 name: 程序自己 mmap 固定地址 RWX 页：NX 不阻碍，ret2shellcode 无需泄露基址
 description: 反汇编见 mmap(固定常量, 0x1000, 7, 0x22, -1, 0) 且随后 read 到该返回值时，直接 ret2shellcode：跳硬编码绝对地址，PIE/NX 均不构成阻碍，无需任何泄露。
 tags: [pwn, harvested]
+stage: search
+domain: [pwn]
+phase: expert
 source: harvested
 imported_at: 2026-12-04
 ---

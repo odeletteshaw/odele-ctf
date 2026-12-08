@@ -1,8 +1,11 @@
 ---
 id: recon-web-index
 name: WEB - Web安全
-description: 1. 判定信任边界:纯前端、纯后端、混合应用还是认证流。
+description: 方向技能索引。目标以 HTTP 应用、API、浏览器客户端、模板引擎、身份认证流为主界面时,从本索引路由到对应知识域技能。不要用于:原生二进制内存破坏(转 [Pwn](../pwn/index.md))、独立可执行文件逆向(转 [Reverse](../reverse/index.md))、纯密码分析(转 [Crypt
 tags: [hello-ctf, recon]
+stage: index
+domain: [web]
+phase: recon
 ---
 
 # WEB - Web安全

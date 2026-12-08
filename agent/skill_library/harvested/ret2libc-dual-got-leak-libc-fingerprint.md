@@ -3,6 +3,9 @@ id: ret2libc-dual-got-leak-libc-fingerprint
 name: 无 libc 文件的 ret2libc：双 GOT 泄露低 12 位定版 + 页对齐交叉验证
 description: 未给 libc 时用一次 read 泄露两个 GOT 项，按低 12 位查 libc 数据库定版，用两个 base 相等且页对齐做自校验，避免套用同系列错误构建的偏移
 tags: [pwn, harvested]
+stage: search
+domain: [pwn]
+phase: expert
 source: harvested
 imported_at: 2026-12-07
 ---

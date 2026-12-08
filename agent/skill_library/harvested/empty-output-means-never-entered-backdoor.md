@@ -3,6 +3,9 @@ id: empty-output-means-never-entered-backdoor
 name: 后门必然打印却全程空回显：先静态排除「没进后门」，别归因投递抖动
 description: 后门用 putchar/puts 逐字节打印时，进入即必有输出；全程 [no output] 说明崩溃在进入前（偏移错），不是投递抖动或 TLS 问题。
 tags: [pwn, harvested]
+stage: search
+domain: [pwn]
+phase: expert
 source: harvested
 imported_at: 2026-12-03
 ---

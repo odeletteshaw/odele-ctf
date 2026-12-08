@@ -3,6 +3,9 @@ id: placeholder-200-exceptions-health-favicon
 name: 占位响应里的 200 例外：/health 与 /favicon.ico 属网关自身，别当实例复活
 description: 实例未运行时网关占位层并非所有路径都 404：/health 返回 200 ok、/favicon.ico 返回真实 PNG，二者是网关自身端点，不能作为存活判据。
 tags: [web, harvested]
+stage: search
+domain: [web]
+phase: expert
 source: harvested
 imported_at: 2026-12-02
 ---

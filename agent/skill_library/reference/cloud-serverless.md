@@ -1,8 +1,11 @@
 ---
 id: cloud-serverless
 name: 无服务器计算
-description: serverless
+description: CLD · 知识域。FaaS(Serverless/Lambda/函数计算)攻击。标签:**函数权限错误**、**函数代码注入**、**事件源滥用**、**无服务器架构滥用**、**无服务器函数滥用**。
 tags: [hello-ctf, cloud]
+stage: index
+domain: [cloud]
+phase: expert
 ---
 
 # 无服务器计算

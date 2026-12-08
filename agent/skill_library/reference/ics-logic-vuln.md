@@ -1,8 +1,11 @@
 ---
 id: ics-logic-vuln
 name: 逻辑漏洞
-description: logic-vuln
+description: ICS · 知识域。控制逻辑层的攻防,工控 CTF 的核心区分度所在。标签:**控制逻辑篡改**、**逻辑漏洞利用**、**PLC程序仿真**、**组态工程利用**、**逻辑缺陷**、**命令注入**。
 tags: [hello-ctf, ics]
+stage: index
+domain: [ics]
+phase: expert
 ---
 
 # 逻辑漏洞

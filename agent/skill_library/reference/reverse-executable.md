@@ -1,8 +1,11 @@
 ---
 id: reverse-executable
 name: 可执行文件逆向
-description: ```bash
+description: REVERSE · 知识域。按文件格式分域的逆向。标签:**DOS文件逆向**、**PE文件逆向**、**ELF文件逆向**、**APK逆向**、**其他可执行文件逆向**。
 tags: [hello-ctf, reverse]
+stage: index
+domain: [reverse]
+phase: expert
 ---
 
 # 可执行文件逆向

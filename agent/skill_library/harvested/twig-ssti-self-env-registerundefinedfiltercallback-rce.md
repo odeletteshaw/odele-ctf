@@ -3,6 +3,9 @@ id: twig-ssti-self-env-registerundefinedfiltercallback-rce
 name: Twig SSTI：_self.env 注册未定义 filter 回调实现 RCE（PHP 侧，区别于 Jinja2）
 description: PHP/Twig 模板注入确认后，用 _self.env.registerUndefinedFilterCallback("exec") + getFilter("cat /flag") 直接命令执行；含 Twig 与 Jinja2 的判别方法。
 tags: [web, harvested]
+stage: search
+domain: [web]
+phase: expert
 source: harvested
 imported_at: 2026-12-01
 ---

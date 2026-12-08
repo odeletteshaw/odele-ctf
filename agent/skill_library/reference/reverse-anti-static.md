@@ -1,8 +1,11 @@
 ---
 id: reverse-anti-static
 name: 静态分析对抗
-description: 1. 找 dispatch 主循环(`switch`/跳转表)。
+description: REVERSE · 知识域。让静态分析失效的手段与还原方法。标签:**可执行式花指令**、**不可执行式花指令**、**代码混淆**、**Obfuscator LLVM**、**Virtual Machine**、**API动态调用**。
 tags: [hello-ctf, reverse]
+stage: index
+domain: [reverse]
+phase: expert
 ---
 
 # 静态分析对抗

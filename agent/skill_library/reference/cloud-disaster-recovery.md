@@ -3,6 +3,9 @@ id: cloud-disaster-recovery
 name: 灾难恢复
 description: disaster-recovery
 tags: [hello-ctf, cloud]
+stage: index
+domain: [cloud]
+phase: expert
 ---
 
 # 灾难恢复

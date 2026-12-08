@@ -1,8 +1,11 @@
 ---
 id: blockchain-smart-contract
 name: 智能合约
-description: ```bash
+description: ETH · 知识域。合约漏洞利用主战场。标签:**合约漏洞分析**、**合约代码审计**、**合约逻辑漏洞**、**合约权限控制**、**合约重入攻击**、**合约溢出漏洞**。
 tags: [hello-ctf, blockchain]
+stage: index
+domain: [blockchain]
+phase: expert
 ---
 
 # 智能合约

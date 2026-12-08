@@ -3,6 +3,9 @@ id: printf-percent-s-overread-leak-saved-ebp
 name: 字面量格式串的 %s 越界读泄漏 saved ebp 与栈距离换算
 description: printf 格式串是字面量但 %s 无 NUL 截断时，发满缓冲区长度即可越界带出 saved ebp，用返回地址前 3 字节做锚点解析，再按固定栈距离换算 buf 地址。
 tags: [pwn, harvested]
+stage: search
+domain: [pwn]
+phase: expert
 source: harvested
 imported_at: 2026-12-04
 ---

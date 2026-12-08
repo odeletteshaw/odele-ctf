@@ -1,8 +1,11 @@
 ---
 id: web-js
 name: JS
-description: ```js
+description: WEB · 语言专题。前端 JavaScript 攻防:混淆还原、客户端逻辑逆向。标签:**混淆逆向**。与 [XSS](xss.md) 互补:本页面向"读懂并还原 JS",XSS 面向"注入执行 JS"。
 tags: [hello-ctf, web]
+stage: index
+domain: [web]
+phase: expert
 ---
 
 # JS

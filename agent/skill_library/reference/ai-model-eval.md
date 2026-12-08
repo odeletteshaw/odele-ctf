@@ -1,8 +1,11 @@
 ---
 id: ai-model-eval
 name: 模型评估
-description: model-eval
+description: AI · 知识域。模型性能、公平性、可解释性评估类题目。标签:**模型性能评估**、**模型公平性评估**、**模型可解释性**。
 tags: [hello-ctf, ai]
+stage: index
+domain: [ai]
+phase: expert
 ---
 
 # 模型评估

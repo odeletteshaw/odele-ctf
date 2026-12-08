@@ -3,6 +3,9 @@ id: mingw-pe-slash-section-name-stringtable-resolve
 name: MinGW PE 的 /4 /29 节名是字符串表偏移：还原后才知道哪些节是 DWARF 调试数据
 description: PE 节名显示为 /4 /14 /29 时，按「斜杠+十进制偏移」去 COFF 字符串表还原真名；还原后 /29 等是 .debug_info，不是隐藏代码节，避免把调试数据当第二层校验。
 tags: [reverse, misc, harvested]
+stage: search
+domain: [reverse, misc]
+phase: expert
 source: harvested
 imported_at: 2026-12-03
 ---

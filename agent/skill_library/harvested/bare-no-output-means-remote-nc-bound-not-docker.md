@@ -3,6 +3,9 @@ id: bare-no-output-means-remote-nc-bound-not-docker
 name: send_input 裸 [no output] 无报错：读工具源码区分本地 docker 与远程 nc 绑定，别归因 docker 未启动
 description: pwn 投递返回裸 [no output] 且无任何 Error 前缀时，说明 connect+TLS+send+recv 全成功；用工具源码的返回形态区分本地 docker 运行与远程 nc 绑定，避免误判为 docker daemon 未启动。
 tags: [pwn, harvested]
+stage: search
+domain: [pwn]
+phase: expert
 source: harvested
 imported_at: 2026-12-03
 ---

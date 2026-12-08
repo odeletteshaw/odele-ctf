@@ -3,6 +3,9 @@ id: placeholder-length-constrained-weak-password-guess
 name: 无算法题面：用占位符位数当约束，枚举弱口令构造式（姓名首字母+生日）
 description: 题面只给姓名/生日并声明无算法时，把 key{xxxxxxxxxx} 的占位符个数当硬约束，枚举「拼音全拼/首字母 + 生日」等构造式，位数唯一吻合者即答案。
 tags: [misc, crypto, harvested]
+stage: search
+domain: [misc, crypto]
+phase: expert
 source: harvested
 imported_at: 2026-11-30
 ---

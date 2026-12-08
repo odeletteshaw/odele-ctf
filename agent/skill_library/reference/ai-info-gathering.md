@@ -1,8 +1,11 @@
 ---
 id: ai-info-gathering
 name: 信息搜集
-description: ```python
+description: AI · 知识域。模型与数据集的前置侦察。标签:**模型信息搜集**、**数据集信息搜集**。
 tags: [hello-ctf, ai]
+stage: index
+domain: [ai]
+phase: expert
 ---
 
 # 信息搜集

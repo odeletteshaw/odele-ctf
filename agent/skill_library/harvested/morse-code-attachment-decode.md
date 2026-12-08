@@ -3,6 +3,9 @@ id: morse-code-attachment-decode
 name: 摩尔斯电码附件：按分隔符层级切分 + 谐音目录名提示
 description: 附件文本只含 . - 与空格时按「空格分字母、/ 或三空格分单词」切分查表；中文目录名谐音（摩丝=摩尔斯）即编码提示
 tags: [misc, crypto, harvested]
+stage: search
+domain: [misc, crypto]
+phase: expert
 source: harvested
 imported_at: 2026-11-27
 ---

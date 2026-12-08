@@ -1,8 +1,11 @@
 ---
 id: reverse-gui-reverse
 name: GUI程序逆向
-description: 1. 资源先行:按钮文本/窗口标题字符串引用 → 事件函数。
+description: REVERSE · 知识域。图形界面程序的逆向:事件流定位与框架识别。标签:**MFC逆向**、**Qt逆向**、**其他GUI程序逆向**。
 tags: [hello-ctf, reverse]
+stage: index
+domain: [reverse]
+phase: expert
 ---
 
 # GUI程序逆向

@@ -1,8 +1,11 @@
 ---
 id: crypto-aes
 name: AES加密
-description: ```bash
+description: CRYPTO · 知识域。AES 四种模式与实现层攻击。标签:**CBC**、**ECB**、**OFB**、**CFB**。
 tags: [hello-ctf, crypto]
+stage: index
+domain: [crypto]
+phase: expert
 ---
 
 # AES加密

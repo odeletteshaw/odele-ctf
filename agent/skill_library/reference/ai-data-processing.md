@@ -3,6 +3,9 @@ id: ai-data-processing
 name: 数据处理
 description: data-processing
 tags: [hello-ctf, ai]
+stage: index
+domain: [ai]
+phase: expert
 ---
 
 # 数据处理

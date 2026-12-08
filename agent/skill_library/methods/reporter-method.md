@@ -3,6 +3,9 @@ id: reporter-method
 name: 复盘报告模板
 description: 写清「谁做了什么、看到了什么、为什么成/败」，让下一次能直接复用。
 tags: [method, reporter]
+stage: brief
+domain: []
+phase: reporter
 ---
 
 # 复盘报告模板

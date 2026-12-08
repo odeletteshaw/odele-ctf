@@ -1,8 +1,11 @@
 ---
 id: crypto-keyboard-cipher
 name: 键盘密码
-description: ```python
+description: CRYPTO · 知识域。以键盘/手机按键布局为编码规则。标签:**手机键盘密码**、**电脑键盘棋盘加密**、**电脑键盘坐标加密**、**电脑键盘QWE加密**、**键盘布局加密**、**dvorak键盘加密**。
 tags: [hello-ctf, crypto]
+stage: index
+domain: [crypto]
+phase: expert
 ---
 
 # 键盘密码

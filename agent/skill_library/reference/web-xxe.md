@@ -1,8 +1,11 @@
 ---
 id: web-xxe
 name: XXE
-description: xxe
+description: WEB · 知识域。XML 外部实体注入。标签:**Java中XXE**、**XXE文件读取**、**XXE命令执行**、**有回显XXE**、**无回显XXE**。
 tags: [hello-ctf, web]
+stage: index
+domain: [web]
+phase: expert
 ---
 
 # XXE

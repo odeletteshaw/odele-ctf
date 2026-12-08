@@ -3,6 +3,9 @@ id: gets-overflow-adjacent-float-local-pack-f
 name: gets 溢出覆盖相邻 float 局部变量：按 rbp 偏移算 padding + struct.pack('<f') 精确命中比较
 description: gets 缓冲区与 float 局部变量同栈帧时，用 rbp 偏移算 padding 后写 4 字节 IEEE754 小端 float 命中 ucomiss 比较，无需覆盖返回地址
 tags: [pwn, harvested]
+stage: search
+domain: [pwn]
+phase: expert
 source: harvested
 imported_at: 2026-12-03
 ---

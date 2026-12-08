@@ -1,8 +1,11 @@
 ---
 id: reverse-exception-handling
 name: 异常处理
-description: 1. 异常触发点定位:崩溃地址、`RaiseException`/`int 3`/`div 0` 调用。
+description: REVERSE · 知识域。异常机制被用作控制流/反调试。标签:**VEH**、**SEH**、**UEF**、**VCH**、**其他异常处理**。
 tags: [hello-ctf, reverse]
+stage: index
+domain: [reverse]
+phase: expert
 ---
 
 # 异常处理

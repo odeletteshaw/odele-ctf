@@ -3,6 +3,9 @@ id: reverse-crypto-in-reverse
 name: 加密与解密
 description: 拿到加密函数先对照这张"常量指纹表"识别原算法,再 diff 魔改点:
 tags: [hello-ctf, reverse]
+stage: index
+domain: [reverse]
+phase: expert
 ---
 
 # 加密与解密

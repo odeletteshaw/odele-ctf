@@ -1,8 +1,11 @@
 ---
 id: web-windows
 name: Windows相关
-description: windows
+description: WEB · 知识域。Windows/IIS/.NET 栈的 Web 攻防。标签:**Aspx反序列化**、**文件通配符**、**IIS漏洞**、**NTFS流绕过文件上传**。
 tags: [hello-ctf, web]
+stage: index
+domain: [web]
+phase: expert
 ---
 
 # Windows相关

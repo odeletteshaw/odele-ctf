@@ -1,8 +1,11 @@
 ---
 id: iot-device-vuln
 name: 设备漏洞
-description: device-vuln
+description: IOT · 知识域。设备侧漏洞利用。标签:**默认密码利用**、**硬编码密码**、**命令注入**、**缓冲区溢出**、**权限提升**、**未授权访问**。
 tags: [hello-ctf, iot]
+stage: index
+domain: [iot]
+phase: expert
 ---
 
 # 设备漏洞

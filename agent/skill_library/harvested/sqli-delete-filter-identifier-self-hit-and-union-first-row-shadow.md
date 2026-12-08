@@ -3,6 +3,9 @@ id: sqli-delete-filter-identifier-self-hit-and-union-first-row-shadow
 name: 删除型 SQLi 过滤：列名/标识符自身含被删子串（password→passwd）与 union 首行遮蔽
 description: 删除型关键字过滤下，目标列名/表名自身含被删子串会被静默改写（password→passwd 报 Unknown column）；且原查询先返回一行时 PHP 只取首行，union 行被遮蔽，需用不存在的用户名让首行为空。
 tags: [web, harvested]
+stage: search
+domain: [web]
+phase: expert
 source: harvested
 imported_at: 2026-12-03
 ---

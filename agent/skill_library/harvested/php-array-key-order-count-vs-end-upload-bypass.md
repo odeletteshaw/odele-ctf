@@ -3,6 +3,9 @@ id: php-array-key-order-count-vs-end-upload-bypass
 name: PHP 上传白名单绕过：$filename[count-1] 下标 与 end() 插入序错位
 description: 上传点扩展名白名单用「数字下标 $filename[count-1]」判断、落盘扩展名却用「插入序 end($filename)」时，用乱序数组键提交（upfile[1]=合法后缀 & upfile[0]=危险后缀）让两者指向不同元素。
 tags: [web, harvested]
+stage: search
+domain: [web]
+phase: expert
 source: harvested
 imported_at: 2026-12-02
 ---

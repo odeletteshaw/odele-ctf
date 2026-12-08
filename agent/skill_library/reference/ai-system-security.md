@@ -3,6 +3,9 @@ id: ai-system-security
 name: 系统安全
 description: system-security
 tags: [hello-ctf, ai]
+stage: index
+domain: [ai]
+phase: expert
 ---
 
 # 系统安全

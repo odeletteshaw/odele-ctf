@@ -3,6 +3,9 @@ id: ret2text-stack-align-ret-gadget-abi-trace
 name: ret2text 栈对齐：按 ABI 逐条推演 rsp%16，决定是否前置 ret gadget
 description: 无 PIE/无 canary 的 read 溢出 ret2text 时，用 ABI「函数入口 rsp%16==8」逐条推演 main 的 leave;ret 到目标函数 call 的 rsp 模 16，静态判定是否需要前置一个 ret gadget 来避免 glibc movaps 崩溃。
 tags: [pwn, harvested]
+stage: search
+domain: [pwn]
+phase: expert
 source: harvested
 imported_at: 2026-12-03
 ---

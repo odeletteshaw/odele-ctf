@@ -1,8 +1,11 @@
 ---
 id: web-python
 name: Python
-description: ```bash
+description: WEB · 语言专题。Python Web 栈(Django/Flask/Tornado/web.py)及解释器特性利用。标签:**命令执行**、**沙箱逃逸**、**反序列化**、**模板注入**、**文件读取**、**原型链污染**(Python 侧等价:属性链遍历)。
 tags: [hello-ctf, web]
+stage: index
+domain: [web]
+phase: expert
 ---
 
 # Python

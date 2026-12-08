@@ -1,8 +1,11 @@
 ---
 id: crypto-other-classical
 name: 其他形式的古典加密
-description: ```python
+description: CRYPTO · 知识域。换位、图案、符号类古典密码。标签:**培根密码**、**栅栏密码**、**曲路密码**、**列移位加密**、**01248密码**、**猪圈密码**。
 tags: [hello-ctf, crypto]
+stage: index
+domain: [crypto]
+phase: expert
 ---
 
 # 其他形式的古典加密

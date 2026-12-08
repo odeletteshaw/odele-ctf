@@ -3,6 +3,9 @@ id: pwn-payload-byte-layout-selfcheck
 name: 已知 win 地址的 pwn payload：先写字节布局表 + struct.pack 回读自检，再发送
 description: 已知 win 地址时，先把栈/结构体布局写成显式字节表并用 struct.pack 回读自检，再发送；含整数溢出「低 8 位归零」、canary 两阶段回填、小端打包等易错点。
 tags: [pwn, reverse, harvested]
+stage: search
+domain: [pwn, reverse]
+phase: expert
 source: harvested
 imported_at: 2026-12-03
 ---

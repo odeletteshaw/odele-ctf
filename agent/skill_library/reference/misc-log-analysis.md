@@ -1,8 +1,11 @@
 ---
 id: misc-log-analysis
 name: 日志分析
-description: ```bash
+description: MISC · 知识域。各类日志的攻击痕迹提取。标签:**系统日志分析**、**HTTP日志分析**、**SQL盲注日志分析**。
 tags: [hello-ctf, misc]
+stage: index
+domain: [misc]
+phase: expert
 ---
 
 # 日志分析

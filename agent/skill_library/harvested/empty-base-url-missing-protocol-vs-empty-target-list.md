@@ -3,6 +3,9 @@ id: empty-base-url-missing-protocol-vs-empty-target-list
 name: 目标缺 scheme：裸 host:port 报缺协议 + tcp 连 :80 是同一故障，别当载荷问题
 description: http_request 报 "Request URL is missing an 'http://' or 'https://' protocol" 且 tcp_request 连 ":80" 被拒，根因是平台 access_url 是裸 host:port（无 scheme），httpx 把它整串当 scheme 解析、主机为空；与 out of range 0..-1 的空列表是两种不同故障。
 tags: [web, harvested]
+stage: search
+domain: [web]
+phase: expert
 source: harvested
 imported_at: 2026-12-07
 ---

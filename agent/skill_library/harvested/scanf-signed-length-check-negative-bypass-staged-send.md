@@ -3,6 +3,9 @@ id: scanf-signed-length-check-negative-bypass-staged-send
 name: scanf 读长度 + 有符号 jle 校验：负数绕过使 read 巨读，须分包投递
 description: 程序先 scanf("%d") 读长度再用有符号 jle 校验、随后把该长度当 read 的 count：输入负数既过校验又零扩展成巨读；配合 stdio readahead 必须分包发送。
 tags: [pwn, harvested]
+stage: search
+domain: [pwn]
+phase: expert
 source: harvested
 imported_at: 2026-12-07
 ---

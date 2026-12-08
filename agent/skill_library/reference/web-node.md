@@ -1,8 +1,11 @@
 ---
 id: web-node
 name: Node
-description: node
+description: WEB · 语言专题。Node.js 服务端与 npm 生态攻防。标签:**命令执行**、**语言特性**、**原型链污染**、**大小写特性**、**VM沙箱逃逸**、**模板注入**。
 tags: [hello-ctf, web]
+stage: index
+domain: [web]
+phase: expert
 ---
 
 # Node

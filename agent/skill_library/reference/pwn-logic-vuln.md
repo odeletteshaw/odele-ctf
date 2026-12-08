@@ -1,8 +1,11 @@
 ---
 id: pwn-logic-vuln
 name: 逻辑漏洞
-description: ```bash
+description: PWN · 知识域。非内存错误类二进制缺陷:语义/时序/类型层面。标签:**条件竞争**、**类型混淆**、**鉴权绕过**、**命令注入**、**信息泄露**。
 tags: [hello-ctf, pwn]
+stage: index
+domain: [pwn]
+phase: expert
 ---
 
 # 逻辑漏洞

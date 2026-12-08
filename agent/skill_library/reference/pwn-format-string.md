@@ -1,8 +1,11 @@
 ---
 id: pwn-format-string
 name: 格式化字符串漏洞利用
-description: 1. 泄露:libc/栈/PIE/canary 拿全。
+description: PWN · 知识域。printf 家族格式串控制。标签:**32位fmt利用**、**64位fmt利用**、**fmt栈上利用**、**fmt非栈上利用**、**内存信息泄露**。
 tags: [hello-ctf, pwn]
+stage: index
+domain: [pwn]
+phase: expert
 ---
 
 # 格式化字符串漏洞利用

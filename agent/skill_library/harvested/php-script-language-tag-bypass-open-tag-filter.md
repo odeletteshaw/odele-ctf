@@ -3,6 +3,9 @@ id: php-script-language-tag-bypass-open-tag-filter
 name: 上传内容过滤只 ban `<?` 时：用 `<script language="php">` 标签绕过（PHP 5.x）
 description: 上传点内容过滤拦的是 PHP 开标签 `<?`（`<?php`/`<?=` 全挂）时，PHP 5.x 仍支持的 `<script language="php">…</script>` 不含 `<?`，可原样通过并被执行。
 tags: [web, harvested]
+stage: search
+domain: [web]
+phase: expert
 source: harvested
 imported_at: 2026-12-02
 ---

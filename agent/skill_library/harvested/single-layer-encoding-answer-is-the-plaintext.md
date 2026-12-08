@@ -3,6 +3,9 @@ id: single-layer-encoding-answer-is-the-plaintext
 name: 单层编码题：穷尽容器隐写排除后「解码结果即答案」，禁止拼音/哈希自造变体
 description: 单层编码题解出可读短语后，用容器逐项排除（注释/extra/压缩流冗余/字节覆盖）证明无第二层，直接包外层格式提交，禁止拼音/哈希等自造变体
 tags: [misc, harvested]
+stage: search
+domain: [misc]
+phase: expert
 source: harvested
 imported_at: 2026-11-27
 ---

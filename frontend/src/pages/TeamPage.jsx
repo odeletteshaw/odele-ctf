@@ -33,17 +33,40 @@ const KIND_GROUPS = [
   ['reference', '参考知识（导入资料）'],
   ['harvested', '实战累积（解题收割）'],
 ]
+// Loading lifecycle (stage) + role branch (phase) + direction (domain) labels.
+const STAGE_LABEL = { brief: '启动内联', index: '索引', search: '按需检索' }
+const STAGE_COLOR = { brief: 'primary', index: 'info', search: 'default' }
+const PHASE_LABEL = { lead: '团队长', recon: '侦察', explorer: '探索', expert: '专家',
+  reporter: '报告', harvest: '收割', common: '通用' }
+const DOMAIN_LABEL = { web: 'Web', crypto: 'Crypto', misc: 'Misc', forensics: '取证',
+  pwn: 'Pwn', reverse: '逆向', ai: 'AI', cloud: '云', blockchain: '区块链',
+  ics: '工控', iot: 'IoT', ir: '应急', pentest: '渗透' }
 
-function SkillPicker({ library, tags, value, onChange }) {
+function SkillPicker({ library, tags, domains, stages, value, onChange }) {
   const [q, setQ] = useState('')
+  const [domain, setDomain] = useState('')
+  const [stage, setStage] = useState('')
   const known = new Set([...library.map((s) => s.id), ...tags.map((t) => `tag:${t}`)])
   const extras = value.filter((v) => !known.has(v))
   const toggle = (selector) => onChange(value.includes(selector)
     ? value.filter((x) => x !== selector) : [...value, selector])
   const needle = q.trim().toLowerCase()
-  const filtered = needle
-    ? library.filter((s) => `${s.name} ${s.description} ${s.tags.join(' ')}`.toLowerCase().includes(needle))
-    : library
+  const filtered = library.filter((s) => {
+    if (needle && !`${s.name} ${s.description} ${s.tags.join(' ')}`.toLowerCase().includes(needle)) return false
+    if (domain && !(s.domain || []).includes(domain)) return false
+    if (stage && s.stage !== stage) return false
+    return true
+  })
+  const filterChips = (options, selected, onPick, labelOf) => (
+    <Stack direction="row" spacing={0.5} flexWrap="wrap" useFlexGap>
+      {[['', '全部'], ...options.map((o) => [o, labelOf(o)])].map(([v, l]) => (
+        <Chip key={v} size="small" label={l} clickable
+          color={selected === v ? 'secondary' : 'default'}
+          variant={selected === v ? 'filled' : 'outlined'}
+          onClick={() => onPick(v)} />
+      ))}
+    </Stack>
+  )
   return (
     <Box>
       <Typography variant="caption" color="text.secondary">按标签整组绑定</Typography>
@@ -57,6 +80,18 @@ function SkillPicker({ library, tags, value, onChange }) {
       </Stack>
       <TextField size="small" fullWidth placeholder="搜索技能…" value={q}
         onChange={(e) => setQ(e.target.value)} sx={{ mb: 1 }} />
+      {!!domains.length && (
+        <Box sx={{ mb: 0.5 }}>
+          <Typography variant="caption" color="text.secondary">方向</Typography>
+          {filterChips(domains, domain, setDomain, (d) => DOMAIN_LABEL[d] || d)}
+        </Box>
+      )}
+      {!!stages.length && (
+        <Box sx={{ mb: 1 }}>
+          <Typography variant="caption" color="text.secondary">加载档位</Typography>
+          {filterChips(stages, stage, setStage, (s) => STAGE_LABEL[s] || s)}
+        </Box>
+      )}
       <Box sx={{ maxHeight: 260, overflow: 'auto', border: '1px solid', borderColor: 'divider', borderRadius: 1, p: 1 }}>
         {KIND_GROUPS.map(([kind, header]) => {
           const group = filtered.filter((s) => (s.kind || 'reference') === kind)
@@ -73,6 +108,8 @@ function SkillPicker({ library, tags, value, onChange }) {
                     onChange={() => toggle(skill.id)} />}
                   label={<Typography variant="body2" noWrap>{skill.name} · {skill.id}
                     <Typography component="span" variant="caption" color="text.secondary">
+                      {(skill.domain || []).length
+                        ? ` · ${skill.domain.map((d) => DOMAIN_LABEL[d] || d).join('/')}` : ''}
                       {skill.tags.length ? `（${skill.tags.join('/')}）` : ''}
                     </Typography>
                   </Typography>} />
@@ -96,6 +133,8 @@ export default function TeamPage() {
   const [skillsById, setSkillsById] = useState({})
   const [library, setLibrary] = useState([])
   const [tags, setTags] = useState([])
+  const [stages, setStages] = useState([])
+  const [domains, setDomains] = useState([])
   const [selectedId, setSelectedId] = useState(null)
   const [selectedEntry, setSelectedEntry] = useState(0)
   const [content, setContent] = useState(null)
@@ -117,6 +156,8 @@ export default function TeamPage() {
     setSkillsById(byId)
     setLibrary(p.packs || [])
     setTags(p.tags || [])
+    setStages(p.stages || [])
+    setDomains(p.domains || [])
     setSelectedId((current) => (
       current && list.some((m) => m.id === current)
         ? current
@@ -136,6 +177,13 @@ export default function TeamPage() {
     if (!needle) return list
     return list.filter((e) => `${e.name} ${e.description}`.toLowerCase().includes(needle))
   }, [info, skillQuery])
+
+  // Loading-lifecycle breakdown of the selected role's bound skills.
+  const stageCounts = useMemo(() => {
+    const c = { brief: 0, index: 0, search: 0 }
+    for (const e of (info?.entries || [])) if (c[e.stage] != null) c[e.stage] += 1
+    return c
+  }, [info])
 
   useEffect(() => {
     setSelectedEntry(0)
@@ -286,7 +334,7 @@ export default function TeamPage() {
                 onChange={(e) => setSkillQuery(e.target.value)} sx={{ mt: 1.5 }}
                 InputProps={{ startAdornment: <InputAdornment position="start"><SearchIcon fontSize="small" /></InputAdornment> }} />
               <Typography variant="caption" color="text.secondary">
-                {entries.length} 条技能
+                {entries.length} 条技能 · 启动内联 {stageCounts.brief} · 索引 {stageCounts.index} · 按需检索 {stageCounts.search}
               </Typography>
             </Box>
             <Divider />
@@ -298,8 +346,10 @@ export default function TeamPage() {
                     primary={<Stack direction="row" spacing={0.5} alignItems="center">
                       <Typography variant="body2" noWrap>{entry.name}</Typography>
                       <Chip size="small" label={KIND_LABEL[entry.kind] || entry.kind} variant="outlined" />
+                      <Chip size="small" label={STAGE_LABEL[entry.stage] || entry.stage}
+                        color={STAGE_COLOR[entry.stage] || 'default'} />
                     </Stack>}
-                    secondary={entry.description || entry.file}
+                    secondary={`${(entry.domain || []).map((d) => DOMAIN_LABEL[d] || d).join('/') || '跨方向'} · ${entry.description || entry.file}`}
                     secondaryTypographyProps={{ noWrap: true }}
                   />
                 </ListItemButton>
@@ -324,6 +374,11 @@ export default function TeamPage() {
               <Typography variant="h6">{content.name}</Typography>
               <Stack direction="row" spacing={0.75} alignItems="center" sx={{ mt: 0.5 }} flexWrap="wrap" useFlexGap>
                 <Chip size="small" label={KIND_LABEL[content.kind] || content.kind} variant="outlined" />
+                <Chip size="small" label={STAGE_LABEL[content.stage] || content.stage}
+                  color={STAGE_COLOR[content.stage] || 'default'} />
+                {(content.domain || []).map((d) => (
+                  <Chip key={d} size="small" label={DOMAIN_LABEL[d] || d} variant="outlined" />
+                ))}
                 <Typography variant="caption" color="text.secondary"
                   sx={{ fontFamily: 'Menlo,monospace' }}>{content.source}</Typography>
               </Stack>
@@ -362,8 +417,8 @@ export default function TeamPage() {
             <TextField label="职责定义" fullWidth multiline minRows={2} value={draft.description}
               onChange={(e) => setDraft({ ...draft, description: e.target.value })} />
             <Typography variant="subtitle2">绑定技能</Typography>
-            <SkillPicker library={library} tags={tags} value={draft.skills}
-              onChange={(skills) => setDraft({ ...draft, skills })} />
+            <SkillPicker library={library} tags={tags} domains={domains} stages={stages}
+              value={draft.skills} onChange={(skills) => setDraft({ ...draft, skills })} />
           </Stack>
         </DialogContent>
         <DialogActions>
@@ -386,8 +441,8 @@ export default function TeamPage() {
                   onChange={(e) => setEditing({ ...editing, directions: e.target.value })} />
               )}
               <Typography variant="subtitle2">绑定技能</Typography>
-              <SkillPicker library={library} tags={tags} value={editing.skills || []}
-                onChange={(skills) => setEditing({ ...editing, skills })} />
+              <SkillPicker library={library} tags={tags} domains={domains} stages={stages}
+                value={editing.skills || []} onChange={(skills) => setEditing({ ...editing, skills })} />
               <Alert severity="info">MCP 服务器本轮暂未接入（字段已在数据模型中预留）。</Alert>
             </Stack>
           )}

@@ -1,8 +1,11 @@
 ---
 id: ir-log-analysis
 name: 日志分析
-description: log-analysis
+description: IR · 知识域。应急响应中的日志取证。标签:**Windows日志分析**、**Linux日志分析**、**数据库日志分析**、**容器日志分析**、**其它应用日志分析**。
 tags: [hello-ctf, ir]
+stage: index
+domain: [ir]
+phase: expert
 ---
 
 # 日志分析

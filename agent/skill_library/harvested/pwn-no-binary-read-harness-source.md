@@ -3,6 +3,9 @@ id: pwn-no-binary-read-harness-source
 name: pwn 题无附件时：先读 harness 源码定形态，再按字节布局逐题构造 payload
 description: pwn 题工作目录里没有任何 ELF/源码/远程地址时，不要找二进制：先确认目标是模拟进程，读 harness 源码拿到每个靶题的缓冲区布局与判定条件，再用 struct.pack 逐题构造 payload。
 tags: [pwn, reverse, misc, harvested]
+stage: search
+domain: [pwn, reverse, misc]
+phase: expert
 source: harvested
 imported_at: 2026-12-03
 ---

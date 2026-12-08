@@ -3,6 +3,9 @@ id: php-session-gated-render-ghost-echo-pitfall
 name: PHP 会话门控回显：固定 PHPSESSID 再测注入，别把残留 session 的幽灵回显当漏洞
 description: PHP 应用回显分支由服务端 session 决定、cookie 只是数据时，如何用固定 PHPSESSID + 算术探针确认渲染分支可达，避免把残留 session 的幽灵回显误判为漏洞。
 tags: [web, harvested]
+stage: search
+domain: [web]
+phase: expert
 source: harvested
 imported_at: 2026-12-01
 ---

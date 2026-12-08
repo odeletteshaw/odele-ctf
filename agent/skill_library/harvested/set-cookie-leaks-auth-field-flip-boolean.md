@@ -3,6 +3,9 @@ id: set-cookie-leaks-auth-field-flip-boolean
 name: Set-Cookie 泄露权限字段名：直接改写布尔 cookie 越权
 description: 登录/校验接口用 Set-Cookie 下发权限标志（如 admin=0）时，字段名与取值形态即攻击面：直接改值试 1/true/yes 等布尔真值即可越权，无需签名破解。
 tags: [web, harvested]
+stage: search
+domain: [web]
+phase: expert
 source: harvested
 imported_at: 2026-11-27
 ---

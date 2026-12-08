@@ -396,7 +396,9 @@ def team_skills():
             "count": len(items),
             "entries": [
                 {"index": i, "name": item["name"], "description": item["description"],
-                 "kind": item["kind"], "file": item["path"].name}
+                 "kind": item["kind"], "stage": item["stage"],
+                 "domain": item["domain"], "phase": item["phase"],
+                 "file": item["path"].name}
                 for i, item in enumerate(items)
             ],
         })
@@ -415,6 +417,9 @@ def library_skill_content(skill_id: str):
         "description": entry["description"],
         "tags": entry["tags"],
         "kind": entry["kind"],
+        "stage": entry["stage"],
+        "domain": entry["domain"],
+        "phase": entry["phase"],
         "source": entry["path"].name,
         "content": skills.read(entry),
     }
@@ -439,6 +444,9 @@ def team_skill_content(member_index: int, entry_index: int):
         "name": item["name"],
         "description": item["description"],
         "kind": item["kind"],
+        "stage": item["stage"],
+        "domain": item["domain"],
+        "phase": item["phase"],
         "source": str(relative),
         "content": skills.read(item),
     }
@@ -446,8 +454,9 @@ def team_skill_content(member_index: int, entry_index: int):
 
 @app.get("/api/team/packs")
 def team_packs():
-    from agent.skills import available, tags
-    return {"packs": available(), "tags": tags()}
+    from agent.skills import available, tags, stages, domains, phases
+    return {"packs": available(), "tags": tags(),
+            "stages": stages(), "domains": domains(), "phases": phases()}
 
 
 @app.post("/api/team/roles")

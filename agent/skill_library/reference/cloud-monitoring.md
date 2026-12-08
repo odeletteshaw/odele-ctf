@@ -1,8 +1,11 @@
 ---
 id: cloud-monitoring
 name: 监控与日志
-description: monitoring
+description: CLD · 知识域。云监控与日志体系的攻防两面。标签:**日志配置错误**、**日志泄露**、**监控绕过**、**日志篡改**。
 tags: [hello-ctf, cloud]
+stage: index
+domain: [cloud]
+phase: expert
 ---
 
 # 监控与日志

@@ -1,8 +1,11 @@
 ---
 id: crypto-simple-substitution
 name: 指定规则的简单代换密码
-description: 1. 判断是否自逆:密文加密自己看是否还原(Atbash 类)。
+description: CRYPTO · 知识域。映射表由固定规则生成的单表替换。标签:**埃特巴什码**、**其他**。
 tags: [hello-ctf, crypto]
+stage: index
+domain: [crypto]
+phase: expert
 ---
 
 # 指定规则的简单代换密码

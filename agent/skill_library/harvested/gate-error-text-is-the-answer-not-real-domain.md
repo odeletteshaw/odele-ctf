@@ -3,6 +3,9 @@ id: gate-error-text-is-the-answer-not-real-domain
 name: 门控题：报错文案里的域名就是答案，别用「真实域名」覆盖它
 description: 请求头门控题里，Referer/UA 的期望值就是报错文案里原样打印的字符串；用外部知识里的「真实域名」覆盖它会导致第 1 层永远不过，并被误归因为中间件剥离 XFF / 必须 SSRF。
 tags: [web, harvested]
+stage: search
+domain: [web]
+phase: expert
 source: harvested
 imported_at: 2026-12-03
 ---

@@ -1,8 +1,11 @@
 ---
 id: ics-device-vuln
 name: 设备漏洞
-description: device-vuln
+description: ICS · 知识域。工控设备本体漏洞。标签:**固件漏洞**、**默认密码**、**固件反编译**、**固件篡改**、**设备后门**、**设备越权访问**。
 tags: [hello-ctf, ics]
+stage: index
+domain: [ics]
+phase: expert
 ---
 
 # 设备漏洞

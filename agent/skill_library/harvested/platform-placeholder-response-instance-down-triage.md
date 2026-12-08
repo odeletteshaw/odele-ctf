@@ -3,6 +3,9 @@ id: platform-placeholder-response-instance-down-triage
 name: 平台占位响应识别：网关 404 / Range Keeper banner 即实例未运行，停止发包
 description: HTTP 网关统一 404 占位体 + TCP 端口 ASCII-art "TARGET NOT FOUND" banner 是平台层信号，说明容器未启动；据此停止 fuzz，改交付恢复即用的攻击面清单。
 tags: [web, harvested]
+stage: search
+domain: [web]
+phase: expert
 source: harvested
 imported_at: 2026-12-02
 ---

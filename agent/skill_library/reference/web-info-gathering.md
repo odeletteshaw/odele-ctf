@@ -1,8 +1,11 @@
 ---
 id: web-info-gathering
 name: 信息搜集
-description: 1. 先读 HTML、内联脚本、JS bundle,再猜 API;对比前端提交字段与后端接受字段,可选 JSON 字段常解锁隐藏路径。
+description: WEB · 知识域。漏洞利用前的前置侦察技能:确认技术栈、枚举资产、发现隐藏入口。标签:**域名信息搜集**、**个人信息搜集**。
 tags: [hello-ctf, web]
+stage: index
+domain: [web]
+phase: expert
 ---
 
 # 信息搜集

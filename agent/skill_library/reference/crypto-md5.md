@@ -1,8 +1,11 @@
 ---
 id: crypto-md5
 name: MD5
-description: ```bash
+description: CRYPTO · 知识域。MD5 哈希攻击。标签:**暴力攻击**。
 tags: [hello-ctf, crypto]
+stage: index
+domain: [crypto]
+phase: expert
 ---
 
 # MD5

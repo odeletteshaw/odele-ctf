@@ -3,6 +3,9 @@ id: two-stage-rop-leak-then-reenter-vuln
 name: read 长度受限的两段式 ROP：段1 双泄露后回跳溢出函数换第二次输入
 description: read 长度上限只够 7 个槽时，用「双泄露 + 回跳溢出函数」的 96 字节段1 换第二次输入，段2 再打 system 并接合法假返回地址
 tags: [pwn, harvested]
+stage: search
+domain: [pwn]
+phase: expert
 source: harvested
 imported_at: 2026-12-07
 ---

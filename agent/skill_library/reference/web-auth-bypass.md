@@ -1,8 +1,11 @@
 ---
 id: web-auth-bypass
 name: 认证绕过
-description: 1. token 结构解码(JWT 三段、cookie 编码)。
+description: WEB · 知识域。身份认证体系攻击:JWT、会话、OAuth/SAML、协议级绕过。标签:**JWT绕过**、**HTTP基础验证绕过**、**Cookie绕过**。
 tags: [hello-ctf, web]
+stage: index
+domain: [web]
+phase: expert
 ---
 
 # 认证绕过

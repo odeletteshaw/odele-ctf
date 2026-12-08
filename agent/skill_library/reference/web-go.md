@@ -1,8 +1,11 @@
 ---
 id: web-go
 name: Go
-description: ```go
+description: WEB · 语言专题。Go/Golang Web 服务与语言特性利用。标签:**模板注入**、**命令执行**。
 tags: [hello-ctf, web]
+stage: index
+domain: [web]
+phase: expert
 ---
 
 # Go

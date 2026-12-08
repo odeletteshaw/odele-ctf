@@ -3,6 +3,9 @@ id: ai-method
 name: expert-ai 技能包
 description: 角色专属方法与资料，按需检索使用。
 tags: [method, ai]
+stage: brief
+domain: [ai]
+phase: expert
 ---
 
 # expert-ai 技能包

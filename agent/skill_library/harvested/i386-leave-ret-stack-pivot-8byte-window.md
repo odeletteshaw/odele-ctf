@@ -3,6 +3,9 @@ id: i386-leave-ret-stack-pivot-8byte-window
 name: i386 8 字节溢出窗口的 leave;ret 栈迁移到缓冲区
 description: 32 位 read 只溢出 8 字节时用 leave;ret 栈迁移：saved ebp 覆盖为 buf，ret 覆盖为 leave;ret，二次 leave 把 esp 迁到 buf 后 ret 进 system@plt。
 tags: [pwn, harvested]
+stage: search
+domain: [pwn]
+phase: expert
 source: harvested
 imported_at: 2026-12-04
 ---

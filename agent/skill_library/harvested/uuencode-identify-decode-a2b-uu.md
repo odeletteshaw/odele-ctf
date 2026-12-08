@@ -3,6 +3,9 @@ id: uuencode-identify-decode-a2b-uu
 name: uuencode 识别与解码：首字符=字节数+32、chr(32+n) 六位组、a2b_uu 免补 padding
 description: 纯文本密文含 < ] ` 等 uuencode 特征字符时，用首字符长度语义 + chr(32+n) 映射确认，binascii.a2b_uu 单层解码，补 ` 与不补等价
 tags: [misc, crypto, harvested]
+stage: search
+domain: [misc, crypto]
+phase: expert
 source: harvested
 imported_at: 2026-12-03
 ---

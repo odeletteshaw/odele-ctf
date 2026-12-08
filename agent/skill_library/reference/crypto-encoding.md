@@ -1,8 +1,11 @@
 ---
 id: crypto-encoding
 name: 编码与解码
-description: ```python
+description: CRYPTO · 知识域。可逆编码的识别与还原,是密码题的"前置解码层"。标签:**电话拨号编码**、**Morse编码**、**敲击码**、**曼彻斯特编码**、**格雷编码**、**字母表编码**。
 tags: [hello-ctf, crypto]
+stage: index
+domain: [crypto]
+phase: expert
 ---
 
 # 编码与解码

@@ -1,8 +1,11 @@
 ---
 id: ai-model-attack
 name: 模型攻击
-description: ```python
+description: AI · 知识域。针对模型本体的攻击。标签:**对抗样本攻击**、**模型反向工程**、**模型数据窃取**、**模型窃取攻击**、**模型越狱攻击**、**模型后门攻击**。
 tags: [hello-ctf, ai]
+stage: index
+domain: [ai]
+phase: expert
 ---
 
 # 模型攻击

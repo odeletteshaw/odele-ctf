@@ -3,6 +3,9 @@ id: ssti-request-args-literal-exfil-attr-getitem
 name: SSTI 黑名单只扫注入参数时：用 request.args 外带字面量 + attr(__getitem__) 取字典键
 description: 注入参数被下划线/引号/关键字黑名单拦死时，把危险字面量放进同请求的其他 query 参数，模板里只留 request.args.x 占位；老版 Jinja2 的 attr 不回退 getitem，字典取键须显式 |attr(__getitem__)。
 tags: [web, harvested]
+stage: search
+domain: [web]
+phase: expert
 source: harvested
 imported_at: 2026-12-02
 ---

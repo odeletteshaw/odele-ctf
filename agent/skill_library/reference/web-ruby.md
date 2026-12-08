@@ -1,8 +1,11 @@
 ---
 id: web-ruby
 name: Ruby
-description: ```bash
+description: WEB · 语言专题。Ruby/Sinatra/Rails 栈与解释器特性利用。标签:**全局变量**、**模板注入**。
 tags: [hello-ctf, web]
+stage: index
+domain: [web]
+phase: expert
 ---
 
 # Ruby

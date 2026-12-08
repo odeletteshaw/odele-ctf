@@ -3,6 +3,9 @@ id: common-method
 name: 攻防专家工作法
 description: 先核对侦察证据，再选攻击面；一次只验证一个假设，每步留下证据。
 tags: [method, common]
+stage: brief
+domain: []
+phase: common
 ---
 
 # 攻防专家工作法

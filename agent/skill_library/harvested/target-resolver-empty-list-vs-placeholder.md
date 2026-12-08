@@ -3,6 +3,9 @@ id: target-resolver-empty-list-vs-placeholder
 name: 目标解析层失败：target index out of range 0..-1 是空目标列表，不是占位层也不是载荷问题
 description: 工具报 target index N out of range 0..-1 时目标列表长度为 0，请求从未离开工具层；须与「网关占位响应」区分，且不得记为 404 负结果。
 tags: [web, harvested]
+stage: search
+domain: [web]
+phase: expert
 source: harvested
 imported_at: 2026-12-03
 ---

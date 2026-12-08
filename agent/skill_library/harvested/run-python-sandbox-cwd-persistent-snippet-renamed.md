@@ -3,6 +3,9 @@ id: run-python-sandbox-cwd-persistent-snippet-renamed
 name: run_python 沙箱：cwd 持久但 snippet_*.py 每次换名，别把临时脚本名当文件读
 description: 带持久 workdir 的题（平台 custom 题）里，run_python 的 cwd 与产物跨调用持久，但每次调用都会生成新的 snippet_<随机>.py；把上一轮脚本名硬编码去 open() 必然 FileNotFoundError，导致多轮重复侦察。本地 benchmark 题（无 workdir）每次全新临时目录，不适用。
 tags: [misc, forensics, harvested]
+stage: search
+domain: [misc, forensics]
+phase: expert
 source: harvested
 imported_at: 2026-11-30
 ---

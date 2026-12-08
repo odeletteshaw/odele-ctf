@@ -3,6 +3,9 @@ id: no-output-vs-not-executed-traceback-baseline
 name: 只回显提示符时：用 traceback 基线区分「执行成功无回显」与「未执行」
 description: 服务端只回显提示符时，用「必然报错的输入能回显 traceback」建立基线，判定「无 traceback = loads 成功」；把无回显拆成「是否执行」与「如何带回结果」两个问题，优先异常回显而非带外。
 tags: [misc, harvested]
+stage: search
+domain: [misc]
+phase: expert
 source: harvested
 imported_at: 2026-12-08
 ---

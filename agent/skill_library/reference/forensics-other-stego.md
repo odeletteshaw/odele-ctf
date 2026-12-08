@@ -1,8 +1,11 @@
 ---
 id: forensics-other-stego
 name: 其他隐写
-description: ```bash
+description: MISC · 知识域。非常规载体的隐写。标签:**零宽隐写**、**NTFS流隐写**、**PYC隐写**、**Emoji隐写**、**SNOW隐写**、**TTL隐写**。
 tags: [hello-ctf, forensics]
+stage: index
+domain: [forensics]
+phase: expert
 ---
 
 # 其他隐写

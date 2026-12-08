@@ -3,6 +3,9 @@ id: ir-traffic-analysis
 name: 流量分析
 description: traffic-analysis
 tags: [hello-ctf, ir]
+stage: index
+domain: [ir]
+phase: expert
 ---
 
 # 流量分析

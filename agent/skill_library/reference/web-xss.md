@@ -1,8 +1,11 @@
 ---
 id: web-xss
 name: XSS
-description: 1. 探测 bot 环境:UA、能访问哪些路径(用自身能否加载判断)。
+description: WEB · 知识域。跨站脚本注入与浏览器端数据外带。标签:**反射型XSS**、**储存型XSS**、**DOMXSS**、**WAF绕过XSS**、**Electron中XSS**。
 tags: [hello-ctf, web]
+stage: index
+domain: [web]
+phase: expert
 ---
 
 # XSS

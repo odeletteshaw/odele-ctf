@@ -3,6 +3,9 @@ id: elf-header-manual-parse-ident-offset-selfcheck
 name: 无 readelf 时手工解析 ELF 头：e_ident 单独跳过 + 字段自校验，别把 16s 塞进 struct
 description: macOS/无 binutils 环境下用 struct 手工解析 ELF64 头：e_ident 必须单独跳过从偏移 16 起解，并用 e_ehsize/e_phentsize/e_shentsize 三个常量自校验，否则字段整体错位。
 tags: [pwn, reverse, harvested]
+stage: search
+domain: [pwn, reverse]
+phase: expert
 source: harvested
 imported_at: 2026-12-03
 ---

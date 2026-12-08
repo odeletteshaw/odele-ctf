@@ -3,6 +3,9 @@ id: pwn-method
 name: expert-pwn 技能包
 description: 角色专属方法与资料，按需检索使用。
 tags: [method, pwn]
+stage: brief
+domain: [pwn]
+phase: expert
 ---
 
 # expert-pwn 技能包

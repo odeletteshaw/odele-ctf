@@ -3,6 +3,9 @@ id: crypto-method
 name: expert-crypto 技能包
 description: 角色专属方法与资料，按需检索使用。
 tags: [method, crypto]
+stage: brief
+domain: [crypto]
+phase: expert
 ---
 
 # expert-crypto 技能包

@@ -1,8 +1,11 @@
 ---
 id: misc-forensics
 name: 取证
-description: ```bash
+description: MISC · 知识域。磁盘/内存/文件系统取证。标签:**磁盘镜像**、**Bitlocker**、**AD1磁盘取证**、**VMDK磁盘取证**、**加密磁盘取证**、**内存镜像**。
 tags: [hello-ctf, misc]
+stage: index
+domain: [misc]
+phase: expert
 ---
 
 # 取证

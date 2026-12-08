@@ -3,6 +3,9 @@ id: gets-overwrite-stack-password-bypass-canary
 name: gets 溢出覆盖栈上口令局部变量：绕过 canary 走程序自身 system("/bin/sh") 分支
 description: canary 挡住 ret2win 时，改溢出覆盖 gets 缓冲区与 check 比较用的栈上口令局部变量，让程序自己调 system("/bin/sh")；口令从 movabs 立即数还原，注意全局 fake_flag 是诱饵。
 tags: [pwn, harvested]
+stage: search
+domain: [pwn]
+phase: expert
 source: harvested
 imported_at: 2026-12-08
 ---

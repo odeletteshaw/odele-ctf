@@ -3,6 +3,9 @@ id: rail-fence-vs-columnar-dual-model-enumeration
 name: 栅栏/列换位题：双模型 × 全参数枚举 + 前缀自校验，别只试 zigzag
 description: 密文与答案格式同形但字母错位时，同时枚举 zigzag 栅栏与列换位两种模型、全部栏数，用答案前缀+可读英文做唯一判据。
 tags: [crypto, harvested]
+stage: search
+domain: [crypto]
+phase: expert
 source: harvested
 imported_at: 2026-12-03
 ---

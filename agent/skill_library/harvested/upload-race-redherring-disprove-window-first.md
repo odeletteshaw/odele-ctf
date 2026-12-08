@@ -3,6 +3,9 @@ id: upload-race-redherring-disprove-window-first
 name: 上传竞态红鲱鱼：先证伪窗口存在，再用 PHP Warning 行号反推落盘路径
 description: 上传点文案诱导做竞态抢执行时，先用「任何扩展名都 404 + unlink 报 No such file」证伪窗口存在，再用 PHP Warning 的行号/参数原文反推分支与落盘路径，避免无限加大并发。
 tags: [web, harvested]
+stage: search
+domain: [web]
+phase: expert
 source: harvested
 imported_at: 2026-12-04
 ---

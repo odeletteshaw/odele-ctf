@@ -1,8 +1,11 @@
 ---
 id: reverse-basic-analysis
 name: 逆向分析基础
-description: ```bash
+description: REVERSE · 知识域。工具使用与静态/动态基本功。标签:**工具使用**、**静态分析**、**动态调试**、**程序补丁**、**其他逆向分析基础**。
 tags: [hello-ctf, reverse]
+stage: index
+domain: [reverse]
+phase: expert
 ---
 
 # 逆向分析基础

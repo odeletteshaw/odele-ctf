@@ -1,8 +1,11 @@
 ---
 id: iot-index
 name: IOT - 物联网安全
-description: ```bash
+description: 方向技能索引。目标为智能设备、固件、无线协议、嵌入式系统时从本索引路由。固件逆向的汇编细节 → [Reverse](../reverse/index.md);设备服务的 Web 面 → [WEB](../web/index.md)。
 tags: [hello-ctf, iot]
+stage: index
+domain: [iot]
+phase: expert
 ---
 
 # IOT - 物联网安全

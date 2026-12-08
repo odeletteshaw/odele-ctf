@@ -1,8 +1,11 @@
 ---
 id: forensics-document-stego
 name: 文档隐写
-description: ```bash
+description: MISC · 知识域。PDF/Office/RTF 等文档载体。标签:**隐藏文字**、**文本隐水印**、**文档结构隐写**。
 tags: [hello-ctf, forensics]
+stage: index
+domain: [forensics]
+phase: expert
 ---
 
 # 文档隐写

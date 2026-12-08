@@ -3,6 +3,9 @@ id: ganzhi-60-cycle-ascii
 name: 干支纪年编码：天干地支→60甲子序数→ASCII，"+甲子"即+60
 description: 附件密文为一串干支时，按 n%10=天干序、n%12=地支序解出 0..59 的甲子序数，再按提示"+甲子"加 60 转 ASCII。
 tags: [misc, crypto, harvested]
+stage: search
+domain: [misc, crypto]
+phase: expert
 source: harvested
 imported_at: 2026-11-27
 ---

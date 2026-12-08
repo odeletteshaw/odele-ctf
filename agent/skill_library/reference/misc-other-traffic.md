@@ -1,8 +1,11 @@
 ---
 id: misc-other-traffic
 name: 其他流量分析
-description: ```bash
+description: MISC · 知识域。非 HTTP/USB 的协议流量。标签:**网络协议**、**硬件通讯协议**、**损坏流量恢复**、**FTP流量分析**、**ICMP流量分析**、**SMTP流量分析**。
 tags: [hello-ctf, misc]
+stage: index
+domain: [misc]
+phase: expert
 ---
 
 # 其他流量分析

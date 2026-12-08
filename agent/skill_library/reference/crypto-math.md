@@ -1,8 +1,11 @@
 ---
 id: crypto-math
 name: 数理
-description: ```python
+description: CRYPTO · 知识域。密码题背后的数学工具箱。标签:**Costas阵列**、**欧拉降幂**、**BSGS**、**同余**。
 tags: [hello-ctf, crypto]
+stage: index
+domain: [crypto]
+phase: expert
 ---
 
 # 数理

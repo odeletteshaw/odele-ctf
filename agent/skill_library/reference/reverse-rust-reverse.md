@@ -1,8 +1,11 @@
 ---
 id: reverse-rust-reverse
 name: Rust程序逆向
-description: ```bash
+description: REVERSE · 知识域。Rust 编译二进制的还原。标签:**Rust程序符号恢复**、**其他Rust程序逆向**。
 tags: [hello-ctf, reverse]
+stage: index
+domain: [reverse]
+phase: expert
 ---
 
 # Rust程序逆向

@@ -3,6 +3,9 @@ id: crypto-rsa
 name: RSA
 description: `c = m² mod n` 的平方根体制(等价于 e=2 的 RSA):
 tags: [hello-ctf, crypto]
+stage: index
+domain: [crypto]
+phase: expert
 ---
 
 # RSA

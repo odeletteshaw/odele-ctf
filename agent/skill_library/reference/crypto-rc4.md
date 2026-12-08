@@ -1,8 +1,11 @@
 ---
 id: crypto-rc4
 name: RC4
-description: ```python
+description: CRYPTO · 知识域。RC4 流密码及其统计弱点。标签:**密钥泄露**。
 tags: [hello-ctf, crypto]
+stage: index
+domain: [crypto]
+phase: expert
 ---
 
 # RC4

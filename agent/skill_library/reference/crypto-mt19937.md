@@ -1,8 +1,11 @@
 ---
 id: crypto-mt19937
 name: MT19937
-description: ```python
+description: CRYPTO · 知识域。梅森旋转算法(Python random / PHP mt_rand)攻击。标签:**随机数恢复**、**随机数预测**。
 tags: [hello-ctf, crypto]
+stage: index
+domain: [crypto]
+phase: expert
 ---
 
 # MT19937

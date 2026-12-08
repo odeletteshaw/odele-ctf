@@ -3,6 +3,9 @@ id: send-input-unbound-target-tool-layer-triage
 name: 远程投递工具报「地址还没拿到」：工具层未绑定，不是靶机故障，止损并交接
 description: send_input 类工具返回「远程服务地址还没拿到」时，用三条互斥证据判定为工具层未绑定目标，停止重试并产出恢复即用交付物
 tags: [pwn, harvested]
+stage: search
+domain: [pwn]
+phase: expert
 source: harvested
 imported_at: 2026-12-03
 ---

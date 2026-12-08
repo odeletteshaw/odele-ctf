@@ -3,6 +3,9 @@ id: static-payload-slot-selfcheck-no-local-run
 name: 本地跑不了 i386 ELF 时：用槽位回读自检表静态钉死 payload，再一次性投远程
 description: 沙箱无法执行 i386 ELF 时，用「槽位回读自检表 + 段映射翻译立即数」替代动态验证，把 payload 静态钉死后一次投远程，并按返回形态归因失败。
 tags: [pwn, harvested]
+stage: search
+domain: [pwn]
+phase: expert
 source: harvested
 imported_at: 2026-12-03
 ---

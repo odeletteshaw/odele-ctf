@@ -1,8 +1,11 @@
 ---
 id: crypto-lfsr
 name: 反馈移位寄存器
-description: ```python
+description: CRYPTO · 知识域。LFSR/NLFSR 流密码生成器攻击。标签:**LFSR**、**NLFSR**。
 tags: [hello-ctf, crypto]
+stage: index
+domain: [crypto]
+phase: expert
 ---
 
 # 反馈移位寄存器

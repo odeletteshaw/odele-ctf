@@ -1,8 +1,11 @@
 ---
 id: crypto-lcg
 name: LCG
-description: ```python
+description: CRYPTO · 知识域。线性同余生成器状态恢复。标签:**A/B/M/N0已知**、**增量未知**、**增量和乘数都未知**、**增量/乘数/模数均未知**。
 tags: [hello-ctf, crypto]
+stage: index
+domain: [crypto]
+phase: expert
 ---
 
 # LCG

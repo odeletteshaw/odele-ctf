@@ -1,8 +1,11 @@
 ---
 id: ir-index
 name: IR - 应急响应
-description: 1. 明确场景:Webshell?勒索?挖矿?后门?——不同场景排查清单不同。
+description: 方向技能索引。目标是排查"主机/网络已被入侵"类场景(国内各类应急响应赛、护网行动场景)时从本索引路由。取证技术细节 → [Misc-取证](../misc/forensics.md);webshell 流量还原 → [Misc-WEB流量分析](../misc/web-traffic.md)。
 tags: [hello-ctf, ir]
+stage: index
+domain: [ir]
+phase: expert
 ---
 
 # IR - 应急响应

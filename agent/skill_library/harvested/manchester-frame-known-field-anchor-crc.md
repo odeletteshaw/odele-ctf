@@ -3,6 +3,9 @@ id: manchester-frame-known-field-anchor-crc
 name: Manchester 无线帧解码：用已知字段锚定极性+位序，CRC 反推确认字段边界
 description: 无线报文 hex 需 Manchester 解码时，穷举「偏移×极性×字节位序」并用已知 ID/地址字段锚定唯一解，再用 CRC-8 参数穷举验证字段边界。
 tags: [crypto, misc, reverse, harvested]
+stage: search
+domain: [crypto, misc, reverse]
+phase: expert
 source: harvested
 imported_at: 2026-12-01
 ---

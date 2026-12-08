@@ -1,8 +1,11 @@
 ---
 id: crypto-z3
 name: Z3
-description: ```python
+description: CRYPTO · 知识域。SMT 约束求解在密码题中的应用。标签:**Z3解密方程组**。
 tags: [hello-ctf, crypto]
+stage: index
+domain: [crypto]
+phase: expert
 ---
 
 # Z3

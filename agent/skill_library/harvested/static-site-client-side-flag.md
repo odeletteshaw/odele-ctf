@@ -3,6 +3,9 @@ id: static-site-client-side-flag
 name: 纯前端站点 flag：先抓全 JS 读源码，flag 要么硬编码、要么走 XHR 伪造提交
 description: 首页是游戏/工具类纯静态页时，先把 HTML 引用的 JS/CSS 全拉下来读源码：flag 常明文硬编码在判定分支里；若只有客户端计分 + XHR 提交接口，则抠出接口伪造分数重放。
 tags: [web, recon, harvested]
+stage: search
+domain: [web]
+phase: expert
 source: harvested
 imported_at: 2026-11-27
 ---

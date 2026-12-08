@@ -1,8 +1,11 @@
 ---
 id: pwn-other-pwn
 name: 其他类型PWN
-description: ```bash
+description: PWN · 知识域。IO_FILE/FSOP、侧信道、Shellcode 工程、Blind、提权、解释器等专题。标签:**IO_FILE利用**、**侧信道攻击**、**Shellcode编写**、**Blind-PWN**、**提权利用**、**解释器PWN**。
 tags: [hello-ctf, pwn]
+stage: index
+domain: [pwn]
+phase: expert
 ---
 
 # 其他类型PWN

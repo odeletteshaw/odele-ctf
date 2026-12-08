@@ -3,6 +3,9 @@ id: nc-ssl-true-silent-plaintext-is-tls-fingerprint
 name: 靶机 nc_ssl=true：明文连接「能建连但零回显」是 TLS 指纹，不是靶机故障
 description: 平台元数据 nc_ssl=true 时，明文连接表现为「能建连但零回显」；这是 TLS 指纹而非靶机故障，须 ssl 包裹并循环 drain 判成败。
 tags: [pwn, harvested]
+stage: search
+domain: [pwn]
+phase: expert
 source: harvested
 imported_at: 2026-12-07
 ---

@@ -3,6 +3,9 @@ id: ai-security-defense
 name: 安全防御
 description: security-defense
 tags: [hello-ctf, ai]
+stage: index
+domain: [ai]
+phase: expert
 ---
 
 # 安全防御

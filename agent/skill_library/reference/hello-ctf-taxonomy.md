@@ -1,8 +1,11 @@
 ---
 id: hello-ctf-taxonomy
 name: Hello-CTF 技能树分类总表（13 方向 / 150+ 知识域）
-description: ```json
+description: 来源：ProbiusOfficial/Hello-CTF 的 `docs/sidebar/ctf_skill_data.json`（commit e1fbc2e，CC BY-SA 4.0）。
 tags: [hello-ctf, taxonomy]
+stage: index
+domain: []
+phase: common
 ---
 
 # Hello-CTF 技能树分类总表（13 方向 / 150+ 知识域）

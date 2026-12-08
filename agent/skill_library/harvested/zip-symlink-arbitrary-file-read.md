@@ -3,6 +3,9 @@ id: zip-symlink-arbitrary-file-read
 name: zip 上传解压点：用 Unix 符号链接条目做任意文件读取（含 /proc 路径与关键字过滤绕过）
 description: 上传接口解压 zip 并回显文件内容时，构造 create_system=3 + external_attr=0o120777 的符号链接条目指向任意路径，借服务端读取跟随链接拿到 /proc/self/environ 等敏感文件
 tags: [web, harvested]
+stage: search
+domain: [web]
+phase: expert
 source: harvested
 imported_at: 2026-11-27
 ---

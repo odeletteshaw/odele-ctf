@@ -30,12 +30,14 @@ agent/        解题能力层（纯库）
     sandbox.py python_tool() · http.py http_tool() · process.py process_tool()
     chat.py message_tool() · bin.py disassemble_tool()/run_binary_tool()
   knowledge/    技巧卡（按类别）+ search_knowledge 检索（待与 skill_library 合并，见 ROADMAP「待重构」）
-  skills.py     技能库加载 / 检索 / search_role_skill 工具（kind 由子目录决定）
+  skills.py     技能库加载 / 检索 / search_role_skill 工具（kind 由子目录决定；stage/domain/phase 由 frontmatter + 推导）
   skill_library/ 技能库，按 kind 分三个子目录：methods/（**技能**＝角色方法/策略卡）、
                 reference/（**参考知识**＝导入的技术资料）、harvested/（**实战累积**＝收割员
-                从解题中攒的经验）；每篇 md 带 id/name/description/tags；角色用 skill id
-                或 tag:xxx 绑定；Hello-CTF hc-skill 资料在此（CC BY-SA 4.0，见
-                NOTICE.md）；导入用 scripts/import_skills.py --source ... --tags ...
+                从解题中攒的经验）；每篇 md 带 id/name/description/tags + stage（加载档位：
+                brief 启动内联 / index 只进索引 / search 按需检索）、domain（方向）、
+                phase（角色分支）；角色用 skill id 或 tag:xxx 绑定；Hello-CTF hc-skill 资料在此
+                （CC BY-SA 4.0，见 NOTICE.md）；导入用 scripts/import_skills.py --source ... --tags ...，
+                字段补全用 scripts/stamp_skill_meta.py
   categories/web/     Web 题型：HTTP 靶题
     agent.py       prompt + 工具组装（http_request + run_python）；origin 锁定
     challenges/    一题一文件；_harness.py 是共享 HTTP server，_common.py 是出题 helper
@@ -86,8 +88,12 @@ agent/        解题能力层（纯库）
   `/api/sessions/{id}/reply`，用户也可发 `/guidance`。通话只存在于任务详情页（不再有独立的
   通话/团队复盘页面）；记忆池仍供 agent 检索，但暂无可视化页面。
 - **技能库**（`agent/skills.py` + `agent/skill_library/`）：扁平库，每篇 md 带
-  id/name/description/tags；角色绑定 skill id 或 `tag:xxx`，索引进 prompt、用
-  `search_role_skill` 按需读取；导入资料用 `scripts/import_skills.py`。
+  id/name/description/tags + stage/domain/phase；角色绑定 skill id 或 `tag:xxx`。
+  **加载生命周期**由 `stage` 决定：`brief` 在节点启动时正文直接内联进 prompt（角色剧本，
+  经 `skills.playbook` / `briefing`）；`index` 只进一行索引（`skills.index`）；`search`
+  不进 prompt、只由 `search_role_skill` 命中时读全文。默认按 kind 推导（method→brief、
+  reference→index、harvested→search），单卡可覆盖。导入资料用 `scripts/import_skills.py`，
+  字段补全用 `scripts/stamp_skill_meta.py`。
   检索（`skills.search` / `knowledge_tool`）按 **idf 加权 + 字段加权（name/tags > description > body）
   + 区分度门槛**：出现在半数以上卡里的泛词（python/web）不算命中，只在正文出现的稀有术语仍可召回；
   ASCII token 按词边界匹配（`sql` 不命中 `nosql`），CJK 用子串。无区分度命中时返回空，让收割员拿到

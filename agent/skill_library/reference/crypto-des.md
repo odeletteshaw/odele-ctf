@@ -1,8 +1,11 @@
 ---
 id: crypto-des
 name: DES加密
-description: ```bash
+description: CRYPTO · 知识域。DES/3DES 攻击。标签:**暴力破解**、**侧信道攻击**、**错误注入攻击**、**线性攻击**、**量子攻击**、**差分攻击**。
 tags: [hello-ctf, crypto]
+stage: index
+domain: [crypto]
+phase: expert
 ---
 
 # DES加密

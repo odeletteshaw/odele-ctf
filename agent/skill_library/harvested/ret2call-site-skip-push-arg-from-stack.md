@@ -3,6 +3,9 @@ id: ret2call-site-skip-push-arg-from-stack
 name: 后门参数是诱饵串时：ret 到函数体内 call 位点，用栈上下一 dword 当参数
 description: 溢出窗口只够 2 个 dword 且后门 system 参数是诱饵串时，ret 到后门体内 call func@plt 指令位点跳过 push，让 arg1 取自栈上第 2 个 dword，指向串内子串
 tags: [pwn, harvested]
+stage: search
+domain: [pwn]
+phase: expert
 source: harvested
 imported_at: 2026-12-07
 ---

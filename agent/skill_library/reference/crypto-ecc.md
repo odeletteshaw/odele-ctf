@@ -1,8 +1,11 @@
 ---
 id: crypto-ecc
 name: ECC
-description: ```python
+description: CRYPTO · 知识域。椭圆曲线密码攻击。标签:**模数攻击**、**Pohlig-Hellman**。
 tags: [hello-ctf, crypto]
+stage: index
+domain: [crypto]
+phase: expert
 ---
 
 # ECC

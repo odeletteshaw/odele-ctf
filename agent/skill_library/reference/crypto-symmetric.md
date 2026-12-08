@@ -1,8 +1,11 @@
 ---
 id: crypto-symmetric
 name: 对称密码
-description: symmetric
+description: CRYPTO · 知识域。AES/DES 双雄及其工作模式攻击的总览页。标签:**AES密码**、**DES密码**。
 tags: [hello-ctf, crypto]
+stage: index
+domain: [crypto]
+phase: expert
 ---
 
 # 对称密码

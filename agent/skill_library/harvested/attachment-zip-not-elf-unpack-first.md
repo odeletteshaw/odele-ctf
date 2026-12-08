@@ -3,6 +3,9 @@ id: attachment-zip-not-elf-unpack-first
 name: disassemble 报「工作区没有 ELF 附件」时先 file 判容器格式：zip 内单文件需解压后再分析
 description: pwn 附件名为 attachment.bin 但实为 zip 时，disassemble 直接报无 ELF；用 file/魔数判容器格式，解压出内部 ELF 再 objdump/nm，别误判附件未下发。
 tags: [pwn, reverse, harvested]
+stage: search
+domain: [pwn, reverse]
+phase: expert
 source: harvested
 imported_at: 2026-12-04
 ---

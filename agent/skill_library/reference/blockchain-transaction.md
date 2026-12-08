@@ -1,8 +1,11 @@
 ---
 id: blockchain-transaction
 name: 交易分析
-description: ```bash
+description: ETH · 知识域。链上交易数据审计。标签:**交易历史分析**、**交易模式分析**、**交易流量分析**。
 tags: [hello-ctf, blockchain]
+stage: index
+domain: [blockchain]
+phase: expert
 ---
 
 # 交易分析

@@ -3,6 +3,9 @@ id: php-mt-rand-seed-recovery-shift1-lowbit
 name: PHP mt_rand 种子恢复：mt_rand() 是 MT 输出右移 1 位，低位需双试
 description: 从 PHP mt_rand() 回显值反推 MT19937 种子时，PHP 7.1+ 的 mt_rand() 等于 MT 输出 >>1（丢最低位），必须对每个观测值试两种低位或用范围语法喂 php_mt_seed，否则永远搜不到种子。
 tags: [web, crypto, harvested]
+stage: search
+domain: [web, crypto]
+phase: expert
 source: harvested
 imported_at: 2026-12-02
 ---

@@ -3,6 +3,9 @@ id: i386-pie-ebx-got-base-lea-address-math
 name: i386 PIE 地址换算：get_pc_thunk.bx 下一条指令 + add 立即数 = GOT 基址，再解 lea [ebx±imm]
 description: 32 位 PIE 下用 get_pc_thunk.bx 的下一条指令地址 + add 立即数算出 GOT 基址，再把 lea [ebx±imm] 换算成全局变量与 .rodata 字符串真实地址
 tags: [pwn, reverse, harvested]
+stage: search
+domain: [pwn, reverse]
+phase: expert
 source: harvested
 imported_at: 2026-12-04
 ---

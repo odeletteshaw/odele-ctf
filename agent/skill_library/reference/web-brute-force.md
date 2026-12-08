@@ -1,8 +1,11 @@
 ---
 id: web-brute-force
 name: 暴力破解
-description: ```bash
+description: WEB · 知识域。对可枚举的口令、token、验证码进行系统性枚举。标签:**常规暴力破解**、**Hash生日攻击**、**验证码识别**。
 tags: [hello-ctf, web]
+stage: index
+domain: [web]
+phase: expert
 ---
 
 # 暴力破解

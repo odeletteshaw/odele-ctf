@@ -84,12 +84,16 @@ def harvest_tool(max_cards: int = MAX_PER_RUN) -> Tool:
 
         if not body.lstrip().startswith("# "):
             body = f"# {title}\n\n{body}"
+        domain = [t for t in tags if t in skills.DIRECTIONS]
         text = (
             "---\n"
             f"id: {skill_id}\n"
             f"name: {title}\n"
             f"description: {description}\n"
             f"tags: [{', '.join(tags)}]\n"
+            "stage: search\n"
+            f"domain: [{', '.join(domain)}]\n"
+            "phase: expert\n"
             "source: harvested\n"
             f"imported_at: {dt.date.today().isoformat()}\n"
             "---\n\n"

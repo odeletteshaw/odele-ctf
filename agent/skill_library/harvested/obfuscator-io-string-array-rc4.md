@@ -3,6 +3,9 @@ id: obfuscator-io-string-array-rc4
 name: obfuscator.io 字符串数组还原：atob→decodeURIComponent→RC4，异或的是码点不是字节
 description: 还原 obfuscator.io 风格「base64 + 调用点传 RC4 密钥」字符串数组时，按 JS 语义复现 decodeURIComponent（UTF-8 解码）后，RC4 必须异或 charCodeAt 码点（可 >255）而非原始字节。
 tags: [web, reverse, harvested]
+stage: search
+domain: [web, reverse]
+phase: expert
 source: harvested
 imported_at: 2026-11-27
 ---

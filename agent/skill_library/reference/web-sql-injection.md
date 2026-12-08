@@ -1,8 +1,11 @@
 ---
 id: web-sql-injection
 name: SQL注入
-description: ```bash
+description: WEB · 知识域。关系型数据库注入全谱系。标签:**基本注入**、**有回显注入**、**无回显盲注**、**WAF绕过注入**、**宽字节注入**、**报错注入**。
 tags: [hello-ctf, web]
+stage: index
+domain: [web]
+phase: expert
 ---
 
 # SQL注入

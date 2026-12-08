@@ -3,6 +3,9 @@ id: flag-shaped-ciphertext-not-the-answer
 name: 答案同形密文误提交：用「是否经过变换 + startswith 前缀 + 括号内可读性」三重判据拦截
 description: 附件解出的串与答案格式同形时，用「是否经过变换」「前缀 startswith」「括号内可读性」三重判据阻止把密文当答案提交。
 tags: [crypto, harvested]
+stage: search
+domain: [crypto]
+phase: expert
 source: harvested
 imported_at: 2026-12-03
 ---

@@ -1,8 +1,11 @@
 ---
 id: crypto-block-cipher
 name: 分组密码
-description: 1. 逆向确认轮结构 → [Reverse](../reverse/index.md)。
+description: CRYPTO · 知识域。分组结构与工作模式攻击的通用面,含 ARX/IDEA 等特定结构。标签:**ARX加密**、**IDEA加密**。
 tags: [hello-ctf, crypto]
+stage: index
+domain: [crypto]
+phase: expert
 ---
 
 # 分组密码

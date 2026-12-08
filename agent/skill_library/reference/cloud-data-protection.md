@@ -3,6 +3,9 @@ id: cloud-data-protection
 name: 数据保护
 description: data-protection
 tags: [hello-ctf, cloud]
+stage: index
+domain: [cloud]
+phase: expert
 ---
 
 # 数据保护

@@ -3,6 +3,9 @@ id: web-method
 name: Web 专家清单
 description: 先按题面锁定漏洞类，再用最小 payload 验证，响应就是 oracle。
 tags: [method, web]
+stage: brief
+domain: [web]
+phase: expert
 ---
 
 # Web 专家清单

@@ -1,8 +1,11 @@
 ---
 id: cloud-container
 name: 容器安全
-description: container
+description: CLD · 知识域。Docker/K8s 攻防。标签:**容器逃逸**、**镜像漏洞利用**、**不安全的容器编排**、**容器网络隔离不足**、**容器注册表安全**。
 tags: [hello-ctf, cloud]
+stage: index
+domain: [cloud]
+phase: expert
 ---
 
 # 容器安全

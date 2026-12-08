@@ -1,8 +1,11 @@
 ---
 id: forensics-barcode
 name: 条码分析
-description: ```bash
+description: MISC · 知识域。条形码/二维码类图形编码。标签:**条形码**、**QRcode**、**海明码**、**汉信码**、**条形码结构分析**、**二维码结构分析**。
 tags: [hello-ctf, forensics]
+stage: index
+domain: [forensics]
+phase: expert
 ---
 
 # 条码分析

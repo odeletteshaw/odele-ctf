@@ -1,8 +1,11 @@
 ---
 id: cloud-third-party
 name: 第三方服务
-description: third-party
+description: CLD · 知识域。第三方依赖与服务面攻击。标签:**第三方API安全**、**第三方服务配置错误**、**外部依赖管理**、**第三方服务漏洞**、**第三方服务监控**。
 tags: [hello-ctf, cloud]
+stage: index
+domain: [cloud]
+phase: expert
 ---
 
 # 第三方服务

@@ -3,6 +3,9 @@ id: ret2text-shell-no-output-append-commands
 name: ret2text 拿到 shell 后无回显：payload 后追加换行+命令，别当成利用失败
 description: ret2text 跳到 system("/bin/sh") 后只发 payload 会返回空输出（shell 已起但无命令），必须在 payload 后追加 \n + 命令串才能读到 flag；同时用 env 里的假 FLAG 与 /flag 文件互证。
 tags: [pwn, harvested]
+stage: search
+domain: [pwn]
+phase: expert
 source: harvested
 imported_at: 2026-12-03
 ---

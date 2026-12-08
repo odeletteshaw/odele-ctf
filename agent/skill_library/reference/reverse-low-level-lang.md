@@ -1,8 +1,11 @@
 ---
 id: reverse-low-level-lang
 name: 低级语言分析
-description: ```bash
+description: REVERSE · 知识域。汇编级分析:各 ISA 的阅读与调试。标签:**Intel汇编语言分析**、**ARM汇编语言分析**、**MIPS汇编语言分析**、**SMALI语言分析**、**MSIL语言分析**、**Python字节码分析**。
 tags: [hello-ctf, reverse]
+stage: index
+domain: [reverse]
+phase: expert
 ---
 
 # 低级语言分析

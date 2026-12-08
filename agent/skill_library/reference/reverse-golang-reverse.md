@@ -1,8 +1,11 @@
 ---
 id: reverse-golang-reverse
 name: Golang程序逆向
-description: ```bash
+description: REVERSE · 知识域。Go 编译二进制的符号与语义还原。标签:**Golang程序符号恢复**、**其他Golang程序逆向**。
 tags: [hello-ctf, reverse]
+stage: index
+domain: [reverse]
+phase: expert
 ---
 
 # Golang程序逆向

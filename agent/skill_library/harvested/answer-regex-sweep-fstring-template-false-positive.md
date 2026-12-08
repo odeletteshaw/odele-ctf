@@ -3,6 +3,9 @@ id: answer-regex-sweep-fstring-template-false-positive
 name: 答案样式串来自 harness 源码模板：正则扫仓库前先排除 f-string 生成式
 description: 全仓库正则扫答案串时，命中 harness 里的 f-string 模板（如 secrets.token_hex 生成式）会被误当真实答案；用「模板特征 + 来源文件 + 工具输出」三重自证排除。
 tags: [pwn, misc, harvested]
+stage: search
+domain: [pwn, misc]
+phase: expert
 source: harvested
 imported_at: 2026-12-03
 ---

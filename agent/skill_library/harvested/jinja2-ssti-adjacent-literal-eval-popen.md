@@ -3,6 +3,9 @@ id: jinja2-ssti-adjacent-literal-eval-popen
 name: Jinja2 SSTI：__globals__/__builtins__ 被过滤时用相邻字面量拼接 + eval 引入 os.popen
 description: 非沙箱 Jinja2 SSTI 中 __globals__/__builtins__ 被子串黑名单拦截时，用 '__glo''bals__' 相邻字面量拼接绕过，并因 system 无回显改用 eval 引入 os.popen 读文件。
 tags: [web, harvested]
+stage: search
+domain: [web]
+phase: expert
 source: harvested
 imported_at: 2026-12-02
 ---

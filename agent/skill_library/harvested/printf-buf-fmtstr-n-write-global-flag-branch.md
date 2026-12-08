@@ -3,6 +3,9 @@ id: printf-buf-fmtstr-n-write-global-flag-branch
 name: printf(buf) 无格式参数：%n 写全局变量触发 system 分支（32 位无 PIE）
 description: read 长度等于缓冲区大小、canary 存在导致无法溢出时，改走 printf(buf) 直接格式化字符串漏洞：用 %N$n 把 4 写进全局变量命中 x==4 分支拿 shell
 tags: [pwn, harvested]
+stage: search
+domain: [pwn]
+phase: expert
 source: harvested
 imported_at: 2026-12-04
 ---

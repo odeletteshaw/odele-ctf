@@ -1,8 +1,11 @@
 ---
 id: cloud-devops
 name: DevOps安全
-description: devops
+description: CLD · 知识域。CI/CD 与研发工具链攻击。标签:**CI/CD管道安全**、**代码仓库泄露**、**自动化工具漏洞**、**凭证管理不足**、**配置管理错误**。
 tags: [hello-ctf, cloud]
+stage: index
+domain: [cloud]
+phase: expert
 ---
 
 # DevOps安全

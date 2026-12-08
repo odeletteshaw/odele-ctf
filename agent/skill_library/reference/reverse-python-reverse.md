@@ -1,8 +1,11 @@
 ---
 id: reverse-python-reverse
 name: Python程序逆向
-description: 1. 定位主函数(字符串引用/`__main__` 模块初始化)。
+description: REVERSE · 知识域。Python 打包/编译产物的还原。标签:**Pyinstaller程序解包**、**PYC反编译**、**PYD逆向**、**Nuitka程序逆向**、**其他Python程序逆向**。
 tags: [hello-ctf, reverse]
+stage: index
+domain: [reverse]
+phase: expert
 ---
 
 # Python程序逆向

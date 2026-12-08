@@ -3,6 +3,9 @@ id: input-transform-strlen-bound-nul-truncate-rop
 name: 输入变换循环按 strlen 上界会改写 ROP 链：在 saved rbp 放 NUL 截断绕过
 description: 溢出后程序对缓冲区做逐字符变换（XOR/加密/大小写），且循环上界是 strlen(buf) 时，ROP 链会被改写；gets 认 NUL 而 strlen 认 NUL，在缓冲区末尾（saved rbp）放 8 个 NUL 让 strlen 提前停，变换只碰填充区。
 tags: [pwn, harvested]
+stage: search
+domain: [pwn]
+phase: expert
 source: harvested
 imported_at: 2026-12-04
 ---

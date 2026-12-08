@@ -3,6 +3,9 @@ id: ir-intrusion-investigation
 name: 入侵排查
 description: intrusion-investigation
 tags: [hello-ctf, ir]
+stage: index
+domain: [ir]
+phase: expert
 ---
 
 # 入侵排查

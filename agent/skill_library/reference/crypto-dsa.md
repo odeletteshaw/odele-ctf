@@ -3,6 +3,9 @@ id: crypto-dsa
 name: DSA
 description: `d = (s·k - H(m)) · r^-1 mod q`。
 tags: [hello-ctf, crypto]
+stage: index
+domain: [crypto]
+phase: expert
 ---
 
 # DSA

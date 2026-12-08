@@ -1,8 +1,11 @@
 ---
 id: web-ssrf
 name: SSRF
-description: ```bash
+description: WEB · 知识域。服务端请求伪造:让服务器替你发起请求。标签:**基本利用**、**内网探测**、**文件读取**、**攻击内网应用**、**DoS攻击**。
 tags: [hello-ctf, web]
+stage: index
+domain: [web]
+phase: expert
 ---
 
 # SSRF

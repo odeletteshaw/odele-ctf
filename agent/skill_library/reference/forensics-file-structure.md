@@ -1,8 +1,11 @@
 ---
 id: forensics-file-structure
 name: 文件结构
-description: ```bash
+description: MISC · 知识域。文件类型判定与损坏文件修复。标签:**文件检测**、**文件修复**。
 tags: [hello-ctf, forensics]
+stage: index
+domain: [forensics]
+phase: expert
 ---
 
 # 文件结构

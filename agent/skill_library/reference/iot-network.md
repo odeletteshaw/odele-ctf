@@ -1,8 +1,11 @@
 ---
 id: iot-network
 name: 网络安全
-description: network
+description: IOT · 知识域。设备网络面攻击。标签:**端口扫描**、**服务枚举**、**漏洞扫描**、**协议漏洞利用**、**中间人攻击**、**DoS攻击**。
 tags: [hello-ctf, iot]
+stage: index
+domain: [iot]
+phase: expert
 ---
 
 # 网络安全

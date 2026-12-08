@@ -1,8 +1,11 @@
 ---
 id: recon-pwn-index
 name: PWN - 二进制安全
-description: ```bash
+description: 方向技能索引。目标为原生二进制内存破坏、解释器/VM 漏洞、内核漏洞时从本索引路由。不要用于:纯静态逆向找 key(转 [Reverse](../reverse/index.md))、HTTP 应用漏洞(转 [WEB](../web/index.md))。
 tags: [hello-ctf, recon]
+stage: index
+domain: [pwn]
+phase: recon
 ---
 
 # PWN - 二进制安全

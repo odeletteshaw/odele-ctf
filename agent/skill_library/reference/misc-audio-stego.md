@@ -1,8 +1,11 @@
 ---
 id: misc-audio-stego
 name: 音频隐写
-description: ```bash
+description: MISC · 知识域。音频载体隐写与信号解码。标签:**波形图**、**频谱图**、**MP3Stego**、**DTMF**、**Deepsound**、**SSTV**。
 tags: [hello-ctf, misc]
+stage: index
+domain: [misc]
+phase: expert
 ---
 
 # 音频隐写

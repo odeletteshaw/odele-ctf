@@ -3,6 +3,9 @@ id: two-stage-read-single-send-concat
 name: 两处 read(0,...) 的 payload 拼接：按第一段长度 ljust 补齐后一次投递
 description: 同一函数两处 read(0,...) 时，按第一处 read 长度 ljust 补齐后与溢出段拼接，一次投递；填充用 0x90，shell 报错噪声行不代表失败。
 tags: [pwn, harvested]
+stage: search
+domain: [pwn]
+phase: expert
 source: harvested
 imported_at: 2026-12-04
 ---

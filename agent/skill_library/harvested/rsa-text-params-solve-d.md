@@ -3,6 +3,9 @@ id: rsa-text-params-solve-d
 name: RSA 参数题：从中文题干提取 p/q/e 求 d，并用 (e·d) mod φ = 1 自证
 description: 附件 txt 只给 p、q、e 要求求 d 时，用 pow(e,-1,φ) 一步求解，并以 (e·d) mod φ=1 与 gcd(e,φ)=1 自证，避免把 d 当密文继续解。
 tags: [crypto, misc, harvested]
+stage: search
+domain: [crypto, misc]
+phase: expert
 source: harvested
 imported_at: 2026-11-27
 ---

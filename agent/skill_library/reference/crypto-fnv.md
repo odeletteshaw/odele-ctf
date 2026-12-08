@@ -1,8 +1,11 @@
 ---
 id: crypto-fnv
 name: FNV
-description: ```python
+description: CRYPTO · 知识域。FNV 系列非加密哈希及其线性代数攻击面。标签:**FNV-1 Hash**、**FNV-1a Hash**、**FNV-0 Hash**、**FNV2 Hash**。
 tags: [hello-ctf, crypto]
+stage: index
+domain: [crypto]
+phase: expert
 ---
 
 # FNV

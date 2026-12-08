@@ -1,8 +1,11 @@
 ---
 id: cloud-cloud-native
 name: 云原生安全
-description: cloud-native
+description: CLD · 知识域。云原生应用与架构层攻击。标签:**云原生应用漏洞**、**云原生API滥用**、**服务网格安全**、**云原生架构误配置**、**云原生安全策略**。
 tags: [hello-ctf, cloud]
+stage: index
+domain: [cloud]
+phase: expert
 ---
 
 # 云原生安全

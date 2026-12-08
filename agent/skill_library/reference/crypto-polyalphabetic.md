@@ -1,8 +1,11 @@
 ---
 id: crypto-polyalphabetic
 name: 多表替换加密
-description: ```python
+description: CRYPTO · 知识域。多个映射表轮换使用。标签:**维吉尼亚密码**、**Playfair密码**、**棋盘密码**、**关键字密码**、**希尔密码**、**自动密钥密码**。
 tags: [hello-ctf, crypto]
+stage: index
+domain: [crypto]
+phase: expert
 ---
 
 # 多表替换加密

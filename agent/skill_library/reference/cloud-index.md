@@ -1,8 +1,11 @@
 ---
 id: cloud-index
 name: CLD - 云安全
-description: ```bash
+description: 方向技能索引。目标为云平台(AWS/阿里云/腾讯云)、容器/K8s、CI/CD、云原生应用时从本索引路由。云上 Web 漏洞本体 → [WEB](../web/index.md);容器逃逸后利用 → 本方向。
 tags: [hello-ctf, cloud]
+stage: index
+domain: [cloud]
+phase: expert
 ---
 
 # CLD - 云安全

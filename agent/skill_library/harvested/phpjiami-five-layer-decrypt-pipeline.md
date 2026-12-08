@@ -3,6 +3,9 @@ id: phpjiami-five-layer-decrypt-pipeline
 name: PHPJiaMi 源码解密：字节折半→base64→倒序循环XOR→zlib→ROT13 五层管线
 description: 泄露的 .php.bak 开头是「PHP Encode by PHPJiaMi.Com」且含高字节密文 blob 时，按五层管线还原真身；密钥种子从原始字节提取、XOR 方向先倒序、zlib 魔数做方向校验。
 tags: [web, reverse, harvested]
+stage: search
+domain: [web, reverse]
+phase: expert
 source: harvested
 imported_at: 2026-12-02
 ---

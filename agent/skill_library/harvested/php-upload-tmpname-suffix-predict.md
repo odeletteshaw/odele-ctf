@@ -3,6 +3,9 @@ id: php-upload-tmpname-suffix-predict
 name: PHP 上传临时文件名预测：后缀是 full32 % 62，不是 RAND_RANGE 也不是默认 mt_rand()
 description: LFI+mt_rand 题里预测 /tmp/phpXXXXXX 后缀：必须用 mt_rand(0,0xffffffff)%62 配 62 字符集，另三种常见写法全错；附种子搜索的沙箱超时与负下界坑。
 tags: [web, crypto, harvested]
+stage: search
+domain: [web, crypto]
+phase: expert
 source: harvested
 imported_at: 2026-12-02
 ---

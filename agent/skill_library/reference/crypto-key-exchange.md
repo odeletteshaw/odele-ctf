@@ -1,8 +1,11 @@
 ---
 id: crypto-key-exchange
 name: 密钥交换
-description: 1. p 可分解且平滑 → DLP(Pohlig-Hellman)解出私钥(→ [离散对数](discrete-log.md))。
+description: CRYPTO · 知识域。密钥协商协议攻击。标签:**Diffie-Hellman**。
 tags: [hello-ctf, crypto]
+stage: index
+domain: [crypto]
+phase: expert
 ---
 
 # 密钥交换

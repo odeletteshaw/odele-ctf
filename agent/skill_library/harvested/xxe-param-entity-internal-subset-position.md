@@ -3,6 +3,9 @@ id: xxe-param-entity-internal-subset-position
 name: XXE 参数实体位置约束：内部子集禁止标记内 %x;，拼接式盲打必须搬到外部 DTD
 description: 内部子集里参数实体引用只能出现在标记之间；把 %file; 拼进实体值（标记内部）会被解析器以 illegal parameter entity reference 拒绝，拼接式 blind XXE 必须改用外部 DTD。
 tags: [web, harvested]
+stage: search
+domain: [web]
+phase: expert
 source: harvested
 imported_at: 2026-12-02
 ---

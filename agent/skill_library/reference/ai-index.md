@@ -1,8 +1,11 @@
 ---
 id: ai-index
 name: AI - 人工智能安全
-description: ```bash
+description: 方向技能索引。攻击对象为机器学习模型、LLM 应用、智能体系统时从本索引路由。模型相关的密码学(神经网络碰撞、格验证)同时参考 [Crypto](../crypto/index.md)。
 tags: [hello-ctf, ai]
+stage: index
+domain: [ai]
+phase: expert
 ---
 
 # AI - 人工智能安全

@@ -1,8 +1,11 @@
 ---
 id: crypto-monoalphabetic
 name: 单表替换加密
-description: ```python
+description: CRYPTO · 知识域。一张固定映射表替换字母。标签:**乘法密码**、**仿射密码**、**词频分析**。
 tags: [hello-ctf, crypto]
+stage: index
+domain: [crypto]
+phase: expert
 ---
 
 # 单表替换加密

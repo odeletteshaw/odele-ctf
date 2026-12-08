@@ -1,8 +1,11 @@
 ---
 id: misc-radio-signal
 name: 无线电信号分析
-description: ```bash
+description: MISC · 知识域。RF/SDR 与硬件信号。标签:**遥控器信号分析**、**蓝牙信号分析**、**Zigbee信号分析**。
 tags: [hello-ctf, misc]
+stage: index
+domain: [misc]
+phase: expert
 ---
 
 # 无线电信号分析

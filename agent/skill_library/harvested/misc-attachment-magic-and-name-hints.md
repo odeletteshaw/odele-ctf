@@ -3,6 +3,9 @@ id: misc-attachment-magic-and-name-hints
 name: misc 附件：先按魔数判真实格式，再用条目名/目录名当解码提示
 description: 拿到小体积 misc 附件时，先读前 64 字节魔数确认容器格式，再列 zip 条目；条目/目录名（如「Url编码」）常直接给出编码方式，按提示单层解码即可，不要盲目堆多层解码。
 tags: [misc, crypto, harvested]
+stage: search
+domain: [misc, crypto]
+phase: expert
 source: harvested
 imported_at: 2026-11-27
 ---

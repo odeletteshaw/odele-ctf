@@ -1,8 +1,11 @@
 ---
 id: ai-data-attack
 name: 数据攻击
-description: ```python
+description: AI · 知识域。针对训练数据/数据管线的攻击。标签:**数据投毒攻击**、**数据伪造攻击**。
 tags: [hello-ctf, ai]
+stage: index
+domain: [ai]
+phase: expert
 ---
 
 # 数据攻击

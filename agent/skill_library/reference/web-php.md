@@ -1,8 +1,11 @@
 ---
 id: web-php
 name: PHP
-description: ```bash
+description: WEB · 语言专题。PHP 特性利用是国内 CTF Web 的最大票仓。标签:**弱类型特性**、**其他语言特性**、**变量覆盖**、**PHP特性**、**反序列化**、**伪协议**。
 tags: [hello-ctf, web]
+stage: index
+domain: [web]
+phase: expert
 ---
 
 # PHP

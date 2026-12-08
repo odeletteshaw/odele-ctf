@@ -1,8 +1,11 @@
 ---
 id: crypto-discrete-log
 name: 离散对数
-description: 1. `n` 可分解且平滑 → Pohlig-Hellman。
+description: CRYPTO · 知识域。DLP 求解算法全家桶。标签:**暴力破解**、**Baby-step giant-step**、**Pollard's rho**、**Pollard's kangaroo**、**Pohlig-Hellman算法**。
 tags: [hello-ctf, crypto]
+stage: index
+domain: [crypto]
+phase: expert
 ---
 
 # 离散对数

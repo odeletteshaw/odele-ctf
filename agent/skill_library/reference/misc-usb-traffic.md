@@ -1,8 +1,11 @@
 ---
 id: misc-usb-traffic
 name: USB流量分析
-description: ```bash
+description: MISC · 知识域。USB 总线数据还原。标签:**USB数据流量分析**、**键盘流量分析**、**鼠标流量分析**、**数位板流量分析**、**手柄流量分析**、**打印机流量分析**。
 tags: [hello-ctf, misc]
+stage: index
+domain: [misc]
+phase: expert
 ---
 
 # USB流量分析

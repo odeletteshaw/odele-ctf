@@ -1,8 +1,11 @@
 ---
 id: web-csrf
 name: CSRF
-description: 1. 鉴权靠什么:Cookie(自动携带,CSRF 可行)、Header token(需先泄露)。
+description: WEB · 知识域。跨站请求伪造:借受害者浏览器身份发起状态变更请求。标签:**基本利用**、**JSONP**。
 tags: [hello-ctf, web]
+stage: index
+domain: [web]
+phase: expert
 ---
 
 # CSRF

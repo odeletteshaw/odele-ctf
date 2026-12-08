@@ -1,8 +1,11 @@
 ---
 id: misc-web-traffic
 name: WEB流量分析
-description: ```bash
+description: MISC · 知识域。Web/HTTP/TLS 及 webshell 管理工具流量分析。标签:**HTTP流量分析**、**TLS流量分析**、**AntSword流量分析**、**Godzilla流量分析**、**Behinder流量分析**、**CS流量分析**。
 tags: [hello-ctf, misc]
+stage: index
+domain: [misc]
+phase: expert
 ---
 
 # WEB流量分析

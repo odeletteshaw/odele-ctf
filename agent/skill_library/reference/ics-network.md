@@ -1,8 +1,11 @@
 ---
 id: ics-network
 name: 网络通信
-description: network
+description: ICS · 知识域。工控网络通信攻防。标签:**未加密通信**、**协议漏洞**、**中间人攻击**、**流量分析**、**通信劫持**。
 tags: [hello-ctf, ics]
+stage: index
+domain: [ics]
+phase: expert
 ---
 
 # 网络通信

@@ -1,8 +1,11 @@
 ---
 id: pwn-arch-pwn
 name: 异构PWN
-description: ```bash
+description: PWN · 知识域。非 x86 架构与平台的二进制利用。标签:**ARM-PWN**、**AArch64-PWN**、**MIPS32-PWN**、**MIPS64-PWN**、**PowerPC-PWN**、**RISC-V-PWN**。
 tags: [hello-ctf, pwn]
+stage: index
+domain: [pwn]
+phase: expert
 ---
 
 # 异构PWN

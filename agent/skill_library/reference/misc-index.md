@@ -1,8 +1,11 @@
 ---
 id: misc-index
 name: MISC - 安全杂项
-description: 1. 文件体检:`file`、`binwalk`、010 Editor 看魔数与结构完整性。
+description: 方向技能索引。隐写、取证、流量、编码、压缩包、日志、无线电,以及 pyjail/沙箱逃逸类杂题从本索引路由。目标若以解密为核心 → [Crypto](../crypto/index.md);以突破 Python 沙箱为核心 → 本方向 misc 兼容,国际惯例 pyjail 亦常单列。
 tags: [hello-ctf, misc]
+stage: index
+domain: [misc]
+phase: expert
 ---
 
 # MISC - 安全杂项

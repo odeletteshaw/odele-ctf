@@ -3,6 +3,9 @@ id: scanf-s-global-buffer-adjacent-check-field
 name: scanf("%s") 不截断 NUL：全局缓冲区越界写相邻检查字段触发后门
 description: scanf("%s") 只以空白终止、NUL 可写入；溢出目标是 .bss 全局缓冲区时按符号大小算字段偏移覆盖相邻检查变量，而非栈返回地址
 tags: [pwn, reverse, harvested]
+stage: search
+domain: [pwn, reverse]
+phase: expert
 source: harvested
 imported_at: 2026-12-04
 ---

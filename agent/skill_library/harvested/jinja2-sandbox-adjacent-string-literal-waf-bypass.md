@@ -3,6 +3,9 @@ id: jinja2-sandbox-adjacent-string-literal-waf-bypass
 name: Jinja2 沙箱 SSTI：相邻字符串字面量拼接绕过子串黑名单 + lipsum.__globals__ 跳板
 description: WAF 对 URL 解码后原文做大小写敏感子串黑名单时，用 Python 相邻字符串字面量隐式拼接（'__glo''bals__'）让敏感名不出现在原文中；沙箱下 __subclasses__ 被削到只剩 Markup 时改走 lipsum['__globals__'] → __builtins__ → open。
 tags: [web, harvested]
+stage: search
+domain: [web]
+phase: expert
 source: harvested
 imported_at: 2026-11-27
 ---

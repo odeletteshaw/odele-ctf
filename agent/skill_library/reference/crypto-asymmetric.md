@@ -1,8 +1,11 @@
 ---
 id: crypto-asymmetric
 name: 非对称密码
-description: ```python
+description: CRYPTO · 知识域。RSA/ECC 之外的非对称体系:背包、Paillier 及其他。标签:**背包密码**、**Paillier加密**。
 tags: [hello-ctf, crypto]
+stage: index
+domain: [crypto]
+phase: expert
 ---
 
 # 非对称密码

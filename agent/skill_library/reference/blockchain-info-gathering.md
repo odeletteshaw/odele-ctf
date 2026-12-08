@@ -1,8 +1,11 @@
 ---
 id: blockchain-info-gathering
 name: 信息搜集
-description: ```bash
+description: ETH · 知识域。链上侦察。标签:**智能合约信息搜集**、**账户信息搜集**。
 tags: [hello-ctf, blockchain]
+stage: index
+domain: [blockchain]
+phase: expert
 ---
 
 # 信息搜集

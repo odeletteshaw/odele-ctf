@@ -3,6 +3,9 @@ id: quoted-printable-utf8-chinese-payload
 name: Quoted-printable 中文载荷：=XX 三元组按 UTF-8 字节还原，勿按 GBK/URL 误读
 description: 附件文本全为 =XX 三元组时用 quopri.decodestring 得字节再按 UTF-8 解码；用「字节数=三元组数」与码点表自证，排除 GBK/URL 误读
 tags: [misc, crypto, harvested]
+stage: search
+domain: [misc, crypto]
+phase: expert
 source: harvested
 imported_at: 2026-11-27
 ---

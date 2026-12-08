@@ -1,8 +1,11 @@
 ---
 id: cloud-compliance
 name: 合规与审计
-description: compliance
+description: CLD · 知识域。云合规检查与安全审计。标签:**合规性检查**、**安全审计**、**事件响应**、**风险评估**、**合规报告生成**。
 tags: [hello-ctf, cloud]
+stage: index
+domain: [cloud]
+phase: expert
 ---
 
 # 合规与审计

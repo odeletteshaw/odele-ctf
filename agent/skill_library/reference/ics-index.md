@@ -1,8 +1,11 @@
 ---
 id: ics-index
 name: ICS - 工控安全
-description: ```bash
+description: 方向技能索引。目标为 PLC、SCADA、DCS、工业协议(Modbus/S7/DNP3/OPC UA)、工控组态软件时从本索引路由。工控类 CTF(强网杯工控赛道、"信创杯"、ICS 三大件)以协议分析与控制逻辑篡改为核心。
 tags: [hello-ctf, ics]
+stage: index
+domain: [ics]
+phase: expert
 ---
 
 # ICS - 工控安全

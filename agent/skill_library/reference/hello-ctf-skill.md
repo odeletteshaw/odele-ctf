@@ -3,6 +3,9 @@ id: hello-ctf-skill
 name: Hello CTF 技能树
 description: 基于国内 CTF 竞赛体系整理的 13 个方向、150+ 知识域的攻防知识库。
 tags: [hello-ctf, routing]
+stage: index
+domain: []
+phase: common
 ---
 
 # Hello CTF 技能树

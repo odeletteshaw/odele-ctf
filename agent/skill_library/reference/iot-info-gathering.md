@@ -1,8 +1,11 @@
 ---
 id: iot-info-gathering
 name: 信息搜集
-description: info-gathering
+description: IOT · 知识域。设备侧侦察。标签:**设备信息搜集**、**固件信息搜集**、**协议分析**、**无线信号分析**。
 tags: [hello-ctf, iot]
+stage: index
+domain: [iot]
+phase: expert
 ---
 
 # 信息搜集

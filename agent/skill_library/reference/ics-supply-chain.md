@@ -1,8 +1,11 @@
 ---
 id: ics-supply-chain
 name: 供应链安全
-description: supply-chain
+description: ICS · 知识域。工控供应链风险与投毒。标签:**第三方组件漏洞**、**供应链攻击**、**供应商管理**、**组件篡改**、**供应链评估**。
 tags: [hello-ctf, ics]
+stage: index
+domain: [ics]
+phase: expert
 ---
 
 # 供应链安全

@@ -3,6 +3,9 @@ id: chinese-telegraph-code-digit-triage
 name: 纯数字密文按组宽分诊：4位中文电码 + 叠字结构自校验
 description: 附件是纯数字串时，按长度整除性分诊组宽（4位=中文电码/四角号码，2位=区位码，5位=Baudot），用重复码字↔叠字位置做结构自校验，并给出无离线码表时的验证路径。
 tags: [misc, crypto, harvested]
+stage: search
+domain: [misc, crypto]
+phase: expert
 source: harvested
 imported_at: 2026-11-28
 ---

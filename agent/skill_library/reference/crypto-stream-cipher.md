@@ -1,8 +1,11 @@
 ---
 id: crypto-stream-cipher
 name: 流密码
-description: ```python
+description: CRYPTO · 知识域。XOR 与密钥流体系。标签:**XOR**。
 tags: [hello-ctf, crypto]
+stage: index
+domain: [crypto]
+phase: expert
 ---
 
 # 流密码

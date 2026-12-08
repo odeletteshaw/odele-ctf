@@ -3,6 +3,9 @@ id: pwdump-ntlm-lm-hash-triage
 name: pwdump 哈希分诊：空口令占位常量排除 + LM 右半判长度 + NTLM(MD4/UTF-16LE) 精确校验
 description: 附件是 user:RID:LM:NTLM::: 的 pwdump 行时，用空口令常量排除账号、用 LM 右半判断口令是否>7位，最终以 MD4(UTF-16LE) 复算 NTLM 做精确判定（hashlib 无 md4 时用 pycryptodome）。
 tags: [crypto, misc, harvested]
+stage: search
+domain: [crypto, misc]
+phase: expert
 source: harvested
 imported_at: 2026-11-30
 ---

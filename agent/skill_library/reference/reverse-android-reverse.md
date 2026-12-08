@@ -1,8 +1,11 @@
 ---
 id: reverse-android-reverse
 name: Android程序逆向
-description: 1. apktool/jadx 静态走读 → 定关键函数。
+description: REVERSE · 知识域。APK/NDK 层逆向。标签:**DEX逆向**、**Native逆向**、**其他Android程序逆向**。
 tags: [hello-ctf, reverse]
+stage: index
+domain: [reverse]
+phase: expert
 ---
 
 # Android程序逆向

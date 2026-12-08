@@ -3,6 +3,9 @@ id: hash-crack-root-suffix-dict-first
 name: 哈希反查：无 hashcat/rockyou 时用「词根×后缀」组合字典优先于字符集暴力
 description: 拿到裸 MD5/SHA1 时，先跑小规模「常见词根×数字/符号后缀」组合字典（千级候选），再考虑字符集暴力；后者在 15s 沙箱里几乎必然超时。
 tags: [crypto, misc, harvested]
+stage: search
+domain: [crypto, misc]
+phase: expert
 source: harvested
 imported_at: 2026-11-27
 ---

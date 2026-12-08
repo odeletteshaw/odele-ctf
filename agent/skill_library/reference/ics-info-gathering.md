@@ -1,8 +1,11 @@
 ---
 id: ics-info-gathering
 name: 信息搜集
-description: info-gathering
+description: ICS · 知识域。工控环境侦察。标签:**设备信息搜集**、**网络拓扑信息搜集**、**协议信息搜集**、**系统信息搜集**。
 tags: [hello-ctf, ics]
+stage: index
+domain: [ics]
+phase: expert
 ---
 
 # 信息搜集

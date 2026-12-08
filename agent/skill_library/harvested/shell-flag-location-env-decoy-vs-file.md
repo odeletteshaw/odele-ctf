@@ -3,6 +3,9 @@ id: shell-flag-location-env-decoy-vs-file
 name: 靶机 shell 里 flag 位置分诊：环境变量可能是假值，先 ls -la / 再按尺寸核对文件
 description: 拿到靶机 shell 后不要只 echo $FLAG：环境变量常被设成 not_flag 之类假值，真 flag 在 /flag 文件；用 ls -la / 定位、用字节数与 cat 输出长度互证。
 tags: [pwn, misc, harvested]
+stage: search
+domain: [pwn, misc]
+phase: expert
 source: harvested
 imported_at: 2026-12-03
 ---

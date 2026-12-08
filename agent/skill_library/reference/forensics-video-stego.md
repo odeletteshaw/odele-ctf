@@ -1,8 +1,11 @@
 ---
 id: forensics-video-stego
 name: 视频隐写
-description: ```bash
+description: MISC · 知识域。视频载体隐写。标签:**帧提取**、**视频结构隐写**。
 tags: [hello-ctf, forensics]
+stage: index
+domain: [forensics]
+phase: expert
 ---
 
 # 视频隐写

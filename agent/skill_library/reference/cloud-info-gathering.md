@@ -1,8 +1,11 @@
 ---
 id: cloud-info-gathering
 name: 信息搜集
-description: info-gathering
+description: CLD · 知识域。云环境侦察。标签:**云服务信息枚举**、**云服务配置文件收集**、**云服务元数据收集**。
 tags: [hello-ctf, cloud]
+stage: index
+domain: [cloud]
+phase: expert
 ---
 
 # 信息搜集

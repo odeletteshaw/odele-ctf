@@ -3,6 +3,9 @@ id: call-buf-input-as-code-shellcode-shape
 name: call *buf 型「输入即代码」题：先判形态再投 shellcode，别套溢出模板
 description: main 里 read(0,buf,N) 后 call *rax 直接执行输入时，无溢出可算、无 win 可跳；用 GNU_STACK flags 判栈可执行，投 26 字节 execve shellcode 一次拿 shell。
 tags: [pwn, reverse, harvested]
+stage: search
+domain: [pwn, reverse]
+phase: expert
 source: harvested
 imported_at: 2026-12-04
 ---

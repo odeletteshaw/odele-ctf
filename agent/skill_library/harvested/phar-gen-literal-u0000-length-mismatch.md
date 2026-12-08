@@ -3,6 +3,9 @@ id: phar-gen-literal-u0000-length-mismatch
 name: phar_gen 的 \u0000 被写成字面 6 字符：私有属性长度不自洽导致反序列化静默失败
 description: phar_gen 会把 \u0000 写成字面 6 字符而非真实 NUL 字节，导致 s:N 长度不自洽、unserialize 静默失败；生成后必须回读字节校验。
 tags: [web, harvested]
+stage: search
+domain: [web]
+phase: expert
 source: harvested
 imported_at: 2026-12-02
 ---

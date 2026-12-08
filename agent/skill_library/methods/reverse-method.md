@@ -3,6 +3,9 @@ id: reverse-method
 name: expert-reverse 技能包
 description: 角色专属方法与资料，按需检索使用。
 tags: [method, reverse]
+stage: brief
+domain: [reverse]
+phase: expert
 ---
 
 # expert-reverse 技能包

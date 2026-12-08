@@ -28,7 +28,7 @@ from agent.loop import (
     run_loop,
 )
 from agent.harvest import harvest_tool
-from agent.skills import briefing, index, resolve, role_skill_tool
+from agent.skills import briefing, index, playbook, resolve, role_skill_tool
 from agent.tools.ctf2_mcp import ctf2_tools
 from agent.tools.sandbox import python_tool
 
@@ -467,6 +467,11 @@ def _run_node(
         "（例如前端 JS 混淆需要逆向）。确实卡死、需要外部题解/提示/凭据，或需要用户在两个方案间"
         "拍板时，才调用 ask_user；用户的回复只是线索，必须自己用工具复现出 flag。"
     )
+    # 角色剧本（stage:brief）在节点启动时正文内联——每个分支拿到自己的工作法/清单；
+    # 参考卡只进索引，收割卡只按需检索（见 skills.py 的 stage 生命周期）。
+    playbook_text = playbook(entries)
+    if playbook_text:
+        role_system += "\n\n[你的技能剧本] 严格按剧本工作，需要细节时调用 search_role_skill：\n" + playbook_text
     if member.get("kind") == "harvest":
         node_tools.append(harvest_tool())
         role_system += (

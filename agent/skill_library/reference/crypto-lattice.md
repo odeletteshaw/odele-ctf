@@ -1,8 +1,11 @@
 ---
 id: crypto-lattice
 name: 基于格的密码
-description: ```python
+description: CRYPTO · 知识域。格归约攻击:SVP/CVP、NTRU、HNP、LWE。标签:**SVP问题**、**CVP问题**、**NTRU密码**。
 tags: [hello-ctf, crypto]
+stage: index
+domain: [crypto]
+phase: expert
 ---
 
 # 基于格的密码

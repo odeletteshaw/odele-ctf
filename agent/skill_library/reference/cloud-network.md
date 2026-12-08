@@ -1,8 +1,11 @@
 ---
 id: cloud-network
 name: 网络安全
-description: network
+description: CLD · 知识域。云网络层配置缺陷。标签:**VPC配置错误**、**安全组配置错误**、**云防火墙绕过**、**云网络流量分析**。
 tags: [hello-ctf, cloud]
+stage: index
+domain: [cloud]
+phase: expert
 ---
 
 # 网络安全

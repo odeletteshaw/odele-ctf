@@ -1,8 +1,11 @@
 ---
 id: crypto-sha1
 name: SHA1
-description: 1. `hashpumpy.hashpump(known_sig, known_data, append, keylen)` 枚举 keylen;
+description: CRYPTO · 知识域。SHA-1/SHA-2 系列哈希攻击,核心是长度拓展与选择性前缀碰撞。标签:**哈希长度拓展攻击**。
 tags: [hello-ctf, crypto]
+stage: index
+domain: [crypto]
+phase: expert
 ---
 
 # SHA1

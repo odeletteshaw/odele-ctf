@@ -1,8 +1,11 @@
 ---
 id: misc-archive
 name: 压缩包分析
-description: ```bash
+description: MISC · 知识域。zip/rar/7z 类容器的攻防。标签:**伪加密**、**暴力破解**、**字典攻击**、**掩码攻击**、**明文攻击**、**CRC32碰撞**。
 tags: [hello-ctf, misc]
+stage: index
+domain: [misc]
+phase: expert
 ---
 
 # 压缩包分析

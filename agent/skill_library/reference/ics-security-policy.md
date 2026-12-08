@@ -3,6 +3,9 @@ id: ics-security-policy
 name: 安全策略
 description: security-policy
 tags: [hello-ctf, ics]
+stage: index
+domain: [ics]
+phase: expert
 ---
 
 # 安全策略

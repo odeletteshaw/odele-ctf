@@ -1,8 +1,11 @@
 ---
 id: crypto-additive-cipher
 name: 加法密码
-description: ```python
+description: CRYPTO · 知识域。移位类替换:凯撒、ROT13、ASCII 移位。标签:**凯撒密码**、**ROT13**、**ASCII移位**。
 tags: [hello-ctf, crypto]
+stage: index
+domain: [crypto]
+phase: expert
 ---
 
 # 加法密码

@@ -3,6 +3,9 @@ id: lead-method
 name: 团队长工作法
 description: 先理解题目与约束，把任务拆成可验证的小步，分派给侦察与专家，最后按证据汇总结论。
 tags: [method, lead]
+stage: brief
+domain: []
+phase: lead
 ---
 
 # 团队长工作法

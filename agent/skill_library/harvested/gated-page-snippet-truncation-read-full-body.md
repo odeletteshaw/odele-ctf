@@ -3,6 +3,9 @@ id: gated-page-snippet-truncation-read-full-body
 name: 门控题批量探测被 snippet 截断：报错文案在 <style> 之后，必须用 identity 读全量 body
 description: 逐层请求头门控题里，http_batch 的 snippet 只给前 ~300 字符，而报错文案常在内联 <style> 之后（400+ 字节处），导致所有变体看起来逐字节相同、误判「门控没被突破」；用 Accept-Encoding: identity 读全量 body 才能看到每层文案变化。
 tags: [web, harvested]
+stage: search
+domain: [web]
+phase: expert
 source: harvested
 imported_at: 2026-12-03
 ---

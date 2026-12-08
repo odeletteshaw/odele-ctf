@@ -3,6 +3,9 @@ id: stripped-elf-locate-main-and-backdoor-via-immediates
 name: stripped ELF 定位 main 与后门：用 _start 的 mov rdi 立即数 + system@plt 前的 mov edi 立即数
 description: stripped 时用 _start 里 mov rdi 立即数定位 main，再用 call system@plt 前的 mov edi 立即数反查 .rodata 命令串，判定 ret2text 形态。
 tags: [pwn, reverse, harvested]
+stage: search
+domain: [pwn, reverse]
+phase: expert
 source: harvested
 imported_at: 2026-12-03
 ---

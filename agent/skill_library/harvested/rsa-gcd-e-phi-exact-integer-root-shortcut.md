@@ -3,6 +3,9 @@ id: rsa-gcd-e-phi-exact-integer-root-shortcut
 name: RSA gcd(e,φ)>1：先求 m^g 再判「精确整数开根」跳过单位根 CRT
 description: e 与 φ 不互素时用 e'=e/g 求逆得 m^g mod n；若 integer_nthroot 精确成立则 m^g<n，直接整数开根即唯一解，无需单位根补候选+CRT。
 tags: [crypto, harvested]
+stage: search
+domain: [crypto]
+phase: expert
 source: harvested
 imported_at: 2026-12-03
 ---

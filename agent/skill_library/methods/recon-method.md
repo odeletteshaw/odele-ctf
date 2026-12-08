@@ -3,6 +3,9 @@ id: recon-method
 name: 信息收集清单
 description: 漏洞利用前的前置侦察：系统枚举入口/参数/指纹/泄露面与防御形状，产出可指回原始响应的事实清单，再交给方向专家。
 tags: [method, recon]
+stage: brief
+domain: []
+phase: recon
 ---
 
 # 信息收集清单
