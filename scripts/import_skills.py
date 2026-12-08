@@ -50,6 +50,14 @@ def desc_of(text: str) -> str:
         s = line.strip()
         if s.startswith("**一句话**"):
             return s[len("**一句话**"):].strip(" ：:")
+    # Hello-CTF cards put their one-line tagline in a blockquote right under the title
+    # ("> PWN · 知识域。..."), so prefer that over the first code fence below it.
+    for line in text.splitlines():
+        s = line.strip()
+        if s.startswith(">"):
+            tagline = s.lstrip(">").strip()
+            if tagline:
+                return tagline[:160]
     for line in text.splitlines():
         s = line.strip()
         if s and not s.startswith(("#", ">", "|", "-", "```")):
