@@ -58,9 +58,10 @@ DEFAULT_TEAM = [
                     "只读技能库、不碰目标、不做真正解题"},
     *[
         {"id": f"expert-{direction}", "role": "worker", "kind": "expert",
-         "name": f"{DIRECTION_LABELS[direction]} 专家", "directions": [direction],
-         "skills": ["common-method", f"tag:{direction}"],
-         "description": f"{DIRECTION_LABELS[direction]} 方向攻防专家，按团队长分派解题"}
+         "name": f"{DIRECTION_LABELS[direction]} 渗透测试开发工程师", "directions": [direction],
+         "skills": ["common-method", "exploit-dev-loop", f"tag:{direction}"],
+         "description": f"{DIRECTION_LABELS[direction]} 方向渗透测试开发工程师，完整开发链：静态分析 → "
+                        "寻找注入链 → 编写 exp 程序 → 本地验证 → 打目标 → 读输出调试迭代 → 拿 flag → 留复盘素材"}
         for direction in DEFAULT_EXPERT_DIRECTIONS
     ],
     {"id": "knowledge-harvester", "role": "worker", "kind": "harvest",
@@ -122,7 +123,7 @@ def _default_skills(role: str, kind: str, directions: list[str]) -> list[str]:
     if kind == "recon":
         return list(RECON_SKILLS)
     if kind == "expert":
-        packs = ["common-method"]
+        packs = ["common-method", "exploit-dev-loop"]
         packs += [f"tag:{d}" for d in directions]
         return packs
     if kind == "reporter":

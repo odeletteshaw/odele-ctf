@@ -37,6 +37,36 @@ def _download(url: str, dest: Path, name: str | None = None) -> str:
     return str(path)
 
 
+def _with_scheme(u: str) -> str:
+    """平台 access_url 常是裸 host:port（无 scheme），而 web 工具（httpx）必须有 scheme。
+    tcp-ctf2 端点走 TLS、http-ctf2 走明文 HTTP，据此补 scheme。"""
+    u = str(u).strip()
+    if not u or "://" in u:
+        return u
+    if ".tcp-ctf2." in u or u.endswith(":9999"):
+        return f"https://{u}"
+    return f"http://{u}"
+
+
+def _tcp_mode_url(u: str) -> str | None:
+    """http-ctf2 端点经 OpenResty 代理会覆盖 X-Forwarded-For；tcp-ctf2:9999 直连绕过代理。
+    从 http 地址推导出 https 的 tcp 地址（与 backend.autosolve 一致）。"""
+    if ".http-ctf2." not in u:
+        return None
+    host = u.split("://", 1)[1].split("/", 1)[0].split(":", 1)[0]
+    return f"https://{host.replace('http-ctf2', 'tcp-ctf2')}:9999"
+
+
+def _append_target(ctx: dict[str, Any], u: str) -> None:
+    """规范化 URL 并去重追加；http 端点额外补 tcp 直连地址（绕过 XFF 覆盖代理）。"""
+    if not u:
+        return
+    norm = _with_scheme(u)
+    for candidate in (norm, _tcp_mode_url(norm)):
+        if candidate and candidate not in ctx["targets"]:
+            ctx["targets"].append(candidate)
+
+
 def _fetch_with_client(client, category: str, workdir: Path, ctx: dict[str, Any]) -> dict[str, Any]:
     def call(tool: str, args: dict) -> dict:
         try:
@@ -111,12 +141,9 @@ def _fetch_with_client(client, category: str, workdir: Path, ctx: dict[str, Any]
                 time.sleep(5)
                 continue
             if env.get("access_ready"):
-                if env.get("access_url"):
-                    ctx["targets"].append(env["access_url"])
+                _append_target(ctx, env.get("access_url"))
                 for au in env.get("access_urls") or []:
-                    u = au.get("url") if isinstance(au, dict) else au
-                    if u and u not in ctx["targets"]:
-                        ctx["targets"].append(u)
+                    _append_target(ctx, au.get("url") if isinstance(au, dict) else au)
                 break
             time.sleep(5)
         if not ctx["targets"]:
