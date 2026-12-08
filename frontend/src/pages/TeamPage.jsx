@@ -46,6 +46,7 @@ function SkillPicker({ library, tags, domains, stages, value, onChange }) {
   const [q, setQ] = useState('')
   const [domain, setDomain] = useState('')
   const [stage, setStage] = useState('')
+  const [kindFilter, setKindFilter] = useState('')
   const known = new Set([...library.map((s) => s.id), ...tags.map((t) => `tag:${t}`)])
   const extras = value.filter((v) => !known.has(v))
   const toggle = (selector) => onChange(value.includes(selector)
@@ -53,6 +54,7 @@ function SkillPicker({ library, tags, domains, stages, value, onChange }) {
   const needle = q.trim().toLowerCase()
   const filtered = library.filter((s) => {
     if (needle && !`${s.name} ${s.description} ${s.tags.join(' ')}`.toLowerCase().includes(needle)) return false
+    if (kindFilter && s.kind !== kindFilter) return false
     if (domain && !(s.domain || []).includes(domain)) return false
     if (stage && s.stage !== stage) return false
     return true
@@ -80,6 +82,11 @@ function SkillPicker({ library, tags, domains, stages, value, onChange }) {
       </Stack>
       <TextField size="small" fullWidth placeholder="搜索技能…" value={q}
         onChange={(e) => setQ(e.target.value)} sx={{ mb: 1 }} />
+      <Box sx={{ mb: 0.5 }}>
+        <Typography variant="caption" color="text.secondary">类别</Typography>
+        {filterChips(['method', 'reference', 'harvested'], kindFilter, setKindFilter,
+          (k) => KIND_LABEL[k] || k)}
+      </Box>
       {!!domains.length && (
         <Box sx={{ mb: 0.5 }}>
           <Typography variant="caption" color="text.secondary">方向</Typography>
@@ -140,6 +147,7 @@ export default function TeamPage() {
   const [content, setContent] = useState(null)
   const [loading, setLoading] = useState(false)
   const [skillQuery, setSkillQuery] = useState('')
+  const [kindFilter, setKindFilter] = useState('')
   const [createOpen, setCreateOpen] = useState(false)
   const [draft, setDraft] = useState({ name: '', description: '', skills: [] })
   const [editing, setEditing] = useState(null)
@@ -174,21 +182,18 @@ export default function TeamPage() {
   const entries = useMemo(() => {
     const list = info?.entries || []
     const needle = skillQuery.trim().toLowerCase()
-    if (!needle) return list
-    return list.filter((e) => `${e.name} ${e.description}`.toLowerCase().includes(needle))
-  }, [info, skillQuery])
-
-  // Loading-lifecycle breakdown of the selected role's bound skills.
-  const stageCounts = useMemo(() => {
-    const c = { brief: 0, index: 0, search: 0 }
-    for (const e of (info?.entries || [])) if (c[e.stage] != null) c[e.stage] += 1
-    return c
-  }, [info])
+    return list.filter((e) => {
+      if (kindFilter && e.kind !== kindFilter) return false
+      if (needle && !`${e.name} ${e.description}`.toLowerCase().includes(needle)) return false
+      return true
+    })
+  }, [info, skillQuery, kindFilter])
 
   useEffect(() => {
     setSelectedEntry(0)
     setContent(null)
     setSkillQuery('')
+    setKindFilter('')
   }, [selectedId])
 
   useEffect(() => {
@@ -319,22 +324,28 @@ export default function TeamPage() {
                   {member.description}
                 </Typography>
               )}
-              <Stack direction="row" spacing={0.5} sx={{ mt: 1 }} flexWrap="wrap" useFlexGap>
-                {(info?.skill_labels || []).map((s) => (
-                  <Chip key={s.selector} size="small"
-                    label={s.kind === 'tag' ? `tag:${s.label}` : s.label}
-                    variant={s.kind === 'tag' ? 'outlined' : 'filled'}
-                    title={s.selector} />
-                ))}
-                {!(info?.skill_labels || []).length && (
-                  <Typography variant="caption" color="text.secondary">未绑定技能</Typography>
-                )}
-              </Stack>
+              {(info?.skill_labels || []).some((s) => s.kind === 'tag') && (
+                <Stack direction="row" spacing={0.5} sx={{ mt: 1 }} flexWrap="wrap" useFlexGap>
+                  {(info?.skill_labels || []).filter((s) => s.kind === 'tag').map((s) => (
+                    <Chip key={s.selector} size="small" label={`tag:${s.label}`}
+                      variant="outlined" title={s.selector} />
+                  ))}
+                </Stack>
+              )}
               <TextField size="small" fullWidth placeholder="搜索该角色的技能…" value={skillQuery}
                 onChange={(e) => setSkillQuery(e.target.value)} sx={{ mt: 1.5 }}
                 InputProps={{ startAdornment: <InputAdornment position="start"><SearchIcon fontSize="small" /></InputAdornment> }} />
+              <Stack direction="row" spacing={0.5} flexWrap="wrap" useFlexGap sx={{ mt: 1 }}>
+                {['', 'method', 'reference', 'harvested'].map((k) => (
+                  <Chip key={k} size="small" clickable
+                    label={k === '' ? '全部' : (KIND_LABEL[k] || k)}
+                    color={kindFilter === k ? 'secondary' : 'default'}
+                    variant={kindFilter === k ? 'filled' : 'outlined'}
+                    onClick={() => setKindFilter(k)} />
+                ))}
+              </Stack>
               <Typography variant="caption" color="text.secondary">
-                {entries.length} 条技能 · 启动内联 {stageCounts.brief} · 索引 {stageCounts.index} · 按需检索 {stageCounts.search}
+                {entries.length} 条技能
               </Typography>
             </Box>
             <Divider />
@@ -346,10 +357,8 @@ export default function TeamPage() {
                     primary={<Stack direction="row" spacing={0.5} alignItems="center">
                       <Typography variant="body2" noWrap>{entry.name}</Typography>
                       <Chip size="small" label={KIND_LABEL[entry.kind] || entry.kind} variant="outlined" />
-                      <Chip size="small" label={STAGE_LABEL[entry.stage] || entry.stage}
-                        color={STAGE_COLOR[entry.stage] || 'default'} />
                     </Stack>}
-                    secondary={`${(entry.domain || []).map((d) => DOMAIN_LABEL[d] || d).join('/') || '跨方向'} · ${entry.description || entry.file}`}
+                    secondary={entry.description || entry.file}
                     secondaryTypographyProps={{ noWrap: true }}
                   />
                 </ListItemButton>
@@ -374,8 +383,10 @@ export default function TeamPage() {
               <Typography variant="h6">{content.name}</Typography>
               <Stack direction="row" spacing={0.75} alignItems="center" sx={{ mt: 0.5 }} flexWrap="wrap" useFlexGap>
                 <Chip size="small" label={KIND_LABEL[content.kind] || content.kind} variant="outlined" />
-                <Chip size="small" label={STAGE_LABEL[content.stage] || content.stage}
-                  color={STAGE_COLOR[content.stage] || 'default'} />
+                {content.stage && (
+                  <Chip size="small" label={STAGE_LABEL[content.stage] || content.stage}
+                    color={STAGE_COLOR[content.stage] || 'default'} />
+                )}
                 {(content.domain || []).map((d) => (
                   <Chip key={d} size="small" label={DOMAIN_LABEL[d] || d} variant="outlined" />
                 ))}
