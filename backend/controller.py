@@ -356,8 +356,9 @@ class Controller:
         spec = s.spec or {}
         if spec.get("ctf2_token"):
             # 打题模式：重试同一道题（ctf2 重新开环境，不拿下一道新题）。
-            cid = s.state.get("challenge_id")
-            gid = s.state.get("ground_id")
+            # reset 会清空 state，所以题目 id 优先看 spec（持久），state 只在还没落进 spec 时兜底。
+            cid = spec.get("challenge_id") or s.state.get("challenge_id")
+            gid = spec.get("ground_id") or s.state.get("ground_id")
             if cid and gid:
                 new_spec = dict(spec)
                 new_spec["challenge_id"] = cid
