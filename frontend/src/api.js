@@ -53,6 +53,8 @@ export const getTeamPacks = () => api('/api/team/packs')
 export const createTeamRole = (body) => api('/api/team/roles', { method: 'POST', body: JSON.stringify(body) })
 export const deleteTeamRole = (id) => api(`/api/team/roles/${encodeURIComponent(id)}`, { method: 'DELETE' })
 export const getLibrarySkill = (id) => api(`/api/skills/${encodeURIComponent(id)}`)
+export const getMemoryLessons = () => api('/api/memory/lessons')
+export const deleteMemoryLesson = (id) => api(`/api/memory/lessons/${id}`, { method: 'DELETE' })
 export const approveSession = (id, node, approved) =>
   api(`/api/sessions/${id}/approve`, { method: 'POST', body: JSON.stringify({ node, approved }) })
 export const sendGuidance = (id, text) =>

@@ -3,8 +3,10 @@ import { AppBar, Toolbar, Typography, Button, Box, Stack, Tooltip } from '@mui/m
 import SecurityIcon from '@mui/icons-material/Security'
 import GroupIcon from '@mui/icons-material/Group'
 import SettingsIcon from '@mui/icons-material/Settings'
+import PsychologyIcon from '@mui/icons-material/Psychology'
 import PlayPage from './pages/PlayPage.jsx'
 import TeamPage from './pages/TeamPage.jsx'
+import MemoryPage from './pages/MemoryPage.jsx'
 import SessionPage from './pages/SessionPage.jsx'
 import ConfigPage from './pages/ConfigPage.jsx'
 
@@ -24,6 +26,7 @@ export default function App() {
           <Stack direction="row" spacing={0.5}>
             {[
               { path: '/team', label: '团队与技能', icon: <GroupIcon /> },
+              { path: '/memory', label: '记忆', icon: <PsychologyIcon /> },
               { path: '/config', label: '配置管理', icon: <SettingsIcon /> },
             ].map((n) => {
               const active = location.pathname === n.path
@@ -46,6 +49,7 @@ export default function App() {
         <Routes>
           <Route path="/" element={<PlayPage />} />
           <Route path="/team" element={<TeamPage />} />
+          <Route path="/memory" element={<MemoryPage />} />
           <Route path="/sessions/:id" element={<SessionPage />} />
           <Route path="/config" element={<ConfigPage />} />
         </Routes>

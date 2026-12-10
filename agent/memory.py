@@ -157,6 +157,36 @@ def search_lessons(query: str, category: str | None = None, limit: int = 3,
     return out
 
 
+def list_lessons(category: str | None = None) -> list[dict[str, Any]]:
+    """All lessons (compact fields), most recently seen first — for the UI."""
+    conn = _conn()
+    try:
+        if category:
+            rows = conn.execute(
+                "SELECT id, category, signal, action, pitfall, success, count, last_seen, "
+                "created_at FROM lessons WHERE category = ? ORDER BY last_seen DESC",
+                (category,)).fetchall()
+        else:
+            rows = conn.execute(
+                "SELECT id, category, signal, action, pitfall, success, count, last_seen, "
+                "created_at FROM lessons ORDER BY last_seen DESC").fetchall()
+    finally:
+        conn.close()
+    return [{"id": r[0], "category": r[1], "signal": r[2], "action": r[3], "pitfall": r[4],
+             "success": bool(r[5]), "count": r[6], "last_seen": r[7], "created_at": r[8]}
+            for r in rows]
+
+
+def delete_lesson(lesson_id: int) -> bool:
+    conn = _conn()
+    try:
+        cur = conn.execute("DELETE FROM lessons WHERE id = ?", (lesson_id,))
+        conn.commit()
+        return cur.rowcount > 0
+    finally:
+        conn.close()
+
+
 def recall_tool() -> Tool:
     """recall_lesson: pull up distilled past lessons during a solve."""
     def handler(args: dict[str, Any]) -> str:

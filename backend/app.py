@@ -459,6 +459,18 @@ def team_packs():
             "stages": stages(), "domains": domains(), "phases": phases()}
 
 
+@app.get("/api/memory/lessons")
+def memory_lessons():
+    from agent.memory import list_lessons
+    return {"lessons": list_lessons()}
+
+
+@app.delete("/api/memory/lessons/{lesson_id}")
+def memory_delete_lesson(lesson_id: int):
+    from agent.memory import delete_lesson
+    return {"ok": delete_lesson(lesson_id)}
+
+
 @app.post("/api/team/roles")
 def create_team_role(body: dict):
     from backend.team import create_role
