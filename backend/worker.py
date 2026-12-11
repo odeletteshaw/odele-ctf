@@ -47,14 +47,11 @@ def worker_main(spec: dict[str, Any], events_q: Any, guidance_q: Any,
 
     # Real targets may not use flag{...}; honor a custom prefix.
     pattern = None
-    if (spec.get("kind") == "custom"
-            and not spec.get("platform_challenge_id")
-            and not spec.get("ctf2_token")):
+    if spec.get("kind") == "custom" and not spec.get("ctf2_token"):
         prefix = spec.get("flag_prefix")
-        # Manual custom targets with an explicit prefix are strict. Platform specs
-        # (even ones created before flag_prefix was emptied) use the generic extractor
-        # so CTF2/VNCTF/flag variants are candidates; submission decides. ctf2 打题
-        # sessions use the same generic extractor: the platform flag prefix is CTF2{}.
+        # Manual custom targets with an explicit prefix are strict; otherwise use the
+        # generic extractor so CTF2/VNCTF/flag variants are candidates, and submission
+        # decides. ctf2 打题 sessions use the generic extractor (platform prefix CTF2{}).
         if prefix:
             pattern = re.compile(re.escape(prefix) + r"\{[^}\n\"']+\}")
 
@@ -78,21 +75,15 @@ def worker_main(spec: dict[str, Any], events_q: Any, guidance_q: Any,
         outcome = None
         if spec.get("team"):
             def ask_user_callback(request: dict[str, Any]) -> str:
-                """Emit an @mention and block until the user replies on the Calls page."""
+                """Emit an @mention and return at once — never block waiting for the user.
+                The run ends as needs_human (see the status decision below) and the
+                autosolve loop moves on to the next challenge."""
                 if replies_q is None:
                     return "No user is attached to this run; proceed with best effort."
                 events_q.put({"type": "mention", "status": "pending", **request})
-                deadline = time.time() + 300
-                while time.time() < deadline:
-                    try:
-                        text = replies_q.get(timeout=1)
-                    except Exception:
-                        continue
-                    events_q.put({"type": "mention", "status": "answered",
-                                  "reply": text, **request})
-                    return text
                 events_q.put({"type": "mention", "status": "timeout", **request})
-                return "No reply from the user (timeout); proceed with best effort and state assumptions."
+                return ("No reply from the user (marked needs_human); "
+                        "stop here and let the human take over this challenge.")
 
             def approve_request(request: dict[str, Any]) -> bool:
                 """Block until the user approves/rejects this DAG node (or time out)."""
@@ -156,7 +147,7 @@ def worker_main(spec: dict[str, Any], events_q: Any, guidance_q: Any,
         submit_result = ((challenge_ctx or {}).get("submit_result")
                          if spec.get("ctf2_token") else None)
         if submit_result is not None:
-            # 打题模式：ctf2 角色已提交，按平台提交结果判 solved/failed。
+            # 打题模式：ctf2 角色已提交，按平台提交结果判 solved / 待人工。
             if submit_result.get("accepted"):
                 status = "solved"
                 if result and submit_result.get("flag"):
@@ -164,27 +155,23 @@ def worker_main(spec: dict[str, Any], events_q: Any, guidance_q: Any,
                 if submit_result.get("already_solved"):
                     note = "平台已解（ALREADY_SOLVED，无法单独校验）"
             else:
-                status = "failed"
-                note = f"提交失败：{submit_result.get('code')} {submit_result.get('message') or ''}"
-        elif spec.get("platform_challenge_id"):
-            # Only the controller/platform may claim success for a platform task; a
-            # local flag-shaped string can still be a decoy. "done" lets _submit_slot
-            # verify the candidates and set solved/failed.
-            status = "done"
+                # flag 被平台拒绝 = 没解对（诱饵/假 flag），本质还是要人工介入，而不是「失败」。
+                status = "needs_human"
+                note = f"需要人工介入：提交被平台拒绝（{submit_result.get('code')} {submit_result.get('message') or ''}）"
         elif known_flag is not None:
             status = "solved" if result.flag == known_flag else "failed"
             if status == "failed":
                 note = "本地提取的 flag 与期望值不符"
         else:
-            status = "solved" if result.flag else "done"  # custom: can't verify, just report
-            if status == "done":
-                note = "已跑完，但结果无法验证（自定义目标无平台校验）"
-        # A "failed" run has no real flag: result.flag here is a rejected candidate —
-        # often a placeholder/test value the model echoed from the challenge text
+            # custom / 打题未提交：没拿到 flag 就是要人工介入，不再有模糊的「完成」态。
+            status = "solved" if result.flag else "needs_human"
+            if status == "needs_human":
+                note = "需要人工介入：未取得 flag"
+        # A "failed"/"needs_human" run has no real flag: result.flag here is a rejected
+        # candidate or a placeholder/test value the model echoed from the challenge text
         # (e.g. flag{token_hex(12)}). Never surface it in the session's flag slot, or
-        # the page shows a fake flag as if the challenge were solved. Only a confirmed
-        # (solved) or unverifiable-but-reported (done/custom) flag belongs there.
-        shown_flag = result.flag if status != "failed" else None
+        # the page shows a fake flag as if the challenge were solved.
+        shown_flag = result.flag if status not in ("failed", "needs_human") else None
         events_q.put({"type": "status", "status": status, "flag": shown_flag,
                       "flags": candidates, "error": note,
                       "challenge_id": (challenge_ctx or {}).get("challenge_id"),
