@@ -26,6 +26,7 @@ from agent.loop import (
     extract_flags,
     flag_candidates,
     run_loop,
+    unique_flag,
 )
 from agent.memory import harvest_lesson_tool, recall_tool
 from agent.skills import briefing, index, playbook, resolve, role_skill_tool
@@ -550,8 +551,10 @@ def _run_node(
         persist=False, diagnostic=diagnostic, should_stop=_deadline_stop,
     )
     timed_out = time.time() > deadline
-    flags = extract_flags(final_text, flag_pattern)
-    return SolveResult(flags[-1] if flags else None, final_text, calls, timed_out)
+    # Only an unambiguous single flag marks the node solved. A recon-style fact sheet
+    # quoting a decoy list (several flag-shaped strings) must not look like "the flag".
+    flag = unique_flag(final_text, flag_pattern)
+    return SolveResult(flag, final_text, calls, timed_out)
 
 
 def run_team_legacy(

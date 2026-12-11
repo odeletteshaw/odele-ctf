@@ -105,6 +105,21 @@ def flag_candidates(text: str, pattern: "re.Pattern[str] | None" = None) -> list
     return found
 
 
+def unique_flag(text: str, pattern: "re.Pattern[str] | None" = None) -> str | None:
+    """The flag in `text`, only when it is unambiguous — exactly one *distinct*
+    flag-shaped string.
+
+    A response that prints several flag-shaped strings is not evidence of *the* flag:
+    a challenge can render a decoy list in its default page (e.g. FlaskLight's
+    `['CCC{…}', 'CCC{…}']`) or a decoy `flag{…}` beside the real `CTF2{…}`. Treating
+    that as "solved" ends the run before the exploit actually happens, so such strings
+    stay candidates (see `flag_candidates`) but never stop the solve. Only a single
+    distinct flag terminates.
+    """
+    flags = list(dict.fromkeys(flag_candidates(text, pattern)))
+    return flags[0] if len(flags) == 1 else None
+
+
 @dataclass
 class Tool:
     """One capability the model may call. The handler takes parsed JSON args and
@@ -359,7 +374,12 @@ def run_loop(
             elif matches:
                 seen_flags.update(matches)
                 if found_in_output is None and not flag_hint_sent:
-                    found_in_output = matches[-1]
+                    # Several flag-shaped strings in one response (a decoy list, or a
+                    # decoy beside the real flag) is not evidence of *the* flag. Only an
+                    # unambiguous single flag stops the run early.
+                    unambiguous = unique_flag(str(output), flag_pattern)
+                    if unambiguous is not None:
+                        found_in_output = unambiguous
         # Two bad argument blobs in a row usually means the model is imitating its own
         # malformed output. Stop the spiral before it grows (and before it fills the context).
         stalled = False
