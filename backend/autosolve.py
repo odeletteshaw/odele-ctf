@@ -3,8 +3,8 @@
 prepare_challenge() fetches the challenge detail, downloads attachments into a temp dir,
 starts (and waits for) the container environment if the challenge has one, and returns a
 spec that backend.builder.build_task() can run, plus the metadata needed to submit the flag.
-Only the categories our custom solver supports (web / crypto / forensics) are returned;
-anything else yields None so the caller can skip it.
+The five platform directions (web / pwn / crypto / misc / reverse) map to themselves;
+anything else is folded into the "others" direction.
 """
 
 import tempfile
@@ -13,8 +13,10 @@ import time
 from backend.platform import PlatformClient, PlatformError
 
 # platform category string -> our custom direction (build_task supports these).
-SUPPORTED = {"WEB": "web", "CRYPTO": "crypto", "MISC": "misc", "FORENSICS": "forensics",
-             "PWN": "pwn", "REVERSE": "reverse"}
+# 平台目前只有这五个方向的题；其它分类统一归到「其它」(others)。
+SUPPORTED = {"WEB": "web", "CRYPTO": "crypto", "MISC": "misc", "PWN": "pwn",
+             "REVERSE": "reverse"}
+OTHER = "others"
 
 # our custom direction -> platform category string (reverse of SUPPORTED), for filtering
 # next-challenges by category so each direction only fetches its own challenges.
@@ -136,9 +138,7 @@ def _wait_environment(client: PlatformClient, ground_id, challenge_id) -> list[s
 
 def prepare_challenge(client: PlatformClient, item: dict) -> tuple[dict, dict] | None:
     """Return (spec, meta) for a challenge item, or None if its category is unsupported."""
-    direction = SUPPORTED.get(str(item.get("category", "")).upper())
-    if direction is None:
-        return None
+    direction = SUPPORTED.get(str(item.get("category", "")).upper()) or OTHER
 
     ground_id = item["practice_ground_id"]
     challenge_id = item["id"]

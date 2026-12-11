@@ -31,7 +31,7 @@ from agent.tools.sandbox import python_tool  # noqa: E402
 Built = tuple[str | None, list[Tool], str, str, Callable[[], None], dict | None]
 
 # Directions with role experts/skill packs but no dedicated hermetic category.
-EXTRA_DIRECTIONS = {"cloud", "blockchain", "ics", "iot", "ir", "pentest"}
+EXTRA_DIRECTIONS = {"cloud", "blockchain", "ics", "iot", "ir", "pentest", "others"}
 
 # All temp files live under the project root (Colima mounts /Users, so docker can see it).
 _RUN_ROOT = Path(__file__).resolve().parent.parent / ".task-runs"
@@ -279,10 +279,17 @@ def _dynamic_pwn_tools(challenge_ctx: dict, workdir: Path) -> list[Tool]:
         name="send_input",
         description=("连接远程 pwn 服务（nc 到靶机 tcp 端点）投喂 payload 并返回输出；"
                      "payload 用 hex（推荐，便于 p64 地址与 NUL 字节）或 text。"
-                     "flag 在远程服务环境里，要打远程服务而不是本地二进制。"),
+                     "flag 在远程服务环境里，要打远程服务而不是本地二进制。"
+                     "连接跨调用保持，多步交互（scanf 读长度 → read 读溢出 → system 起 shell 读命令）"
+                     "绝不能一次 sendall 全塞进去：scanf 的缓冲 stdio 会预读并抢走本该给后面 raw read/shell 的字节，"
+                     "导致程序卡死或崩溃。要分步：先 send_input 送长度并用 wait_for 等下一个提示（如 wait_for='name?'），"
+                     "再 send_input 送 payload；payload 尾部追加的 shell 命令会在 read 吃掉溢出字节后由 shell 执行。"),
         parameters={"type": "object", "properties": {
             "hex": {"type": "string", "description": "Hex 编码的 payload 字节"},
             "text": {"type": "string", "description": "纯文本 payload"},
+            "wait_for": {"type": "string", "description":
+                "可选：发送后读到这个 UTF-8 提示子串（只在新输出里匹配）就立即返回（recvuntil）。"
+                "用于多步交互同步，如送完 scanf 长度后 wait_for='name?'。"},
         }},
         handler=nc_handler,
         repeat_key=lambda args: ("send_input", json.dumps(args or {}, sort_keys=True)),

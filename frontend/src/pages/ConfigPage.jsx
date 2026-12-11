@@ -13,8 +13,8 @@ import {
   getDirectionTokens, setDirectionTokens, getLlmKeys, addLlmKey, deleteLlmKey, setLlmKeyAliases, setLlmKeyDirections,
 } from '../api.js'
 
-const DIRECTIONS = ['web', 'crypto', 'misc', 'forensics', 'pwn', 'reverse', 'ai',
-  'cloud', 'blockchain', 'ics', 'iot', 'ir', 'pentest']
+const DIRECTIONS = ['web', 'pwn', 'crypto', 'misc', 'reverse', 'others']
+const DIR_LABELS = { web: 'web', pwn: 'pwn', crypto: 'crypto', misc: 'misc', reverse: 'reverse', others: '其它' }
 
 const MENU = [
   { id: 'llm', label: '大模型（LLM）' },
@@ -221,7 +221,7 @@ export default function ConfigPage() {
                 <TableBody>
                   {DIRECTIONS.map((d) => (
                     <TableRow key={d}>
-                      <TableCell sx={{ fontFamily: 'Menlo,monospace' }}>{d}</TableCell>
+                      <TableCell sx={{ fontFamily: 'Menlo,monospace' }}>{DIR_LABELS[d] || d}</TableCell>
                       <TableCell>
                         <TextField select size="small" fullWidth value={llmKeyDirs[d] ?? ''}
                           onChange={(e) => setLlmKeyDirs({ ...llmKeyDirs, [d]: e.target.value === '' ? undefined : parseInt(e.target.value, 10) })}>
@@ -283,7 +283,7 @@ export default function ConfigPage() {
                 <TableBody>
                   {DIRECTIONS.map((d) => (
                     <TableRow key={d}>
-                      <TableCell sx={{ fontFamily: 'Menlo,monospace' }}>{d}</TableCell>
+                      <TableCell sx={{ fontFamily: 'Menlo,monospace' }}>{DIR_LABELS[d] || d}</TableCell>
                       <TableCell>
                         <TextField select size="small" fullWidth value={dirTokens[d] ?? ''}
                           onChange={(e) => setDirTokens({ ...dirTokens, [d]: e.target.value === '' ? undefined : parseInt(e.target.value, 10) })}>

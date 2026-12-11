@@ -18,8 +18,8 @@ import {
 } from '../api.js'
 import SessionPage from './SessionPage.jsx'
 
-const DIRECTIONS = ['web', 'crypto', 'misc', 'forensics', 'pwn', 'reverse', 'ai',
-  'cloud', 'blockchain', 'ics', 'iot', 'ir', 'pentest']
+const DIRECTIONS = ['web', 'pwn', 'crypto', 'misc', 'reverse', 'others']
+const DIR_LABELS = { web: 'web', pwn: 'pwn', crypto: 'crypto', misc: 'misc', reverse: 'reverse', others: '其它' }
 const ALL = '__all__'
 
 const STATUS = {
@@ -34,7 +34,7 @@ const STATUS = {
 const FAILED = ['done', 'failed', 'error', 'cancelled']
 
 export default function PlayPage() {
-  const [dir, setDir] = useState('web')
+  const [dir, setDir] = useState(ALL)
   const [tab, setTab] = useState('auto')
   const [sessions, setSessions] = useState([])
   const [slots, setSlots] = useState([])
@@ -193,7 +193,7 @@ export default function PlayPage() {
               <ListItemButton key={d} selected={d === dir} onClick={() => setDir(d)}
                 sx={{ borderRadius: 1, mb: 0.25, flexDirection: 'column', alignItems: 'stretch', px: 1.5, py: 0.5 }}>
                 <Typography variant="body2" sx={{ fontWeight: d === dir ? 700 : 400 }}>
-                  {d}
+                  {DIR_LABELS[d] || d}
                 </Typography>
                 <Typography variant="caption" color="text.secondary">{n} 题</Typography>
               </ListItemButton>
@@ -254,7 +254,7 @@ export default function PlayPage() {
                   startIcon={dirRunning ? <StopIcon /> : <PlayArrowIcon />}
                   onClick={dirRunning ? doStopDir : doStart}
                   disabled={!dirRunning && !selectedUsable}>
-                  {dirRunning ? `停止 ${dir} 方向` : `打 ${dir} 方向`}
+                  {dirRunning ? `停止 ${DIR_LABELS[dir] || dir} 方向` : `打 ${DIR_LABELS[dir] || dir} 方向`}
                 </Button>
                 <TextField select size="small" label="题数" value={maxn}
                   onChange={(e) => setMaxn(parseInt(e.target.value, 10) || 1)} sx={{ width: 76 }}>
@@ -270,7 +270,7 @@ export default function PlayPage() {
           ) : (
             <Stack direction="column" spacing={1}>
               <Typography variant="caption" color="text.secondary">
-                把 URL 和附件绝对路径写成一段话（如「靶机 http://1.2.3.4:8080，附件在 /Users/me/a.zip」），方向是左侧选中的 {dir}。
+                把 URL 和附件绝对路径写成一段话（如「靶机 http://1.2.3.4:8080，附件在 /Users/me/a.zip」），方向是左侧选中的 {DIR_LABELS[dir] || dir}。
               </Typography>
               <TextField fullWidth size="small" multiline minRows={3}
                 placeholder={'http://1.2.3.4:8080  附件 /Users/me/flag.zip\n题目描述……'}

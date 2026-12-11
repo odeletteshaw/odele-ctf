@@ -198,6 +198,11 @@ def nc_send_input_tool(host: str, port: int) -> Tool:
             data = str(args.get("text", "")).encode()
         if len(data) > 4096:
             return f"Error: payload too large ({len(data)} > 4096 bytes)."
+        # wait_for：发送后先读到指定子串（recvuntil）再返回，用于「先送长度/阶段一，等提示
+        # 再送下一步」的多步交互。子串按 UTF-8 文本匹配（如 "name?"、"$ "、"> "）。
+        wait_for = None
+        if args.get("wait_for"):
+            wait_for = str(args["wait_for"]).encode()
         # 原样发送（send 语义，不自动补换行）：read() 定长读对多出来的换行很敏感，
         # 会自动覆盖 saved ebp 首字节等关键位置，污染泄漏/偏移。行式输入（gets/scanf）
         # 需要换行时，由调用方自己在 hex/text 里带上 0x0a。
@@ -207,12 +212,14 @@ def nc_send_input_tool(host: str, port: int) -> Tool:
         for _attempt in range(2):
             conn = sock_state["conn"]
             sock, banner = conn if conn is not None else (None, b"")
+            fresh = False  # 本次是否新建连接：banner 只在新建时展示一次，复用连接不再重复
             if sock is None:
                 try:
                     sock, banner = _connect()
                 except RuntimeError as error:
                     return f"Error: {error}"
                 sock_state["conn"] = (sock, banner)
+                fresh = True
             send_ok = True
             try:
                 if data:
@@ -223,8 +230,11 @@ def nc_send_input_tool(host: str, port: int) -> Tool:
             if not send_ok:
                 _close_conn()  # 旧连接已死，重连再投喂
                 continue
-            out = banner
-            sock.settimeout(10)
+            # banner 只在本次新建连接时展示一次；复用旧连接时输出里不再重复出现，
+            # 否则每次输出都带 "Do you know repeater?" 会误导 agent 以为每轮都重连了。
+            out = banner if fresh else b""
+            new = b""  # 本次调用新收到的字节；wait_for 只在新数据里匹配，避免被 banner 误命中
+            sock.settimeout(5 if wait_for is not None else 10)
             eof = False
             try:
                 while True:
@@ -237,7 +247,10 @@ def nc_send_input_tool(host: str, port: int) -> Tool:
                         eof = True
                         print(f"[nc] recv EOF, got {len(out)}B", flush=True)
                         break
+                    new += chunk
                     out += chunk
+                    if wait_for is not None and wait_for in new:
+                        break  # 命中提示子串：程序通常已阻塞等下一步输入，立即返回
                     if len(out) > MAX_OUTPUT:
                         out += b"\n...[truncated]"
                         break
@@ -268,15 +281,29 @@ def nc_send_input_tool(host: str, port: int) -> Tool:
             "(not the local binary) to read it. Each call reconnects if the service already "
             "exited after the previous input (one-shot binaries). "
             "Non-UTF-8 bytes in the output (e.g. leaked libc addresses) are shown as \\xNN "
-            "escapes — decode them back to bytes to recover the address."
+            "escapes — decode them back to bytes to recover the address. "
+            "The connection PERSISTS across calls, so a multi-step interaction (e.g. scanf for a "
+            "length, then read() of that many bytes, then a spawned shell reading a command) "
+            "must NOT be sent as one blob: one blob lets scanf's buffered stdio read ahead and "
+            "steal the bytes meant for the later raw read()/shell, so the program hangs or "
+            "crashes. Split it into steps — first send_input the length with wait_for set to the "
+            "next prompt (e.g. wait_for='name?'), THEN send_input the payload; a shell command "
+            "appended after the payload is read by the spawned shell once read() has consumed "
+            "the overflow bytes."
         ),
         parameters={
             "type": "object",
             "properties": {
                 "hex": {"type": "string", "description": "Hex-encoded payload bytes."},
                 "text": {"type": "string", "description": "UTF-8 payload (alternative to hex)."},
+                "wait_for": {"type": "string", "description":
+                    "Optional UTF-8 prompt substring. After sending, read until this substring "
+                    "appears in the NEW output, then return immediately (recvuntil semantics). "
+                    "Use it to synchronize a multi-step exchange — e.g. wait_for='name?' after "
+                    "sending a scanf length, before sending the overflow payload."},
             },
         },
         handler=handler,
-        repeat_key=lambda args: [str(args.get("hex", "")), str(args.get("text", ""))],
+        repeat_key=lambda args: [str(args.get("hex", "")), str(args.get("text", "")),
+                                 str(args.get("wait_for", ""))],
     )
