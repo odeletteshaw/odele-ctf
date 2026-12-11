@@ -258,7 +258,7 @@ export default function PlayPage() {
                 </Button>
                 <TextField select size="small" label="题数" value={maxn}
                   onChange={(e) => setMaxn(parseInt(e.target.value, 10) || 1)} sx={{ width: 76 }}>
-                  {[1, 3, 5, 10].map((n) => <MenuItem key={n} value={n}>{n}</MenuItem>)}
+                  {[1, 5, 10, 50].map((n) => <MenuItem key={n} value={n}>{n}</MenuItem>)}
                 </TextField>
                 <Tooltip title="批量删除失败任务">
                   <IconButton color="error" size="small" onClick={() => batchDelete().then(refresh)}>

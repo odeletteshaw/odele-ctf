@@ -14,12 +14,9 @@ async function api(path, opts = {}) {
 
 export const listSessions = () => api('/api/sessions')
 export const getSession = (id) => api(`/api/sessions/${id}`)
-export const getStatus = () => api('/api/status')
-export const getPlatformStatus = () => api('/api/platform/status')
 export const getSlots = () => api('/api/autosolve/slots')
 
 export const startAutosolve = (body) => api('/api/autosolve/start', { method: 'POST', body: JSON.stringify(body) })
-export const stopAutosolve = () => api('/api/autosolve/stop', { method: 'POST' })
 export const stopDirection = (direction) => api('/api/autosolve/stop_direction', { method: 'POST', body: JSON.stringify({ direction }) })
 export const stopSession = (id) => api(`/api/sessions/${id}/stop`, { method: 'POST' })
 export const deleteSession = (id) => api(`/api/sessions/${id}/delete`, { method: 'POST' })
