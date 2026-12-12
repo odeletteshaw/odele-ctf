@@ -332,6 +332,7 @@ def _build_play(spec: dict[str, Any], ctf2_token: str) -> Built:
         "category": category,
         "difficulty": spec.get("difficulty"),
         "failed": spec.get("failed") or [],
+        "solved": spec.get("solved") or [],
         "workdir": str(workdir),
     }
     cleanup_client = None

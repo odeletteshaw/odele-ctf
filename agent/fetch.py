@@ -83,6 +83,7 @@ def _fetch_with_client(client, category: str, workdir: Path, ctx: dict[str, Any]
         pass
     else:
         failed = set(ctx.get("failed") or [])
+        solved = set(ctx.get("solved") or [])
         nc_args: dict[str, Any] = {"limit": 30, "source": "practice"}
         if category != OTHER:
             nc_args["category"] = category
@@ -94,11 +95,12 @@ def _fetch_with_client(client, category: str, workdir: Path, ctx: dict[str, Any]
             # 「其它」＝五个明确方向之外的分类：不传 category 拉全部，客户端过滤。
             items = [it for it in items
                      if str(it.get("category", "")).lower() not in PLAY_CATEGORIES]
-        # 跳过反复失败（卡死/未解）的题，避免每一轮都空转在同一道题上。
-        item = next((it for it in items if it.get("id") not in failed), None)
+        # 跳过反复失败（卡死/未解）与已解出的题，避免空转/重复解。
+        skip = failed | solved
+        item = next((it for it in items if it.get("id") not in skip), None)
         if item is None:
             label = "其它" if category == OTHER else category
-            ctx["error"] = f"没有 {label} 方向的未解题了（或都在失败黑名单里）"
+            ctx["error"] = f"没有 {label} 方向的未解题了（或都在失败/已解黑名单里）"
             return ctx
         ctx["challenge_id"] = item.get("id")
         ctx["ground_id"] = item.get("practice_ground_id")

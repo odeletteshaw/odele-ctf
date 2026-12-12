@@ -466,6 +466,9 @@ class Controller:
                 "difficulty": slot.get("difficulty"),
                 # 失败黑名单：ctf2 拿题时跳过这些反复失败/卡死的题，避免空转。
                 "failed": sorted(self.manager.failed_ids()),
+                # 已解黑名单：跳过本地已解出的题，避免重复解同一道题（platform 会
+                # 把解过的题再塞回来，这里按 challenge_id 去重）。
+                "solved": sorted(self.manager.solved_ids()),
                 # 该方向绑定的 LLM key（None = 用 primary）。
                 "llm_api_key": settings.llm_key_for_direction(slot["direction"]),
             }

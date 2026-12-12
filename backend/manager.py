@@ -431,6 +431,21 @@ class Manager:
     def failed_ids(self) -> set[str]:
         return {r[0] for r in self._db.execute("SELECT challenge_id FROM failed_challenges")}
 
+    def solved_ids(self) -> set[str]:
+        """本地已解出的题的 challenge_id，取题时跳过，避免重复解同一道题。
+
+        challenge_id 在打题模式下由 ctf2 角色写入 state（status 事件）；retry 时也
+        会写进 spec。两者都读，优先 state。
+        """
+        ids: set[str] = set()
+        for s in self.sessions:
+            if s.state.get("status") != "solved":
+                continue
+            cid = s.state.get("challenge_id") or s.spec.get("challenge_id")
+            if cid:
+                ids.add(str(cid))
+        return ids
+
     def clear_failed(self) -> None:
         self._db.execute("DELETE FROM failed_challenges")
         self._db.commit()
