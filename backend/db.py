@@ -30,7 +30,8 @@ CREATE TABLE IF NOT EXISTS sessions (
     spec TEXT,
     state TEXT,
     transcript TEXT,
-    created_at REAL
+    created_at REAL,
+    updated_at REAL
 );
 CREATE INDEX IF NOT EXISTS idx_sessions_folder ON sessions(folder);
 CREATE INDEX IF NOT EXISTS idx_sessions_status ON sessions(status);
@@ -78,6 +79,12 @@ def connect(path: str | Path | None = None) -> sqlite3.Connection:
     cols = [r[1] for r in conn.execute("PRAGMA table_info(sessions)")]
     if "created_at" not in cols:
         conn.execute("ALTER TABLE sessions ADD COLUMN created_at REAL")
+        conn.commit()
+        cols.append("created_at")
+    if "updated_at" not in cols:
+        conn.execute("ALTER TABLE sessions ADD COLUMN updated_at REAL")
+        # backfill: existing rows were never "updated", so seed from created_at
+        conn.execute("UPDATE sessions SET updated_at = created_at WHERE updated_at IS NULL")
         conn.commit()
     try:
         os.chmod(path, 0o600)  # settings can hold secrets

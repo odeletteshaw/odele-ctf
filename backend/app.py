@@ -69,6 +69,8 @@ def session_to_dict(s: Session) -> dict:
         "manual": bool((s.spec or {}).get("manual")),
         "created_at": _fmt_time(s.created_at),
         "created_ts": s.created_at or 0,
+        "updated_at": _fmt_time(s.updated_at),
+        "updated_ts": s.updated_at or 0,
         "is_running": s.is_running(),
         "tool_calls": st.get("tool_calls", 0),
         "pending_approvals": sum(

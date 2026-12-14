@@ -54,7 +54,8 @@ export default function ManualPage() {
   }, [refresh])
 
   const manualSessions = useMemo(
-    () => sessions.filter((s) => s.manual).sort((a, b) => b.id - a.id),
+    () => sessions.filter((s) => s.manual)
+      .sort((a, b) => (b.updated_ts - a.updated_ts) || (b.created_ts - a.created_ts)),
     [sessions],
   )
 
@@ -153,7 +154,7 @@ export default function ManualPage() {
                   {s.title || '（未命名）'}
                 </Typography>
                 <Stack direction="row" spacing={0.5} alignItems="center" sx={{ mt: 0.5 }}>
-                  <Typography variant="caption" color="text.secondary">{s.created_at || '—'}</Typography>
+                  <Typography variant="caption" color="text.secondary">更新 {s.updated_at || s.created_at || '—'}</Typography>
                   <Box sx={{ flex: 1 }} />
                   <Stack direction="row" spacing={0.25} className="rowActions" sx={{ opacity: 0, transition: 'opacity .15s' }}>
                     {s.is_running

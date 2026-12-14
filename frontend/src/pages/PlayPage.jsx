@@ -99,7 +99,7 @@ export default function PlayPage() {
   const visible = useMemo(() => {
     return dirSessions
       .filter((s) => statusFilter === 'all' || s.status === statusFilter)
-      .sort((a, b) => b.id - a.id)
+      .sort((a, b) => (b.updated_ts - a.updated_ts) || (b.created_ts - a.created_ts))
   }, [dirSessions, statusFilter])
 
   useEffect(() => {
@@ -324,7 +324,7 @@ export default function PlayPage() {
                   {s.pending_mentions > 0 && (
                     <Chip size="small" color="info" sx={{ height: 18 }} label={`@你 ${s.pending_mentions}`} />
                   )}
-                  <Typography variant="caption" color="text.secondary">{s.created_at || '—'}</Typography>
+                  <Typography variant="caption" color="text.secondary">更新 {s.updated_at || s.created_at || '—'}</Typography>
                   <Box sx={{ flex: 1 }} />
                   <Stack direction="row" spacing={0.25} className="rowActions" sx={{ opacity: 0, transition: 'opacity .15s' }}>
                     {s.is_running

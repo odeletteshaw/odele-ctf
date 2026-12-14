@@ -67,6 +67,7 @@ class Session:
         self._proc: Any = None  # created in start()
         self.started_at: float | None = None
         self.created_at: float | None = time.time()
+        self.updated_at: float | None = self.created_at
         self.transcript: list[dict[str, Any]] = []
         self._loaded = True  # transcript is fully in memory (False for restored sessions)
         self._stale_env = False  # set when restored mid-run: may hold an un-cleaned container
@@ -244,7 +245,7 @@ class Session:
     def from_row(cls, row: tuple) -> "Session":
         """Rebuild a session from a metadata row (no transcript)."""
         s = cls.__new__(cls)
-        s.id, s.category, s.title, s.folder, _status, _flag, spec, state, created_at = row
+        s.id, s.category, s.title, s.folder, _status, _flag, spec, state, created_at, updated_at = row
         s.spec = json.loads(spec) if spec else {}
         s.title = s.title or "session"
         s.events = None
@@ -254,6 +255,7 @@ class Session:
         s._proc = None
         s.started_at = None
         s.created_at = created_at
+        s.updated_at = updated_at if updated_at is not None else created_at
         s.transcript = []
         s._loaded = False  # transcript loads lazily on selection
         s._stale_env = False
@@ -284,7 +286,7 @@ class Manager:
     def _load(self) -> None:
         self.folders = [r[0] for r in self._db.execute("SELECT name FROM folders")]
         rows = self._db.execute(
-            "SELECT id, category, title, folder, status, flag, spec, state, created_at "
+            "SELECT id, category, title, folder, status, flag, spec, state, created_at, updated_at "
             "FROM sessions ORDER BY id"
         ).fetchall()
         for row in rows:
@@ -314,19 +316,24 @@ class Manager:
         """Persist sessions and folders incrementally (upsert, no full-file rewrite)."""
         for s in self.sessions:
             if s._loaded:
+                # save() is only reached on real changes (drain throttle / finalize /
+                # explicit actions), so "now" is the session's last update time.
+                s.updated_at = time.time()
                 self._db.execute(
                     "INSERT OR REPLACE INTO sessions "
-                    "(id, category, title, folder, status, flag, spec, state, transcript, created_at) "
-                    "VALUES (?,?,?,?,?,?,?,?,?,?)",
+                    "(id, category, title, folder, status, flag, spec, state, transcript, "
+                    " created_at, updated_at) "
+                    "VALUES (?,?,?,?,?,?,?,?,?,?,?)",
                     (s.id, s.category, s.title, s.folder,
                      s.state.get("status"), s.state.get("flag"),
                      json.dumps(s.spec, ensure_ascii=False),
                      json.dumps(s.state, ensure_ascii=False),
                      json.dumps(s.transcript, ensure_ascii=False),
-                     s.created_at),
+                     s.created_at, s.updated_at),
                 )
             else:
-                # Never clobber a transcript we haven't loaded into memory yet.
+                # Never clobber a transcript we haven't loaded into memory yet; also leave
+                # updated_at untouched so a mere restore/startup pass doesn't reorder rows.
                 self._db.execute(
                     "UPDATE sessions SET category=?, title=?, folder=?, status=?, flag=?, "
                     "spec=?, state=? WHERE id=?",
