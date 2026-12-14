@@ -428,6 +428,11 @@ class Manager:
         )
         self._db.commit()
 
+    def remove_failed(self, challenge_id: str) -> None:
+        """Un-blacklist a challenge (e.g. it was solved on a later attempt)."""
+        self._db.execute("DELETE FROM failed_challenges WHERE challenge_id=?", (str(challenge_id),))
+        self._db.commit()
+
     def failed_ids(self) -> set[str]:
         return {r[0] for r in self._db.execute("SELECT challenge_id FROM failed_challenges")}
 
@@ -460,6 +465,23 @@ class Manager:
         )
         self._db.commit()
 
+    def _remember(self, session: "Session") -> None:
+        """Record a solved challenge's writeup into the memory pool for future reuse, and
+        drop its stale failed-blacklist entry (it's no longer something to skip)."""
+        if session.state.get("status") != "solved":
+            return
+        writeup = (session.state.get("writeup") or "").strip()
+        title = (session.title or "").strip()
+        if writeup or title:
+            content = f"题目: {title}\n方向: {session.category}\n\n{writeup}".strip()
+            try:
+                self.add_memory(session.category, title, content, "solve")
+            except Exception as e:
+                print(f"[memory] {e}")
+        cid = session.state.get("challenge_id") or (session.spec or {}).get("challenge_id")
+        if cid:
+            self.remove_failed(cid)
+
     def list_memories(self, limit: int = 200) -> list[dict[str, Any]]:
         rows = self._db.execute(
             "SELECT id, category, title, content, source, created_at "
@@ -488,6 +510,8 @@ class Manager:
             if not was_done and session.state["done"]:
                 dirty = True
                 finalized = True
+                # 解出的题：题解进记忆池、failed 黑名单条目清掉（下次取题不再误跳）。
+                self._remember(session)
         # Persist the finalized transcript/status immediately; persist live progress on a
         # throttle so the console shows ongoing work without a full upsert every 0.5s.
         now = time.time()

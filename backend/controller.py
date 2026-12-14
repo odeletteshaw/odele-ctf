@@ -486,18 +486,6 @@ class Controller:
                 slot["current"] = None
                 slot["phase"] = "idle"
 
-    def _remember(self, session: Session) -> None:
-        """Record a solved challenge in the memory pool so future challenges can reuse it."""
-        writeup = (session.state.get("writeup") or "").strip()
-        title = (session.title or "").strip()
-        if not writeup and not title:
-            return
-        content = f"题目: {title}\n方向: {session.category}\n\n{writeup}".strip()
-        try:
-            self.manager.add_memory(session.category, title, content, "solve")
-        except Exception as e:
-            print(f"[memory] {e}")
-
     def _stop_slot(self, slot: dict, msg: str) -> None:
         slot["running"] = False
         slot["phase"] = "idle"
