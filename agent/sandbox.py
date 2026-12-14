@@ -15,14 +15,19 @@ The venv interpreter is reused, so libraries installed for a category (pycryptod
 sympy, ...) are available inside the sandbox.
 """
 
+import os
 import platform
-import resource
 import shutil
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
 from uuid import uuid4
+
+try:
+    import resource  # POSIX only; absent on Windows.
+except ImportError:  # pragma: no cover - Windows
+    resource = None  # type: ignore[assignment]
 
 DEFAULT_TIMEOUT = 20
 MAX_OUTPUT_CHARS = 20_000
@@ -31,6 +36,8 @@ MAX_FILE_BYTES = 10 * 1024 * 1024
 
 
 def _set_limits() -> None:
+    if resource is None:  # Windows: no rlimits.
+        return
     resource.setrlimit(resource.RLIMIT_CPU, (CPU_SECONDS, CPU_SECONDS))
     resource.setrlimit(resource.RLIMIT_FSIZE, (MAX_FILE_BYTES, MAX_FILE_BYTES))
     # RLIMIT_AS is skipped on macOS: Python reserves large address space up front and
@@ -49,6 +56,9 @@ def _wrap_no_network(command: list[str]) -> list[str]:
         # Best effort: a private net namespace has no route out. Needs user namespaces;
         # if unprivileged, this fails fast and the caller sees the error.
         return ["unshare", "--net", "--", *command]
+    # Windows: no sandbox-exec/unshare equivalent here. The hermetic challenges don't
+    # touch real network, so this is an acceptable gap; run reverse / pwn-real under
+    # WSL2 for real isolation.
     return command
 
 
@@ -61,6 +71,18 @@ _SANDBOX_ENV = {
 
 
 def _sandbox_env(workdir: Path) -> dict[str, str]:
+    if platform.system() == "Windows":
+        # Windows needs its inherited environment (SystemRoot, PATH, COMSPEC, ...) for the
+        # interpreter and any subprocess the model's code spawns. Keep it, but strip the
+        # project's secret keys so sandboxed code can't read them.
+        env = dict(os.environ)
+        for key in list(env):
+            upper = key.upper()
+            if "API_KEY" in upper or upper.startswith(("CTF2_", "CTF_")):
+                env.pop(key, None)
+        env["HOME"] = str(workdir)
+        env["TMPDIR"] = str(workdir)
+        return env
     return {**_SANDBOX_ENV, "HOME": str(workdir), "TMPDIR": str(workdir)}
 
 
@@ -77,6 +99,11 @@ def _execute(command: list[str], workdir: Path, timeout: int,
              stdin: str | None = None) -> str:
     """Run one sandboxed command and render its result as text. With `stdin=None` the
     child inherits our stdin (matching a bare `subprocess.run`)."""
+    kwargs: dict = {}
+    if resource is not None:  # preexec_fn is POSIX-only.
+        kwargs["preexec_fn"] = _set_limits
+    if stdin is not None:
+        kwargs["input"] = stdin
     try:
         proc = subprocess.run(
             command,
@@ -85,8 +112,7 @@ def _execute(command: list[str], workdir: Path, timeout: int,
             capture_output=True,
             text=True,
             timeout=timeout,
-            preexec_fn=_set_limits,
-            **({} if stdin is None else {"input": stdin}),
+            **kwargs,
         )
     except subprocess.TimeoutExpired:
         return f"[timed out after {timeout}s]"
@@ -103,7 +129,10 @@ def run_python(code: str, timeout: int = DEFAULT_TIMEOUT, workdir: Path | None =
     if fresh:
         workdir = Path(tempfile.mkdtemp(prefix="ctf-sbx-"))
     script = workdir / f"snippet_{uuid4().hex[:8]}.py"
-    script.write_text(code)
+    # `python -I` drops the script dir from sys.path, so helper modules the task placed in
+    # the workdir (e.g. libc_db for pwn) wouldn't be importable. Put the workdir back on
+    # sys.path — appended (not front) so it can never shadow stdlib/venv modules.
+    script.write_text("import sys\nsys.path.append('.')\n" + code)
     try:
         return _execute(_wrap_no_network([sys.executable, "-I", str(script)]), workdir, timeout)
     finally:

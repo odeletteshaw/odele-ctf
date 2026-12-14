@@ -189,6 +189,16 @@ def _find_elf(workdir: Path) -> Path | None:
     return None
 
 
+def _copy_libc_db(workdir: Path) -> None:
+    """Drop the offline libc offset DB (agent/libc_db.py) into a pwn workdir so run_python can
+    `import libc_db` to match a leaked address to a libc build without network."""
+    try:
+        src = Path(__file__).resolve().parent / "libc_db.py"
+        shutil.copy2(src, workdir / "libc_db.py")
+    except OSError:
+        pass
+
+
 def _build_pwn_reverse(ctx: TargetCtx) -> Built:
     agent = importlib.import_module(f"agent.categories.{ctx.category}.agent")
     # 模拟进程（benchmark pwn 的 Process）：send_input 直接投喂模拟进程。
@@ -206,11 +216,12 @@ def _build_pwn_reverse(ctx: TargetCtx) -> Built:
                  python_tool(ctx.workdir)]
         if ctx.category == "pwn":
             # 远程服务（platform pwn 题）连远程 nc；否则本地沙箱跑附件二进制。
+            _copy_libc_db(ctx.workdir)
             if ctx.remote_service is not None:
                 host, port = ctx.remote_service
-                tools.insert(2, pwn_bin.nc_send_input_tool(host, port))
+                tools.insert(2, pwn_bin.nc_send_input_tool(host, port, ctx.workdir))
             else:
-                tools.insert(2, pwn_bin.send_input_tool(binary))
+                tools.insert(2, pwn_bin.send_input_tool(binary, workdir=ctx.workdir))
             system = agent.REAL_SYSTEM_PROMPT
     user = (f"{ctx.attachment_block}"
             f"Challenge description: {ctx.description or '(none given)'}")
@@ -272,13 +283,16 @@ def _dynamic_pwn_tools(challenge_ctx: dict, workdir: Path) -> list[Tool]:
             addr = _remote_addr()
             if addr is None:
                 return "Error: 远程服务地址还没拿到（等 ctf2 拿题并开环境后）"
-            _nc_tool = pwn_bin.nc_send_input_tool(addr[0], addr[1])
+            _nc_tool = pwn_bin.nc_send_input_tool(addr[0], addr[1], workdir)
         return _nc_tool.handler(args)
 
     tools.append(Tool(
         name="send_input",
         description=("连接远程 pwn 服务（nc 到靶机 tcp 端点）投喂 payload 并返回输出；"
-                     "payload 用 hex（推荐，便于 p64 地址与 NUL 字节）或 text。"
+                     "payload 用 hex（推荐，便于 p64 地址与 NUL 字节）、text 或 file。"
+                     "长 payload 优先用 file：先在 run_python 里 open('p.bin','wb') 写好，"
+                     "再 send_input 传 file='p.bin'——手抄超长 hex 字面量（尤其一大段重复字节"
+                     "如 'A'*140 的 '41'*280）会被模型生成乱，触发参数超限。"
                      "flag 在远程服务环境里，要打远程服务而不是本地二进制。"
                      "连接跨调用保持，多步交互（scanf 读长度 → read 读溢出 → system 起 shell 读命令）"
                      "绝不能一次 sendall 全塞进去：scanf 的缓冲 stdio 会预读并抢走本该给后面 raw read/shell 的字节，"
@@ -287,6 +301,9 @@ def _dynamic_pwn_tools(challenge_ctx: dict, workdir: Path) -> list[Tool]:
         parameters={"type": "object", "properties": {
             "hex": {"type": "string", "description": "Hex 编码的 payload 字节"},
             "text": {"type": "string", "description": "纯文本 payload"},
+            "file": {"type": "string", "description":
+                "run_python 工作目录里写好的 payload 文件路径（相对路径即可），按原始字节读入发送。"
+                "长 payload 用它，别手抄长 hex。"},
             "wait_for": {"type": "string", "description":
                 "可选：发送后读到这个 UTF-8 提示子串（只在新输出里匹配）就立即返回（recvuntil）。"
                 "用于多步交互同步，如送完 scanf 长度后 wait_for='name?'。"},
@@ -352,6 +369,7 @@ def _build_play(spec: dict[str, Any], ctf2_token: str) -> Built:
         system = agent.WORKSPACE_SYSTEM_PROMPT
     elif category == "pwn":
         agent = importlib.import_module("agent.categories.pwn.agent")
+        _copy_libc_db(workdir)
         tools = [python_tool(workdir)] + _dynamic_pwn_tools(challenge_ctx, workdir)
         system = agent.REAL_SYSTEM_PROMPT
     elif category == "reverse":

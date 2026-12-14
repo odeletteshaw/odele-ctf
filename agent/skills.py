@@ -303,6 +303,12 @@ def search(items: list[dict[str, Any]], query: str, limit: int = 3,
     curated field with real idf — a match built purely from generic body words (e.g. an
     SSTI query grazing "python" inside a JS-deobfuscation card) scores nothing.
     """
+    # Navigation/index cards (taxonomy, per-direction *-index) are not technique content —
+    # their huge bodies (e.g. the whole Hello-CTF category JSON) crowd the actual reference
+    # cards out of the results for concrete queries like "ret2libc". Keep them out of retrieval.
+    items = [e for e in items
+             if "taxonomy" not in e.get("tags", [])
+             and not str(e.get("id", "")).endswith("-index")]
     q = query.strip().lower()
     if not q:
         return ""

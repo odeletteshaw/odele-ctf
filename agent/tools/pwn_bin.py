@@ -5,6 +5,7 @@ execute directly — so every run goes through `docker run` in the Colima x86_64
 stays host-side: the host's objdump can disassemble an x86_64 ELF.
 """
 
+import shutil
 import subprocess
 import threading
 from pathlib import Path
@@ -17,8 +18,43 @@ BUILDER_IMAGE = "pwn-builder:latest"   # debian+gcc（glibc），见 pwn/challen
 MAX_OUTPUT = 20_000
 
 
+def _read_payload_file(file: str, workdir: Path | None) -> tuple[bytes | None, str | None]:
+    """Read payload bytes from a file the model wrote via run_python (which shares `workdir`).
+
+    Lets the model build the payload programmatically and hand it to send_input by name,
+    instead of pasting a long hex literal (which LLMs mangle on long runs of one repeated
+    byte — e.g. 'A'*140 -> '41'*280 degenerates into a runaway multi-KB literal).
+    """
+    path = Path(str(file))
+    if workdir is not None and not path.is_absolute():
+        path = workdir / path
+    try:
+        return path.read_bytes(), None
+    except OSError as error:
+        return None, f"Error: could not read payload file {path}: {error}"
+
+
+def _escape_bytes(data: bytes) -> str:
+    """Render raw socket bytes as an ASCII-safe, byte-recoverable string.
+
+    Printable ASCII passes through; every other byte becomes the 4-char `\\xNN` escape.
+    Unlike `utf-8` + `backslashreplace` (which collapses valid multi-byte UTF-8 sequences,
+    e.g. 0xe8 0x86 0x83 -> '膃', silently losing bytes), this is lossless and unambiguous,
+    so a leaked address can always be reassembled byte-for-byte.
+    """
+    parts: list[str] = []
+    for b in data:
+        if 0x20 <= b <= 0x7E and b != 0x5C:  # keep backslash out so '\x' is unambiguous
+            parts.append(chr(b))
+        else:
+            parts.append(f"\\x{b:02x}")
+    return "".join(parts)
+
+
 def _docker_run_ro(binary: Path, args: list[str], timeout: int = 60) -> str:
     """Run a read-only command against the binary inside the container and return its text."""
+    if not shutil.which("docker"):
+        return "[docker not found: pwn 真二进制题需要 docker；请安装 Docker Desktop，或在 WSL2 / Linux 下运行]"
     proc = subprocess.run(
         ["docker", "run", "--rm", "-v", f"{binary.parent}:/work",
          "--platform", "linux/amd64", "-w", "/work", BUILDER_IMAGE, *args],
@@ -57,6 +93,8 @@ def run_x64(binary: Path, stdin: bytes = b"", env: dict[str, str] | None = None,
             timeout: int = 30) -> str:
     """Run the x86_64 binary in a container with the given raw stdin and extra env, and
     render stdout/stderr/exit code as text."""
+    if not shutil.which("docker"):
+        return "[docker not found: pwn 真二进制题需要 docker；请安装 Docker Desktop，或在 WSL2 / Linux 下运行]"
     cmd = ["docker", "run", "--rm", "-i", "-v", f"{binary.parent}:/work",
            "--platform", "linux/amd64", "-w", "/work"]
     if env:
@@ -100,10 +138,15 @@ def run_binary_tool(binary: Path, env: dict[str, str] | None = None) -> Tool:
     )
 
 
-def send_input_tool(binary: Path, env: dict[str, str] | None = None) -> Tool:
+def send_input_tool(binary: Path, env: dict[str, str] | None = None,
+                    workdir: Path | None = None) -> Tool:
     def handler(args: dict[str, Any]) -> str:
         data = None
-        if args.get("hex"):
+        if args.get("file"):
+            data, err = _read_payload_file(args["file"], workdir)
+            if err:
+                return err
+        elif args.get("hex"):
             try:
                 data = bytes.fromhex("".join(str(args["hex"]).split()))
             except ValueError as error:
@@ -119,22 +162,29 @@ def send_input_tool(binary: Path, env: dict[str, str] | None = None) -> Tool:
         description=(
             "Deliver a payload to the target binary (in the x86_64 sandbox) and return its "
             "output. Provide the payload as 'hex' (hex-encoded bytes — best for packed "
-            "addresses and NUL bytes) or as 'text'. Compute offsets/addresses with run_python, "
-            "then send the hex."
+            "addresses and NUL bytes), as 'text', or as 'file' (a path to a payload file "
+            "written by run_python in its working directory — PREFERRED for long payloads, "
+            "since pasting a long hex literal can get mangled). Compute offsets/addresses "
+            "with run_python, then send the hex."
         ),
         parameters={
             "type": "object",
             "properties": {
                 "hex": {"type": "string", "description": "Hex-encoded payload bytes."},
                 "text": {"type": "string", "description": "UTF-8 payload (alternative to hex)."},
+                "file": {"type": "string", "description":
+                    "Path to a payload file written by run_python (relative to its working "
+                    "directory). Read as raw bytes — use this for long payloads instead of "
+                    "pasting a long hex literal."},
             },
         },
         handler=handler,
-        repeat_key=lambda args: [str(args.get("hex", "")), str(args.get("text", ""))],
+        repeat_key=lambda args: [str(args.get("hex", "")), str(args.get("text", "")),
+                                 str(args.get("file", ""))],
     )
 
 
-def nc_send_input_tool(host: str, port: int) -> Tool:
+def nc_send_input_tool(host: str, port: int, workdir: Path | None = None) -> Tool:
     """send_input that connects to a REMOTE pwn service (nc to host:port) instead of running
     the binary locally. Platform pwn challenges keep the flag in the remote service's
     environment; the attachment binary is only for offline analysis (disassemble)."""
@@ -189,7 +239,11 @@ def nc_send_input_tool(host: str, port: int) -> Tool:
 
     def _handler(args: dict[str, Any]) -> str:
         data = None
-        if args.get("hex"):
+        if args.get("file"):
+            data, err = _read_payload_file(args["file"], workdir)
+            if err:
+                return err
+        elif args.get("hex"):
             try:
                 data = bytes.fromhex("".join(str(args["hex"]).split()))
             except ValueError as error:
@@ -260,9 +314,10 @@ def nc_send_input_tool(host: str, port: int) -> Tool:
             print(f"[nc] out ({len(out)}B): {out[:200]!r}", flush=True)
             if eof:
                 _close_conn()  # 对端退出，下次调用重连
-            # 非 UTF-8 字节（如泄漏的 libc 地址）用 \xNN 转义保留，别用 "replace"（会
-            # 变成 U+FFFD 让地址无法还原）。agent 拿回后把 \xNN 反解成字节即可。
-            return out.decode("utf-8", "backslashreplace") or "[no output]"
+            # 非可打印字节（如泄漏的 libc 地址）用 \xNN 转义保留，可打印 ASCII 原样；
+            # 这样字节无损、agent 能逐字节反解回地址。别用 utf-8+backslashreplace：合法的
+            # 多字节 UTF-8 序列（0xe8 0x86 0x83）会被折叠成一个 Unicode 字符，字节丢了。
+            return _escape_bytes(out) or "[no output]"
         return "[no output]"
 
     def handler(args: dict[str, Any]) -> str:
@@ -274,14 +329,18 @@ def nc_send_input_tool(host: str, port: int) -> Tool:
         description=(
             "Send a payload to the REMOTE target service (nc to the challenge's TCP endpoint) "
             "and return its output. Provide the payload as 'hex' (hex-encoded bytes — best for "
-            "packed addresses and NUL bytes) or 'text'. The payload is sent AS-IS (no implicit "
+            "packed addresses and NUL bytes), 'text', or 'file' (a path to a payload file "
+            "written by run_python — PREFERRED for long payloads, because pasting a long hex "
+            "literal with a long run of one repeated byte (e.g. 'A'*140) can get mangled into a "
+            "runaway multi-KB literal). The payload is sent AS-IS (no implicit "
             "newline): for fixed-size read() you must send the exact byte count, and for "
             "line-based input (gets/fgets/scanf) you must include a trailing 0x0a yourself. "
             "The flag lives in the remote service's environment, so exploit the remote service "
             "(not the local binary) to read it. Each call reconnects if the service already "
             "exited after the previous input (one-shot binaries). "
-            "Non-UTF-8 bytes in the output (e.g. leaked libc addresses) are shown as \\xNN "
-            "escapes — decode them back to bytes to recover the address. "
+            "Raw output bytes that are NOT printable ASCII (e.g. a leaked libc address) are "
+            "shown as \\xNN escapes, while printable ASCII passes through — reassemble the "
+            "\\xNN back to bytes to recover the exact address. "
             "The connection PERSISTS across calls, so a multi-step interaction (e.g. scanf for a "
             "length, then read() of that many bytes, then a spawned shell reading a command) "
             "must NOT be sent as one blob: one blob lets scanf's buffered stdio read ahead and "
@@ -296,6 +355,10 @@ def nc_send_input_tool(host: str, port: int) -> Tool:
             "properties": {
                 "hex": {"type": "string", "description": "Hex-encoded payload bytes."},
                 "text": {"type": "string", "description": "UTF-8 payload (alternative to hex)."},
+                "file": {"type": "string", "description":
+                    "Path to a payload file written by run_python (relative to its working "
+                    "directory). Read as raw bytes — use this for long payloads instead of "
+                    "pasting a long hex literal."},
                 "wait_for": {"type": "string", "description":
                     "Optional UTF-8 prompt substring. After sending, read until this substring "
                     "appears in the NEW output, then return immediately (recvuntil semantics). "
@@ -305,5 +368,5 @@ def nc_send_input_tool(host: str, port: int) -> Tool:
         },
         handler=handler,
         repeat_key=lambda args: [str(args.get("hex", "")), str(args.get("text", "")),
-                                 str(args.get("wait_for", ""))],
+                                 str(args.get("file", "")), str(args.get("wait_for", ""))],
     )
