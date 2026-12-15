@@ -53,6 +53,7 @@ class TargetCtx:
     attachment_block: str = ""
     workdir: Path | None = None                    # 统一临时目录（.task-runs/<id>）
     http_client: Any = None                        # web 的 httpx client
+    allow_network: bool = False                    # 真实打题放开 run_python 禁网；benchmark 保持全禁
     extra_cleanups: list[Callable[[], None]] = field(default_factory=list)
 
 
@@ -162,10 +163,10 @@ def _build_run_python(ctx: TargetCtx) -> Built:
     agent = importlib.import_module(f"agent.categories.{ctx.category}.agent")
     system = agent.SYSTEM_PROMPT
     if ctx.category == "forensics" and ctx.workspace is not None:
-        tools = [python_tool(ctx.workspace)]
+        tools = [python_tool(ctx.workspace, allow_network=ctx.allow_network)]
         system = agent.WORKSPACE_SYSTEM_PROMPT
     else:
-        tools = [python_tool(ctx.workdir)]
+        tools = [python_tool(ctx.workdir, allow_network=ctx.allow_network)]
     user = (f"{ctx.attachment_block}"
             f"Challenge description: {ctx.description or '(none given)'}")
     return ctx.known_flag, tools, _system_with_techniques(system, ctx.category), user
@@ -209,11 +210,11 @@ def _build_pwn_reverse(ctx: TargetCtx) -> Built:
     # 真实二进制（platform 题附件 / benchmark reverse 编译的 crackme）。
     pwn_bin = importlib.import_module("agent.tools.pwn_bin")
     binary = ctx.local_binary or _find_elf(ctx.workdir)
-    tools = [python_tool(ctx.workdir)]
+    tools = [python_tool(ctx.workdir, allow_network=ctx.allow_network)]
     system = agent.SYSTEM_PROMPT
     if binary is not None:
         tools = [pwn_bin.disassemble_tool(binary), pwn_bin.run_binary_tool(binary),
-                 python_tool(ctx.workdir)]
+                 python_tool(ctx.workdir, allow_network=ctx.allow_network)]
         if ctx.category == "pwn":
             # 远程服务（platform pwn 题）连远程 nc；否则本地沙箱跑附件二进制。
             _copy_libc_db(ctx.workdir)
@@ -361,20 +362,20 @@ def _build_play(spec: dict[str, Any], ctf2_token: str) -> Built:
         system = _system_with_techniques(web.SYSTEM_PROMPT, "web")
     elif category in ("crypto", "misc"):
         agent = importlib.import_module(f"agent.categories.{category}.agent")
-        tools = [python_tool(workdir)]
+        tools = [python_tool(workdir, allow_network=True)]
         system = _system_with_techniques(agent.SYSTEM_PROMPT, category)
     elif category == "forensics":
         agent = importlib.import_module("agent.categories.forensics.agent")
-        tools = [python_tool(workdir)]
+        tools = [python_tool(workdir, allow_network=True)]
         system = agent.WORKSPACE_SYSTEM_PROMPT
     elif category == "pwn":
         agent = importlib.import_module("agent.categories.pwn.agent")
         _copy_libc_db(workdir)
-        tools = [python_tool(workdir)] + _dynamic_pwn_tools(challenge_ctx, workdir)
+        tools = [python_tool(workdir, allow_network=True)] + _dynamic_pwn_tools(challenge_ctx, workdir)
         system = agent.REAL_SYSTEM_PROMPT
     elif category == "reverse":
         agent = importlib.import_module("agent.categories.reverse.agent")
-        tools = [python_tool(workdir)]
+        tools = [python_tool(workdir, allow_network=True)]
         system = agent.SYSTEM_PROMPT
     else:
         generic = importlib.import_module("agent.categories.generic.agent")
@@ -443,6 +444,8 @@ def build_task(spec: dict[str, Any]) -> Built:
         targets=urls,
         remote_service=remote_service,
         workdir=workdir,
+        # 有 known_flag = benchmark 靶题（hermetic，保持禁网）；无 = 真实平台题（放开网络）。
+        allow_network=known_flag is None,
     )
     if name:
         _fill_benchmark(ctx, name)

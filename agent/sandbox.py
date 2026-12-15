@@ -47,7 +47,12 @@ def _set_limits() -> None:
         resource.setrlimit(resource.RLIMIT_AS, (two_gb, two_gb))
 
 
-def _wrap_no_network(command: list[str]) -> list[str]:
+def _wrap_no_network(command: list[str], allow_network: bool = False) -> list[str]:
+    # Real platform challenges (打题) legitimately need the network — e.g. libc.rip /
+    # libcdb online libc identification — so the caller may opt out of the network block.
+    # Benchmark (hermetic) challenges keep it fully blocked to stop answer-lookup cheating.
+    if allow_network:
+        return command
     system = platform.system()
     if system == "Darwin" and shutil.which("sandbox-exec"):
         # Allow everything the interpreter needs, but deny all networking.
@@ -127,10 +132,12 @@ def _execute(command: list[str], workdir: Path, timeout: int,
     return _format_output(proc)
 
 
-def run_python(code: str, timeout: int = DEFAULT_TIMEOUT, workdir: Path | None = None) -> str:
+def run_python(code: str, timeout: int = DEFAULT_TIMEOUT, workdir: Path | None = None,
+               allow_network: bool = False) -> str:
     """Run `code` in the sandbox. By default each call gets a fresh ephemeral temp dir;
     pass a `workdir` to run inside a persistent directory instead, so the code can read
-    files a challenge placed there and keep state across calls (for large artifacts)."""
+    files a challenge placed there and keep state across calls (for large artifacts).
+    `allow_network=True` drops the network block (real platform challenges)."""
     fresh = workdir is None
     if fresh:
         workdir = Path(tempfile.mkdtemp(prefix="ctf-sbx-"))
@@ -140,14 +147,18 @@ def run_python(code: str, timeout: int = DEFAULT_TIMEOUT, workdir: Path | None =
     # sys.path — appended (not front) so it can never shadow stdlib/venv modules.
     script.write_text("import sys\nsys.path.append('.')\n" + code)
     try:
-        return _execute(_wrap_no_network([sys.executable, "-I", str(script)]), workdir, timeout)
+        return _execute(
+            _wrap_no_network([sys.executable, "-I", str(script)], allow_network),
+            workdir, timeout,
+        )
     finally:
         script.unlink(missing_ok=True)
         if fresh:
             shutil.rmtree(workdir, ignore_errors=True)
 
 
-def run_command(argv: list[str], stdin: str = "", timeout: int = DEFAULT_TIMEOUT) -> str:
+def run_command(argv: list[str], stdin: str = "", timeout: int = DEFAULT_TIMEOUT,
+                allow_network: bool = False) -> str:
     """Run an arbitrary command (e.g. a compiled challenge binary) in the same sandbox
     run_python uses: no network, CPU/file rlimits, a wall-clock timeout, and an ephemeral
     temp cwd/HOME. `stdin` is fed to the process; stdout/stderr/exit code come back as text.
@@ -155,7 +166,8 @@ def run_command(argv: list[str], stdin: str = "", timeout: int = DEFAULT_TIMEOUT
     workdir = Path(tempfile.mkdtemp(prefix="ctf-sbx-"))
     try:
         return _execute(
-            _wrap_no_network([str(a) for a in argv]), workdir, timeout, stdin=stdin
+            _wrap_no_network([str(a) for a in argv], allow_network),
+            workdir, timeout, stdin=stdin,
         )
     finally:
         shutil.rmtree(workdir, ignore_errors=True)

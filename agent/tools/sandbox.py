@@ -7,11 +7,14 @@ from agent.loop import Tool
 from agent.sandbox import run_python
 
 
-def python_tool(workdir: Path | None = None) -> Tool:
+def python_tool(workdir: Path | None = None, allow_network: bool = False) -> Tool:
     """run_python. With a `workdir`, the sandbox runs in that persistent directory, so the
-    code can read files a challenge placed there and keep state across calls."""
+    code can read files a challenge placed there and keep state across calls.
+    `allow_network=True` lifts the network block (real platform challenges)."""
+    net_note = ("network enabled (you may query libc.rip / libcdb / the internet)"
+                if allow_network else "no network")
     description = (
-        "Run Python 3 code in an isolated subprocess (no network, time-limited) and return "
+        f"Run Python 3 code in an isolated subprocess ({net_note}, time-limited) and return "
         "its stdout/stderr. Use it for anything that needs real computation: base64/hex, "
         "hashing and HMAC, signing or forging tokens, brute-forcing a weak secret, or "
         "breaking a cipher. numpy and scipy are available for vectorized/linear-algebra work; "
@@ -35,5 +38,6 @@ def python_tool(workdir: Path | None = None) -> Tool:
             "properties": {"code": {"type": "string", "description": "Python 3 source to run"}},
             "required": ["code"],
         },
-        handler=lambda args: run_python(args.get("code", ""), workdir=workdir),
+        handler=lambda args: run_python(args.get("code", ""), workdir=workdir,
+                                        allow_network=allow_network),
     )
