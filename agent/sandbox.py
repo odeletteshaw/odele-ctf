@@ -62,9 +62,15 @@ def _wrap_no_network(command: list[str]) -> list[str]:
     return command
 
 
-# Include common homebrew paths so sandboxed code can subprocess tools like php/objdump.
+# Include the venv bin (checksec / pwn / ROPgadget / readelf.py / libcdb / asm ...) plus the
+# common homebrew paths so sandboxed code can subprocess tools like php/objdump. `sys.executable`
+# is the venv interpreter, so its parent IS the venv bin dir — do NOT .resolve() it here, because
+# the bin symlinks point out to the homebrew Python and resolve() would lose the venv scripts.
 _SANDBOX_ENV = {
-    "PATH": "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin",
+    "PATH": os.pathsep.join([
+        str(Path(sys.executable).parent),
+        "/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin", "/usr/sbin", "/sbin",
+    ]),
     "LC_ALL": "C.UTF-8",
     "LANG": "C.UTF-8",
 }

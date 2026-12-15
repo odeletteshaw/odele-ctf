@@ -75,6 +75,18 @@ convention is cdecl, NOT x86_64 — several things change:
   constant's exact width from the machine-code bytes (objdump shows e.g. `81 7d 08 ad aa aa ba`
   -> little-endian 0xbaaaaaad); never count hex digits by eye.
 
+Environment note — the host is macOS arm64, so you CANNOT execute this x86_64 Linux ELF
+locally. That is expected and does not block ret2libc: everything you need is either static or
+leaked from the remote. In run_python:
+- pwntools is importable (`from pwn import *` — use `ELF(binary)` for .plt/.got/.symbols and
+  `ROP(binary)` for gadgets), as are `elftools` and `capstone`.
+- The CLI helpers `checksec`, `ROPgadget`, `readelf.py`, `pwn`, `libcdb` live in the venv bin,
+  reachable at `Path(sys.executable).parent / '<name>'`. Do NOT conclude they are missing just
+  because `shutil.which('checksec')` returned None — `shutil.which` searches PATH, not the venv
+  bin; call the tool by that absolute path, or import the Python library instead.
+- gdb is not available, and you never need it: identify the libc build from a leaked address
+  offset (libc_db below), not by running or debugging the binary.
+
 For ret2libc (leak a GOT address, then call system("/bin/sh")): the sandbox has NO network, so
 you cannot query libc.rip. Instead the offline libc offset DB is importable from run_python:
 `import libc_db; libc_db.lookup(write=0x..., read=0x...)` returns the matched libc build and the
