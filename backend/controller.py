@@ -196,21 +196,67 @@ class Controller:
             self._cleanup_session_env(s)
 
     def _cleanup_stale_envs(self) -> None:
-        """释放上次运行遗留（恢复自 running/preparing）的容器环境。"""
+        """释放上次运行遗留（恢复自 running/preparing）的容器环境，并兜底清掉
+        终态会话里泄漏未删的容器（先 get_environment 确认泄漏再 delete，避免无脑全删）。"""
         for s in self.manager.sessions:
             if getattr(s, "_stale_env", False):
                 self._cleanup_session_env(s)
+        self._sweep_leaked_envs()
 
     def _cleanup_session_env(self, session: "Session") -> None:
-        """异步删除一个 session 的容器环境（ctf2 打题：state 里的 challenge_id/ground_id
-        + spec 里的 ctf2_token）。"""
+        """异步删除一个 session 的容器环境（ctf2 打题：challenge_id/ground_id 优先看
+        spec（持久），state 只在还没落进 spec 时兜底；token 在 spec）。"""
         spec = session.spec or {}
         if spec.get("ctf2_token"):
-            gid = session.state.get("ground_id")
-            cid = session.state.get("challenge_id")
+            gid = spec.get("ground_id") or session.state.get("ground_id")
+            cid = spec.get("challenge_id") or session.state.get("challenge_id")
             if gid and cid:
                 threading.Thread(target=self._delete_ctf2_env,
                                  args=(spec["ctf2_token"], gid, cid), daemon=True).start()
+
+    def _sweep_leaked_envs(self) -> None:
+        """兜底清泄漏：终态（非 running）ctf2 会话里可能残留未删容器（release 失败/被打断）。
+        单后台线程按序 read→delete 并限速，避免并发 delete 打爆写限流；只扫最近 24h 内的会话
+        （更早的环境早该自动过期）。"""
+        recent_cutoff = time.time() - 24 * 3600
+        candidates: list[tuple[str, str, str]] = []
+        seen: set[tuple[str, str, str]] = set()
+        for s in self.manager.sessions:
+            if s.is_running():
+                continue
+            if (s.updated_at or 0) < recent_cutoff:
+                continue
+            spec = s.spec or {}
+            token = spec.get("ctf2_token")
+            gid = spec.get("ground_id") or s.state.get("ground_id")
+            cid = spec.get("challenge_id") or s.state.get("challenge_id")
+            if not (token and gid and cid):
+                continue
+            key = (token, gid, cid)
+            if key in seen:
+                continue
+            seen.add(key)
+            candidates.append(key)
+        if candidates:
+            threading.Thread(target=self._sweep_candidates, args=(candidates,), daemon=True).start()
+
+    def _sweep_candidates(self, candidates: list[tuple[str, str, str]]) -> None:
+        for token, gid, cid in candidates:
+            try:
+                client = PlatformClient(token=token)
+                try:
+                    resp = client.get_environment(gid, cid)
+                finally:
+                    client.close()
+                env = resp.get("environment", resp) if isinstance(resp, dict) else {}
+                status = env.get("status")
+                live = env.get("access_ready") or status not in (None, "none", "deleted", "deleting", "failed")
+                if not live:
+                    continue
+                self._delete_ctf2_env(token, gid, cid)
+            except Exception as e:
+                print(f"[env] sweep {cid[:8]}: {e}")
+            time.sleep(0.6)
 
     def _delete_ctf2_env(self, token: str, gid: str, cid: str) -> None:
         try:

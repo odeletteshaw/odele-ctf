@@ -205,14 +205,23 @@ def fetch_challenge(token: str, category: str, workdir: Path,
 
 
 def release_environment(token: str, ground_id: str, challenge_id: str) -> bool:
-    """打完题释放容器环境，避免 active_environments 累积占满配额。"""
+    """打完题释放容器环境，避免 active_environments 累积占满配额。
+
+    删除是异步的，瞬时失败/限流可能吞掉一次删除，导致容器泄漏占住 token 配额；
+    失败重试几次再放弃，别静默吞掉（泄漏后只能等下次启动兜底清）。
+    """
     client = get_client(token)
-    try:
-        client.call("ctf2_user_delete_practice_id_challenges_challengeid_environment",
-                    {"practice_ground_id": ground_id, "challenge_id": challenge_id})
-        return True
-    except Exception:
-        return False
+    last: Exception | None = None
+    for _ in range(3):
+        try:
+            client.call("ctf2_user_delete_practice_id_challenges_challengeid_environment",
+                        {"practice_ground_id": ground_id, "challenge_id": challenge_id})
+            return True
+        except Exception as e:
+            last = e
+            time.sleep(2)
+    print(f"[env] release failed after retries {challenge_id[:8]}: {last}")
+    return False
 
 
 def submit_challenge(token: str, ground_id: str, challenge_id: str, flag: str) -> dict[str, Any]:
