@@ -8,12 +8,13 @@ import secrets
 import sys
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
-from agent.loop import FLAG_PATTERN, run_loop  # noqa: E402
+from agent.loop import FLAG_PATTERN  # noqa: E402
 from agent.offline import tool_call  # noqa: E402
-from agent.categories.reverse.agent import reverse_tools  # noqa: E402
+from agent.categories.reverse import local  # noqa: E402
 from agent.categories.reverse.challenges import run_me  # noqa: E402
 from agent.tools.bin import disassemble_tool, run_binary_tool  # noqa: E402
 
@@ -48,9 +49,15 @@ def main() -> None:
             assert found, last_tool
             return SimpleNamespace(content=f"Done.\n{found.group(0)}", tool_calls=None)
 
-        final_text, calls = run_loop(
-            fake_chat, reverse_tools(target), "test", run_me.DESCRIPTION, max_turns=10
-        )
+        events = []
+        with patch.object(run_me, "make", return_value=target), \
+                patch("agent.loop.config.API_KEY", "offline"), patch("agent.loop.OpenAI"), \
+                patch("agent.loop._openai_chat_fn", return_value=fake_chat):
+            result = local.run(run_me, flag, on_event=events.append, max_turns=10)
+        assert not target.workdir.exists()
+        assert [e["node"] for e in events if e.get("status") == "start"] == [
+            "reverse-compile", "reverse-inspect", "reverse-review"]
+        final_text, calls = result.final_text, result.tool_calls
         recovered = FLAG_PATTERN.findall(final_text)
         ok = bool(recovered) and recovered[-1] == flag
         print(f"tool calls: {calls}  recovered flag matches: {ok}")

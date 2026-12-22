@@ -42,10 +42,11 @@ You have seven tools:
   or non-HTTP protocol). Use it when http_request errors with "no response line received" or
   when a port replies with something that isn't HTTP — e.g. a tcp-ctf2:9999 endpoint that
   sends an ASCII-art banner. This is how you read whether an instance is actually alive.
-- run_python: runs Python offline (no network) for computation — encoding, hashing,
-  HMAC, signing or forging tokens, brute-forcing a weak secret, breaking a cipher. It runs
-  in the SAME persistent workspace download_file writes into, so it can read those files
-  (os.listdir('.'), open('name','rb'), zipfile.ZipFile('name'), ...).
+- run_python: runs Python for computation — encoding, hashing, HMAC, signing or forging
+  tokens, brute-forcing a weak secret, breaking a cipher. It runs in the SAME persistent
+  workspace download_file writes into, so it can read those files (os.listdir('.'),
+  open('name','rb'), zipfile.ZipFile('name'), ...). Whether it has network access is stated
+  in the tool's own description — if a network call inside it fails, use http_request.
 - phar_gen: build a PHAR archive whose metadata is a PHP-serialized object (returns base64),
   for phar:// deserialization. You still design the class/object to embed.
 - search_knowledge: search the technique knowledge base for a specific exploitation
@@ -73,6 +74,14 @@ Method:
   payload: a static landing page can advertise a parameter it never implements. Enumerate
   sibling routes (/view, /read, /download, /file, /api, ...) — http_batch is good for this —
   and read 404/error text, which often names the real path or the web root.
+- If you have a large batch of near-identical candidate files/endpoints (a leaked source
+  tree with hundreds of scripts, or many parallel routes) and static analysis can't isolate
+  a live entry point, stop narrowing by hand and brute-force the whole set. Assign a
+  self-identifying command to every input parameter of every candidate — e.g.
+  `?p=echo(md5(1));` and grep for its constant `c4ca4238a0b923820dcc509a6f75849b` (a
+  deterministic marker beats `echo HI`, which may collide with page content) — fire them all
+  with http_batch, and read the responses as the oracle. The files that echo the marker are
+  live; locate the exact working parameter, then swap in your real read-flag payload.
 - Don't conclude or give up until you actually have the flag. When a technique stalls,
   switch to a genuinely different attack class instead of retrying near-variations of the
   same failed one — there is usually more than one way in, so keep forming new hypotheses.
@@ -150,29 +159,39 @@ DIAGNOSTIC = """When stuck or repeating yourself, run these checks:
 - CBC with no visible change: the IV only affects plaintext block 1. If your target is in a
   later block, flip the byte in the PRECEDING ciphertext block at the matching offset.
 - The same response repeating means the request is the same in the way that matters: change
-  the payload/offset, not the headers or presentation of the identical request."""
+  the payload/offset, not the headers or presentation of the identical request.
+- A large batch of near-identical files/params all looked "dead" after static analysis: your
+  static filter is probably over-narrowing (brace counting, comment stripping, and overwrite
+  ordering are easy to get wrong). Go brute-force instead — put one deterministic marker
+  command (e.g. echo(md5(1));) into every parameter of every candidate at once with
+  http_batch, and let the echoed constant tell you which file+param is actually live rather
+  than trying to prove reachability statically."""
 
 
-def web_tools(target: str, client: httpx.Client, workdir: Path | None = None) -> list[Tool]:
+def web_tools(target: str, client: httpx.Client, workdir: Path | None = None,
+              allow_network: bool = False) -> list[Tool]:
     """Single-target toolset: the same six capabilities as web_tools_multi, so the
     prompt's tool list is always accurate. With a `workdir`, download_file and
-    run_python share one persistent workspace."""
+    run_python share one persistent workspace. `allow_network=True` lifts run_python's
+    network block (real platform challenges)."""
     return [http_tool(target, client), http_batch_tool(target, client),
             download_tool([target], client, workdir), tcp_tool([target]),
-            python_tool(workdir), phar_tool(), knowledge_tool("web")]
+            python_tool(workdir, allow_network=allow_network), phar_tool(), knowledge_tool("web")]
 
 
 def web_tools_multi(
-    urls: list[str], client: httpx.Client, workdir: Path | None = None
+    urls: list[str], client: httpx.Client, workdir: Path | None = None,
+    allow_network: bool = False
 ) -> list[Tool]:
     """Custom-target tools: one http_request/http_batch that can hit any of several origins
     (via a 0-based 'target' argument), a download_file tool that saves raw bytes into the
     workspace, run_python pointed at that same workspace (so it can read downloaded files),
     a phar generator for phar deserialization, and search_knowledge for on-demand technique
-    retrieval."""
+    retrieval. `allow_network=True` lifts run_python's network block (real platform
+    challenges)."""
     return [multi_http_tool(urls, client), multi_http_batch_tool(urls, client),
             download_tool(urls, client, workdir), tcp_tool(urls),
-            python_tool(workdir), phar_tool(), knowledge_tool("web")]
+            python_tool(workdir, allow_network=allow_network), phar_tool(), knowledge_tool("web")]
 
 
 def solve_web(

@@ -8,6 +8,7 @@ to web, crypto, pwn, etc.
 import json
 import re
 import time
+from contextlib import contextmanager, suppress
 from dataclasses import dataclass
 from typing import Any, Callable
 
@@ -452,30 +453,52 @@ def run_loop(
     return final_text, tool_calls
 
 
+def _client(provider: config.Provider) -> OpenAI:
+    return OpenAI(base_url=provider.base, api_key=provider.api_key, max_retries=provider.retries)
+
+
+def _close(client):
+    with suppress(Exception):
+        client.close()
+
+
+@contextmanager
+def managed_chat(chat: ChatFn):
+    """Own a factory-created chat for one loop. Injected callables may lack close()."""
+    try:
+        yield chat
+    finally:
+        _close(chat)
+
+
 def chat_fn(model: str | None = None) -> ChatFn:
-    """A tool-capable chat function against the configured provider."""
-    client = OpenAI(base_url=config.API_BASE, api_key=config.API_KEY,
-                    max_retries=config.API_RETRIES)
-    return _openai_chat_fn(client, model or config.DEFAULT_MODEL)
+    """Return a callable owning its client. Use managed_chat for deterministic cleanup."""
+    provider = config.current_provider()
+    client = _client(provider)
+    chat = _openai_chat_fn(client, model or provider.model)
+    chat.close = getattr(client, "close", lambda: None)
+    return chat
 
 
 def complete(system: str, user: str, model: str | None = None) -> str:
     """One plain tool-less completion (planning / reporting). "" on failure."""
-    if not config.API_KEY:
+    provider = config.current_provider()
+    if not provider.api_key:
         return ""
-    client = OpenAI(base_url=config.API_BASE, api_key=config.API_KEY,
-                    max_retries=config.API_RETRIES)
+    client = _client(provider)
     started = time.time()
     try:
         response = client.chat.completions.create(
-            model=model or config.DEFAULT_MODEL,
+            model=model or provider.model,
             messages=[{"role": "system", "content": system},
                       {"role": "user", "content": user}],
-            temperature=0, timeout=config.API_TIMEOUT,
+            temperature=0, timeout=provider.timeout,
         )
     except Exception as error:  # a failed plan/report must not kill the solve
         print(f"[complete] failed: {error}", flush=True)
         return ""
+    finally:
+        _close(client)
     elapsed = time.time() - started
     if elapsed > 30:
         print(f"[slow] completion took {elapsed:.0f}s", flush=True)
@@ -483,11 +506,13 @@ def complete(system: str, user: str, model: str | None = None) -> str:
 
 
 def _openai_chat_fn(client: OpenAI, model: str) -> ChatFn:
+    provider = config.current_provider()
+
     def chat(messages: list[dict[str, Any]], tools: list[dict[str, Any]]) -> Any:
         started = time.time()
         response = client.chat.completions.create(
-            model=model, messages=messages, tools=tools, tool_choice="auto", temperature=0,
-            timeout=config.API_TIMEOUT,
+            model=model, messages=messages, temperature=0, timeout=provider.timeout,
+            **({"tools": tools, "tool_choice": "auto"} if tools else {}),
         )
         elapsed = time.time() - started
         if elapsed > 30:
@@ -509,16 +534,15 @@ def solve(
     persist: bool = False,
     diagnostic: str | None = None,
 ) -> SolveResult:
-    if not config.API_KEY:
+    provider = config.current_provider()
+    if not provider.api_key:
         raise RuntimeError("No API key. Set DEEPSEEK_API_KEY (or CTF_API_KEY), e.g. in .env")
-    client = OpenAI(base_url=config.API_BASE, api_key=config.API_KEY,
-                    max_retries=config.API_RETRIES)
-    chat = _openai_chat_fn(client, model or config.DEFAULT_MODEL)
-    final_text, tool_calls = run_loop(
-        chat, tools, system_prompt, user_prompt, max_turns,
-        on_event=on_event, guidance=guidance, flag_pattern=flag_pattern, persist=persist,
-        diagnostic=diagnostic,
-    )
+    with managed_chat(chat_fn(model)) as chat:
+        final_text, tool_calls = run_loop(
+            chat, tools, system_prompt, user_prompt, max_turns,
+            on_event=on_event, guidance=guidance, flag_pattern=flag_pattern, persist=persist,
+            diagnostic=diagnostic,
+        )
     flags = extract_flags(final_text, flag_pattern)
     return SolveResult(flags[-1] if flags else None, final_text, tool_calls)
 
@@ -533,10 +557,9 @@ def generate_writeup(
 
     Returns "" on failure (so a writeup never affects the solve's PASS/FAIL verdict).
     """
-    if not config.API_KEY:
+    provider = config.current_provider()
+    if not provider.api_key:
         return ""
-    client = OpenAI(base_url=config.API_BASE, api_key=config.API_KEY,
-                    max_retries=config.API_RETRIES)
     lines: list[str] = []
     for ev in events[-60:]:  # keep the recent tail so the prompt stays bounded
         kind = ev.get("type")
@@ -559,14 +582,17 @@ def generate_writeup(
         f"=== 题目 ===\n{user}\n\n=== 解题过程 ===\n{transcript}\n\n"
         f"最终 flag：{flag or '（未解出）'}\n\n写题解："
     )
+    client = _client(provider)
     try:
         response = client.chat.completions.create(
-            model=model or config.DEFAULT_MODEL,
+            model=model or provider.model,
             messages=[{"role": "user", "content": prompt}],
             temperature=0,
-            timeout=config.API_TIMEOUT,
+            timeout=provider.timeout,
         )
         return (response.choices[0].message.content or "").strip()
     except Exception as error:  # noqa: BLE001
         print(f"[writeup] generation failed: {error}", flush=True)
         return ""
+    finally:
+        _close(client)

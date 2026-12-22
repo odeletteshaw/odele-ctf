@@ -42,13 +42,13 @@ def system_prompt(direction: str) -> str:
     return SYSTEM_PROMPT.format(direction=direction)
 
 
-def target_tools(urls: list[str], client, workdir: Path) -> list[Tool]:
+def target_tools(urls: list[str], client, workdir: Path, *, direction: str) -> list[Tool]:
     return [multi_http_tool(urls, client), multi_http_batch_tool(urls, client),
-            download_tool(urls, client, workdir), python_tool(workdir), knowledge_tool("web")]
+            download_tool(urls, client, workdir), python_tool(workdir), knowledge_tool(direction)]
 
 
-def text_tools(workdir: Path) -> list[Tool]:
-    return [python_tool(workdir), knowledge_tool("web")]
+def text_tools(workdir: Path, *, direction: str) -> list[Tool]:
+    return [python_tool(workdir), knowledge_tool(direction)]
 
 
 def solve_generic(direction: str, description: str, urls: list[str] | None = None,
@@ -56,7 +56,8 @@ def solve_generic(direction: str, description: str, urls: list[str] | None = Non
     workdir = Path(tempfile.mkdtemp(prefix="ctf-generic-"))
     client = new_http_client() if urls else None
     try:
-        tools = target_tools(urls, client, workdir) if client else text_tools(workdir)
+        tools = (target_tools(urls, client, workdir, direction=direction) if client
+                 else text_tools(workdir, direction=direction))
         return solve(tools, system_prompt(direction), description, model=model,
                      max_turns=max_turns)
     finally:

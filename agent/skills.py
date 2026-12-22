@@ -38,12 +38,12 @@ MAX_INDEX_CHARS = 6000
 SKIP_FILES = {"NOTICE.md"}
 
 # Canonical challenge directions (the "domain" a skill serves). Keep in sync with
-# backend/team.py DIRECTION_LABELS (which adds Chinese labels for role naming).
+# agent/team_config.py DIRECTION_LABELS (which adds Chinese labels for role naming).
 DIRECTIONS = {
     "web", "crypto", "misc", "forensics", "pwn", "reverse", "ai",
     "cloud", "blockchain", "ics", "iot", "ir", "pentest",
 }
-# Which role-kind branch primarily loads a card (matches backend/team.py VALID_KINDS
+# Which role-kind branch primarily loads a card (matches agent/team_config.py VALID_KINDS
 # plus "common" for cross-branch playbooks).
 PHASES = {"lead", "recon", "explorer", "expert", "reporter", "harvest", "common"}
 # Loading lifecycle: when the agent injects a card's body into its context.
@@ -204,7 +204,7 @@ def entries() -> list[dict[str, Any]]:
     return found
 
 
-def resolve(selectors: list[str] | None) -> list[dict[str, Any]]:
+def resolve(selectors: list[str] | None, *, category: str | None = None) -> list[dict[str, Any]]:
     """Resolve ids / tag:<tag> / * to skill entries (deduped, library order)."""
     if not selectors:
         return []
@@ -223,6 +223,8 @@ def resolve(selectors: list[str] | None) -> list[dict[str, Any]]:
             wanted_ids.add(selector)
     picked = []
     for entry in entries():
+        if category and entry.get("domain") and category not in entry["domain"]:
+            continue
         if everything or entry["id"] in wanted_ids or any(t in entry["tags"] for t in wanted_tags):
             picked.append(entry)
     return picked

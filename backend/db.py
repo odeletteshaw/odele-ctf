@@ -12,6 +12,8 @@ import sqlite3
 from pathlib import Path
 from typing import Any
 
+from backend.session_tokens import replace_tokens
+
 DEFAULT_PATH = Path(
     os.environ.get("ODELE_DB") or (Path.home() / ".odele-ctf" / "sessions.db")
 ).expanduser()
@@ -69,27 +71,65 @@ CREATE TABLE IF NOT EXISTS settings (
 """
 
 
+def session_spec(spec: dict[str, Any]) -> dict[str, Any]:
+    """Retain credential references without persisting the resolved secrets."""
+    clean = dict(spec)
+    replace_tokens(clean)
+    if "llm_api_key" in clean:
+        del clean["llm_api_key"]
+        clean["use_direction_key"] = True
+    return clean
+
+
+def _migrate_session_keys(conn: sqlite3.Connection) -> None:
+    # Also inspect escaped JSON field names. Leave unrelated and malformed rows intact.
+    rows = conn.execute(
+        r"""SELECT id, spec FROM sessions WHERE instr(spec, 'llm_api_key')
+            OR instr(spec, '"ctf2_token"') OR instr(spec, '"tokens"')
+            OR instr(spec, '\u')"""
+    )
+    changes = []
+    for session_id, raw in rows:
+        try:
+            spec = json.loads(raw)
+        except (TypeError, ValueError):
+            continue
+        if isinstance(spec, dict) and spec.keys() & {"llm_api_key", "ctf2_token", "tokens"}:
+            changes.append((json.dumps(session_spec(spec), ensure_ascii=False), session_id, raw))
+    if changes:
+        # Avoid overwriting a newer save from another connection during startup.
+        with conn:
+            conn.executemany("UPDATE sessions SET spec=? WHERE id=? AND spec=?", changes)
+
+
 def connect(path: str | Path | None = None) -> sqlite3.Connection:
     """Open (creating if needed) the console database with the full schema applied."""
     path = Path(path) if path else DEFAULT_PATH
     path.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(str(path), check_same_thread=False)
-    conn.executescript(SCHEMA)
-    # migrate older DBs that predate the created_at column
-    cols = [r[1] for r in conn.execute("PRAGMA table_info(sessions)")]
-    if "created_at" not in cols:
-        conn.execute("ALTER TABLE sessions ADD COLUMN created_at REAL")
-        conn.commit()
-        cols.append("created_at")
-    if "updated_at" not in cols:
-        conn.execute("ALTER TABLE sessions ADD COLUMN updated_at REAL")
-        # backfill: existing rows were never "updated", so seed from created_at
-        conn.execute("UPDATE sessions SET updated_at = created_at WHERE updated_at IS NULL")
-        conn.commit()
     try:
-        os.chmod(path, 0o600)  # settings can hold secrets
-    except OSError:
-        pass
+        conn.execute("PRAGMA foreign_keys=ON")
+        conn.execute("PRAGMA secure_delete=ON")
+        conn.executescript(SCHEMA)
+        # migrate older DBs that predate the created_at column
+        cols = [r[1] for r in conn.execute("PRAGMA table_info(sessions)")]
+        if "created_at" not in cols:
+            conn.execute("ALTER TABLE sessions ADD COLUMN created_at REAL")
+            conn.commit()
+            cols.append("created_at")
+        if "updated_at" not in cols:
+            conn.execute("ALTER TABLE sessions ADD COLUMN updated_at REAL")
+            # backfill: existing rows were never "updated", so seed from created_at
+            conn.execute("UPDATE sessions SET updated_at = created_at WHERE updated_at IS NULL")
+            conn.commit()
+        _migrate_session_keys(conn)
+        try:
+            os.chmod(path, 0o600)  # settings can hold secrets
+        except OSError:
+            pass
+    except BaseException:
+        conn.close()
+        raise
     return conn
 
 

@@ -1,9 +1,9 @@
 """Team orchestration: one lead, a flat pool of roles, a DAG plan, approval gates.
 
-- The lead is the only role that receives the user's command. It turns it into a DAG
+- Material workflows bind roles before planning. Otherwise the lead creates a DAG
   of nodes; each node names one worker role, lists dependencies, and may require the
   user's approval before it runs.
-- Workers are flat: any role can be assigned any task. There is no fixed pipeline.
+- The planner sees only the active category and shared members.
 - Skills come from the flat library (agent/skill_library); a role binds ids or tags.
 """
 
@@ -16,6 +16,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from typing import Any, Callable
 
+from agent.config import bind_provider
 from agent.loop import (
     EventFn,
     GuidanceFn,
@@ -25,9 +26,12 @@ from agent.loop import (
     complete,
     extract_flags,
     flag_candidates,
+    managed_chat,
     run_loop,
     unique_flag,
 )
+from agent.team_config import team_for_category
+from agent.stages import Facts
 from agent.memory import harvest_lesson_tool, recall_tool
 from agent.skills import briefing, index, playbook, resolve, role_skill_tool
 from agent.tools.ctf2_mcp import ctf2_tools
@@ -145,12 +149,8 @@ LEAD_SYSTEM = """你是 CTF 团队的团队长，也是唯一直接接收用户�
   不要因为「看起来高风险」或「要提交答案」就设成 true，绝大多数题目全程无需人工审批。
   只有当某节点会**越出授权目标范围**（打非题目给定的主机）或做**不可逆的破坏性操作**
   （删除/篡改数据等）时，才标 needs_approval: true。
-- 初始计划先派侦察员摸清事实、不要一上来就派专家：按题目大类选对应方向的侦察员
-  （recon-web / recon-forensics / recon-crypto / …，大类不确定时用通用 recon）。
-  侦察后系统会自动安排探索者推演攻击面，你再据此重规划派专家验证。
-- 题目标注的方向只是起点：真实考点常跨方向（Web 题实为前端 JS 混淆逆向→reverse、
-  接口里藏着加密→crypto、流量/附件→forensics）。按证据选方向专家；难题、线索多或
-  方向不确定时，派 2~3 个不同方向的专家分别攻各自的线索，不要只派标注方向的一个。
+- 只使用当前任务名册中的角色。先核对事实，再根据证据安排后续工作。
+- 其他方向的线索可以记录在报告中，不能据此切换任务方向或添加名册外的角色。
 - 不要安排知识收割员（kind: harvest）和报告收集员：解题结束后系统会自动安排。
 - 计划正文简短（目标、思路、为何选这些角色）；最后单独输出一行 JSON：
   {"summary": "一句话计划", "nodes": [
@@ -245,11 +245,12 @@ def _clean_nodes(raw_nodes: list[dict], workers: list[dict],
 
 
 def _fallback_nodes(workers: list[dict], category: str) -> list[dict]:
-    solver = next((w for w in workers if category in (w.get("directions") or [])), None)
+    eligible = [w for w in workers if w.get("kind") not in ("reporter", "harvest", "ctf2", "explorer")]
+    solver = next((w for w in eligible if category in (w.get("directions") or [])), None)
     if solver is None:
-        solver = next((w for w in workers if w.get("kind") == "expert"), None)
-    if solver is None and workers:
-        solver = workers[0]
+        solver = next((w for w in eligible if w.get("kind") == "expert"), None)
+    if solver is None and eligible:
+        solver = eligible[0]
     if solver is None:
         return []
     nodes = [{"id": "solve", "role": solver["id"],
@@ -359,10 +360,7 @@ def _report_finding_tool(on_finding: Callable[[str, str], None]) -> Tool:
 
     return Tool(
         name="report_finding",
-        description=(
-            "发现疑似属于别的方向的新线索时上报（例如：前端 JS 混淆需要逆向、接口里藏着加密、"
-            "附件是隐写/音频/文件雕刻）。上报后团队长会评估是否中断当前节点、改派其它方向。"
-        ),
+        description="上报新线索，由团队长在当前方向的可用角色中重新安排任务。",
         parameters={
             "type": "object",
             "properties": {
@@ -382,7 +380,7 @@ NODE_TIMEOUT = 900
 # 各角色 subagent 的 JSON 输出 schema（用自然语言约束，不强校验字段）。
 _JSON_SCHEMAS = {
     "recon": '{"summary": "一句话结论", "findings": ["带证据的可利用信息"], "exclusions": ["排除项/负结果"]}',
-    "explorer": '{"summary": "一句话结论", "hypotheses": [{"hypothesis": "...", "evidence": "...", "confidence": "高/中/低", "direction": "web"}]}',
+    "explorer": '{"summary": "一句话结论", "hypotheses": [{"hypothesis": "...", "evidence": "...", "confidence": "高/中/低", "direction": "当前任务方向"}]}',
     "expert": '{"summary": "一句话结论", "flag": "flag{...} 或 null", "findings": ["发现/新线索"], "evidence": "关键证据"}',
     "ctf2": '{"summary": "一句话结论", "result": "拿题/提交结果"}',
     "reporter": '{"writeup": "完整题解 markdown"}',
@@ -432,6 +430,7 @@ def _run_node(
     system: str,
     user: str,
     *,
+    category: str,
     member: dict,
     node: dict,
     context_text: str,
@@ -446,11 +445,11 @@ def _run_node(
     should_stop: Callable[[], bool] | None = None,
     ctf2_token: str | None = None,
 ) -> SolveResult:
-    entries = resolve(member.get("skills"))
+    entries = resolve(member.get("skills"), category=category)
     skill_index = index(entries)
     skill_tool = role_skill_tool(entries)
     ask_tool = _ask_user_tool(ask_user, member, node)
-    recall = recall_tool()
+    recall = recall_tool(scope=category)
     if member.get("kind") == "ctf2":
         # ctf2 角色只用 MCP 工具 + run_python 操作平台，不碰解题工具。
         node_tools = (ctf2_tools(ctf2_token) if ctf2_token else []) + [python_tool(), ask_tool]
@@ -458,20 +457,19 @@ def _run_node(
         # A reporter writes the final writeup; it neither probes the target nor recalls.
         # A failed reporter asks the user for a writeup/hint instead of inventing one.
         node_tools = ([skill_tool] if skill_tool else []) + [ask_tool]
-    elif member.get("kind") == "explorer":
-        # An explorer hypothesizes from recon + memory; it may not probe the target.
+    elif member.get("kind") in ("explorer", "harvest"):
+        # Exploration and lesson capture have no target tools.
         node_tools = ([skill_tool] if skill_tool else []) + [recall] + [ask_tool]
     else:
-        # recon / expert / harvest: target tools + skill library + accumulated memory.
+        # recon / expert: target tools + skill library + accumulated memory.
         node_tools = list(tools) + ([skill_tool] if skill_tool else []) + [recall] + [ask_tool]
 
     role_system = (
         f"{system}\n\n[团队协作] 你是 {member.get('name') or member.get('id')}。"
         f"职责：{member.get('description') or '按团队长分派执行'}\n"
         "先核对前置结果与证据，再执行本节点任务；每个结论附证据。\n"
-        "[求助规则] 先穷尽自己的手段：换攻击类、换线索、换工具参数，并检查是否其实属于别的方向"
-        "（例如前端 JS 混淆需要逆向）。确实卡死、需要外部题解/提示/凭据，或需要用户在两个方案间"
-        "拍板时，才调用 ask_user；用户的回复只是线索，必须自己用工具复现出 flag。"
+        f"当前任务方向为 {category}，仅使用本方向的角色和记录。\n"
+        "[求助规则] 需要用户补充信息或决定时调用 ask_user。用户回复只作为线索。"
     )
     # 角色剧本（stage:brief）在节点启动时正文内联——每个分支拿到自己的工作法/清单；
     # 参考卡只进索引，收割卡只按需检索（见 skills.py 的 stage 生命周期）。
@@ -479,24 +477,17 @@ def _run_node(
     if playbook_text:
         role_system += "\n\n[你的技能剧本] 严格按剧本工作，需要细节时调用 search_role_skill：\n" + playbook_text
     if member.get("kind") == "harvest":
-        node_tools.append(harvest_lesson_tool())
+        node_tools.append(harvest_lesson_tool(scope=category))
         role_system += (
             "\n\n[知识收割规则] 只把可复用、此前未覆盖的技术沉淀成一条紧凑教训，宁缺毋滥："
-            "一题最多 2 条新教训；不写 flag/题目名/目标域名/IP/一次性 payload；"
+            "一题最多 2 条新教训；不写 flag/题目名/目标域名/IP/一次性 payload/具体内存地址或偏移/"
+            "gadget 或 fd 号——可复用指不依赖本道题的形状，只写方法层面的规律；"
             "先 recall_lesson 检索已有教训，已有覆盖就跳过并说明。"
             "教训三字段：signal（触发信号，一句话）/ action（可复用做法）/ pitfall（坑，可空）。"
         )
     if member.get("kind") == "recon":
         role_system += (
-            "\n\n[侦察边界] 你只做「摸清 + 列清单」，不做利用。目标是产出一份带证据的事实清单，"
-            "交给方向专家去打：接口/参数/输入点、技术栈与指纹、泄露线索、以及防御的**形状**"
-            "（过滤器 ban 了哪些字符/关键字、哪些对象/全局可用、哪条链被拦）。\n"
-            "判定漏洞类别、摸清过滤器轮廓后就**停下来交棒**，不要自己构造或反复调试完整利用链"
-            "（SSTI 的 RCE payload、注入的完整 dump、绕过链的逐字拼接都属于专家的活）。"
-            "一个 payload 家族试到能判断「此路通/不通」即可，不要在同一类 payload 上反复迭代——"
-            "那是空转。顺手拿到 flag 除外。\n"
-            "输出分两类：**可利用信息**（带原始请求/响应证据）与 **排除项/负结果**"
-            "（例如「/admin 404」「`_` 被 ban」）；未验证的写「未验证」。"
+            "\n\n[侦察边界] 只整理事实和证据，区分已确认、已排除和未验证事项，交给当前方向专家。"
         )
     if member.get("kind") == "explorer":
         role_system += (
@@ -544,17 +535,33 @@ def _run_node(
             return True
         return bool(_should_stop() if _should_stop else False)
 
-    chat = chat_fn(model)
-    final_text, calls = run_loop(
-        chat, node_tools, role_system, role_user, min(max_turns, 20),
-        on_event=on_event, guidance=guidance, flag_pattern=flag_pattern,
-        persist=False, diagnostic=diagnostic, should_stop=_deadline_stop,
-    )
+    with managed_chat(chat_fn(model)) as chat:
+        final_text, calls = run_loop(
+            chat, node_tools, role_system, role_user, min(max_turns, 20),
+            on_event=on_event, guidance=guidance, flag_pattern=flag_pattern,
+            persist=False, diagnostic=diagnostic, should_stop=_deadline_stop,
+        )
     timed_out = time.time() > deadline
     # Only an unambiguous single flag marks the node solved. A recon-style fact sheet
     # quoting a decoy list (several flag-shaped strings) must not look like "the flag".
     flag = unique_flag(final_text, flag_pattern)
     return SolveResult(flag, final_text, calls, timed_out)
+
+
+def _verification_outcome(verifier, user, on_event, token, ctx, alt_tokens):
+    """Protect direct team API callers from falling back to either planner."""
+    timeline = []
+
+    def emit(event):
+        if event.get("type") == "role":
+            timeline.append(event)
+        if on_event:
+            on_event(event)
+
+    spec = dict(ctx or {}, description=user, ctf2_token=token, tokens=alt_tokens)
+    check = verifier(spec, emit)
+    return TeamOutcome(SolveResult(None, check.report, 0), check.report,
+                       timeline=timeline, plan="verification")
 
 
 def run_team_legacy(
@@ -577,6 +584,10 @@ def run_team_legacy(
     challenge_ctx: dict | None = None,
     alt_tokens: list[str] | None = None,
 ) -> TeamOutcome:
+    from agent.taskbuilder import workflow_for
+    verifier = getattr(workflow_for(category), "verify_session", None)
+    if verifier:
+        return _verification_outcome(verifier, user, on_event, ctf2_token, challenge_ctx, alt_tokens)
     raw_emit = on_event or (lambda event: None)
     timeline: list[dict[str, Any]] = []
 
@@ -599,6 +610,7 @@ def run_team_legacy(
                       "name": member.get("name"), "node": node_id})
         return sink
 
+    team = team_for_category(team, category)
     lead = next((m for m in team or [] if m.get("role") == "lead"), None)
     if lead is None:
         lead = {"id": "lead", "role": "lead", "name": "团队长", "skills": []}
@@ -658,7 +670,7 @@ def run_team_legacy(
                   "ground_id": c.get("ground_id")})
 
     # ---- lead: receive the command, emit the DAG ---------------------------
-    lead_entries = resolve(lead.get("skills"))
+    lead_entries = resolve(lead.get("skills"), category=category)
     lead_brief = briefing(lead_entries)
     roster = "\n".join(
         f"- id: {w.get('id')} | {w.get('name')} | kind: {w.get('kind') or 'worker'}"
@@ -836,7 +848,7 @@ def run_team_legacy(
 
             node_result = _run_node(
                 node_tools, system, user,
-                member=member, node=node, context_text=context_text,
+                category=category, member=member, node=node, context_text=context_text,
                 plan_summary=summary,
                 model=model, max_turns=max_turns, on_event=node_sink,
                 guidance=guidance, flag_pattern=flag_pattern, diagnostic=diagnostic,
@@ -871,7 +883,7 @@ def run_team_legacy(
                 wave_results = [_execute_node(n, extra_context) for n in wave]
             else:
                 with ThreadPoolExecutor(max_workers=len(wave)) as pool:
-                    wave_results = list(pool.map(lambda n: _execute_node(n, extra_context), wave))
+                    wave_results = list(pool.map(bind_provider(lambda n: _execute_node(n, extra_context)), wave))
             # 波次内所有节点都已 collect（handed_flags 完整）后，再串行判断 credible 并取 result，
             # 避免并行下某节点在其它节点的 handed flag 尚未入池时就误判可信。
             with lock:
@@ -940,7 +952,7 @@ def run_team_legacy(
             # 侦察后：团队长先按侦察事实派首批专家开解（不等探索者），解最可能的方向。
             summary2, nodes2 = replan(
                 "侦察已完成。先按侦察事实派最可能方向的专家开解（不等探索者）："
-                "按证据选 1~3 个最可能的方向专家分别攻各自线索。最多 3 个节点。",
+                "只从本方向名册中分派任务，最多 3 个节点。",
                 3,
             )
             if nodes2:
@@ -977,7 +989,7 @@ def run_team_legacy(
         used = ", ".join(used_roles) or "(无)"
         summary3, nodes3 = replan(
             "上一轮没有拿到 flag。先用一两句话复盘卡点，再换思路升级：至少派一个本轮还没用过的"
-            f"方向专家（已用过：{used}），或让专家攻此前没试过的线索；不要重复已失败的做法。"
+            f"方向专家（已用过：{used}），不要重复已失败的做法。"
             "最多 4 个节点。",
             4,
         )
@@ -1013,17 +1025,31 @@ def run_team_legacy(
                 execute(nodes4, extra_context=reply)
 
     # ---- knowledge harvest: decided after the solve, not before ---------------
-    # The lead cannot know up front whether the run will teach anything new. Whenever the
-    # team solved it (or the user had to supply a writeup) give the harvester one pass;
-    # harvest_lesson itself enforces dedup/merge and the per-run new-lesson limit.
-    if harvester is not None and (has_flag() or user_hints):
+    # The lead cannot know up front whether the run will teach anything new. Give the
+    # harvester one pass after a solve, after the user supplied a writeup, or after a
+    # hard failure (the dead-end and *why* it was a dead-end is exactly the lesson worth
+    # keeping); harvest_lesson itself enforces dedup/merge and the per-run new-lesson limit.
+    if harvester is not None:
+        if has_flag() or user_hints:
+            harvest_task = (
+                "从本次执行记录中提炼可复用的解题教训写入记忆系统（如混淆/编码还原手法、"
+                "协议细节、方向判断信号）。先 recall_lesson 检索已有教训，已有覆盖就跳过并说明；"
+                "不写 flag、题目名、目标地址、具体内存地址/偏移/gadget/一次性 payload——可复用指"
+                "不依赖本道题的这些形状，只写方法层面的规律。每条教训写成 signal/action/pitfall "
+                "三字段的紧凑要点，不要长篇步骤或证据。本次反复失败后才走通的细节（解码语义、"
+                "参数位置、易错点）正是最值得沉淀的「坑」，没有覆盖时应写，不要因为「看起来是"
+                "通用能力」就跳过。"
+            )
+        else:
+            harvest_task = (
+                "本次未拿到 flag（硬失败）。只把「这次走错了哪条路、为什么是死路」沉淀成"
+                "signal/pitfall 教训，而且必须是方法层面的死路规律，写明证据。不写本道题的"
+                "具体地址、偏移、gadget、fd 号、路径、一次性 payload——这些是单道题的形状，"
+                "不可复用到别的题。先 recall_lesson 检索，已有覆盖或提炼不出可复用教训就明确"
+                "跳过，宁缺毋滥；不写 flag、题目名、目标地址。"
+            )
         execute([{"id": "harvest", "role": harvester["id"],
-                  "task": ("从本次执行记录中提炼可复用的解题教训写入记忆系统（如混淆/编码还原手法、"
-                           "协议细节、方向判断信号）。先 recall_lesson 检索已有教训，已有覆盖就跳过并说明；"
-                           "不写 flag、题目名、目标地址。每条教训写成 signal/action/pitfall 三字段的紧凑要点，"
-                           "不要长篇步骤或证据。本次反复失败后才走通的细节（解码语义、参数位置、易错点）正是"
-                           "最值得沉淀的「坑」，没有覆盖时应写，不要因为「看起来是通用能力」就跳过。"),
-                  "depends_on": [], "needs_approval": False}])
+                  "task": harvest_task, "depends_on": [], "needs_approval": False}])
 
     # ---- one final reporter node (always reflects the final outcome) --------
     report = ""
@@ -1118,8 +1144,7 @@ class _TeamState(TypedDict, total=False):
     nodes: list[dict]          # 待执行的 DAG 节点
     instruction: str           # 下一次 lead_plan（重规划）的指令
     route_action: str          # route 节点的路由决策（条件边读它）
-    phase: str                 # recon / experts / followup / escalate / ask
-    escalated: bool
+    explore: bool
     asked_user: bool
     explorer_ran: bool
     route_loop: int            # 「路由回某节点」的次数（防无限循环）
@@ -1147,8 +1172,16 @@ def run_team(
     ctf2_token: str | None = None,
     challenge_ctx: dict | None = None,
     alt_tokens: list[str] | None = None,
+    attachment_count: int = 0,
+    intake=None,
+    platform_task=None,
 ) -> TeamOutcome:
-    from langgraph.graph import END, START, StateGraph
+    from agent.taskbuilder import workflow_for
+
+    workflow = workflow_for(category)
+    verifier = getattr(workflow, "verify_session", None)
+    if verifier:
+        return _verification_outcome(verifier, user, on_event, ctf2_token, challenge_ctx, alt_tokens)
 
     raw_emit = on_event or (lambda event: None)
     timeline: list[dict[str, Any]] = []
@@ -1172,6 +1205,8 @@ def run_team(
                       "name": member.get("name"), "node": node_id})
         return sink
 
+    saved_team = team
+    team = team_for_category(saved_team, category)
     lead = next((m for m in team or [] if m.get("role") == "lead"), None)
     if lead is None:
         lead = {"id": "lead", "role": "lead", "name": "团队长", "skills": []}
@@ -1184,6 +1219,10 @@ def run_team(
 
     # ---- ctf2 拿题（与旧逻辑一致）------------------------------------------
     challenge_info = ""
+    if ctf2_token and ctf2 is None:
+        problem = "未配置当前方向的 CTF2 接题角色，未获取题目。"
+        raw_emit({"type": "message", "from": "平台", "node": "fetch", "text": problem})
+        return TeamOutcome(SolveResult(None, problem, 0), problem, timeline=timeline)
     if ctf2 is not None and ctf2_token is not None:
         from pathlib import Path as _P
         from agent.fetch import fetch_challenge
@@ -1196,8 +1235,12 @@ def run_team(
                            f"请去 CTF2 平台拿一道 {category} 方向的题回来：查配额/空闲判断、"
                            "开环境、下载附件，把题目信息和靶机地址交给团队。")})
         role_event(ctf2, "fetch", "start", "拿题 + 开环境")
-        _ctx = challenge_ctx or {}
-        _workdir = _P(_ctx.get("workdir")) if _ctx.get("workdir") else _P(tempfile.mkdtemp())
+        if not challenge_ctx or not challenge_ctx.get("workdir"):
+            problem = "缺少平台任务工作目录。"
+            role_event(ctf2, "fetch", "error", problem)
+            return TeamOutcome(SolveResult(None, problem, 0), problem, timeline=timeline)
+        _ctx = challenge_ctx
+        _workdir = _P(_ctx["workdir"])
         fetch_challenge(ctf2_token, category, _workdir, _ctx, alt_tokens=alt_tokens)
         c = _ctx
         if c.get("error") or not c.get("challenge_id"):
@@ -1227,8 +1270,101 @@ def run_team(
                   "challenge_id": c.get("challenge_id"),
                   "ground_id": c.get("ground_id")})
 
+    def finish_platform(result, ordered_flags):
+        # ---- ctf2 提交 + 释放环境 --------------------------------------------
+        if ctf2 is not None and ctf2_token is not None and result is not None and result.flag:
+            from agent.fetch import submit_challenge
+
+            role_event(ctf2, "submit", "start", "提交 flag")
+            _ctx = challenge_ctx or {}
+            _actual_token = _ctx.get("token") or ctf2_token
+            gid, cid = _ctx.get("ground_id"), _ctx.get("challenge_id")
+            _flags: list[str] = []
+            for f in ([result.flag] if result and result.flag else []) + ordered_flags:
+                if f and f not in _flags:
+                    _flags.append(f)
+            submit_result: dict[str, Any] = {"accepted": False, "tried": _flags}
+            if gid and cid and _flags:
+                for f in _flags:
+                    r = submit_challenge(_actual_token, gid, cid, f)
+                    submit_result = {**r, "tried": _flags, "flag": f}
+                    if r.get("accepted"):
+                        break
+            if challenge_ctx is not None:
+                challenge_ctx["submit_result"] = submit_result
+            role_event(ctf2, "submit", "end",
+                       "accepted" if submit_result.get("accepted")
+                       else f"rejected: {submit_result.get('code')}")
+
+        if ctf2 is not None and ctf2_token is not None and challenge_ctx:
+            from agent.fetch import release_environment
+            _gid, _cid = challenge_ctx.get("ground_id"), challenge_ctx.get("challenge_id")
+            _rel_token = challenge_ctx.get("token") or ctf2_token
+            if _gid and _cid:
+                release_environment(_rel_token, _gid, _cid)
+
+    # A slot can fetch several categories. Bind document roles only after fetch.
+    if intake is not None or challenge_info:
+        from agent.materials import Intake, Materials, document_preview, platform_direction
+
+        source = Intake.platform(challenge_ctx) if challenge_info else intake
+        direction = platform_direction(category, challenge_ctx) if challenge_info else category
+        selected = workflow_for(direction)
+        if challenge_info and source.failed:
+            problem = "附件下载不完整，已停止本轮任务。"
+        elif source.handles(selected):
+            try:
+                prompt = user
+                bound_workers, bound_tools = workers, tools
+                if challenge_info:
+                    bound_workers = [m for m in team_for_category(saved_team, direction)
+                                     if m.get("role") != "lead"]
+                    bound_tools = selected.platform_material_tools(source, _workdir)
+                    prompt = (user + "\n\n" if direction == category else "") + challenge_info
+                    if source.attachments:
+                        prompt += "\n\n" + document_preview(challenge_ctx)
+                    raw_emit({"type": "message", "from": "平台", "node": "dispatch",
+                              "kind": "dispatch", "text": f"题目方向 {direction}，使用方向内的角色和技能。"})
+                run = Materials(direction, source, prompt, bound_workers, bound_tools,
+                                raw_emit, role_event, model, max_turns, guidance, flag_pattern)
+                selected.materials(run)
+                result, report = run.finish()
+            except Exception:
+                finish_platform(None, [])
+                raise
+            flags = [result.flag] if result.flag else []
+            finish_platform(result, flags)
+            return TeamOutcome(result=result, report=report, timeline=timeline,
+                               plan=direction + "-materials", flags=flags)
+        elif challenge_info and direction != category:
+            problem = f"取回的题目方向为 {direction}，与 {category} 的任务配置不一致，已停止。"
+        else:
+            validate = getattr(selected, "validate_input", None)
+            problem = validate(source) if validate else None
+        if problem:
+            raw_emit({"type": "message", "from": "输入检查", "kind": "stage",
+                      "node": direction + "-input", "text": problem})
+            finish_platform(None, [])
+            return TeamOutcome(result=SolveResult(None, problem, 0), report=problem,
+                               timeline=timeline, plan=direction + "-input")
+        if challenge_info:
+            raw_emit({"type": "message", "from": "平台", "node": "dispatch",
+                      "kind": "dispatch", "text": f"题目方向 {category}，进入兼容团队流程。"})
+
+    if platform_task is not None:
+        try:
+            tools, system = workflow.platform(platform_task)
+        except Exception:
+            finish_platform(None, [])
+            raise
+    available = frozenset(tool.name for tool in tools)
+    session_tool = getattr(workflow, "SESSION_TOOL", None)
+    stateful = session_tool in available
+
+    from langgraph.graph import END, START, StateGraph
+
     # ---- lead 初始计划 -----------------------------------------------------
-    lead_entries = resolve(lead.get("skills"))
+    lead_entries = resolve(lead.get("skills"), category=category)
     lead_brief = briefing(lead_entries)
     roster = "\n".join(
         f"- id: {w.get('id')} | {w.get('name')} | kind: {w.get('kind') or 'worker'}"
@@ -1274,9 +1410,11 @@ def run_team(
     candidate_flags: list[str] = []
     trusted_flags: set[str] = set()
     handed_flags: set[str] = set()
-    used_roles: list[str] = []
     user_hints = False
     findings: list[dict] = []
+    stopped = threading.Event()
+    completed_stages: set[str] = set()
+    stage_notes: list[str] = []
 
     def collect_flags(*texts: Any) -> None:
         for text in texts:
@@ -1346,9 +1484,6 @@ def run_team(
             raw_emit({"type": "message", "from": lead.get("name"),
                       "to": member.get("name") or member.get("id"), "kind": "assignment",
                       "node": node["id"], "text": node["task"]})
-            with lock:
-                if member.get("kind") == "expert" and member["id"] not in used_roles:
-                    used_roles.append(member["id"])
             node_events: list[dict[str, Any]] = []
             sink = scoped(member, node["id"])
 
@@ -1373,14 +1508,16 @@ def run_team(
                     f"输出（JSON）：\n{pooled_text[:2500]}\n"
                     f"执行记录：\n{trace or '(无)'}"
                 )
+            if member.get("kind") == "reporter":
+                blocks.extend(stage_notes)
             context_text = "\n\n".join(blocks)
             if extra:
                 context_text = f"{USER_HINT_HEADER}\n{extra}\n\n{context_text}"
 
-            node_tools = tools
+            node_tools = [] if member.get("kind") in ("reporter", "harvest") else tools
             should_stop = None
             holder: dict[str, Any] = {}
-            if member.get("kind") == "expert":
+            if member.get("kind") == "expert" and getattr(workflow, "ALLOW_FINDINGS", False):
                 def on_finding(finding: str, evidence: str,
                                _holder=holder, _node=node) -> None:
                     _holder["finding"] = finding
@@ -1396,7 +1533,7 @@ def run_team(
 
             node_result = _run_node(
                 node_tools, system, user,
-                member=member, node=node, context_text=context_text,
+                category=category, member=member, node=node, context_text=context_text,
                 plan_summary=summary,
                 model=model, max_turns=max_turns, on_event=node_sink,
                 guidance=guidance, flag_pattern=flag_pattern, diagnostic=diagnostic,
@@ -1410,6 +1547,7 @@ def run_team(
                 collect_events(node_events)
                 collect_flags(node_result.final_text)
             if node_result.timed_out:
+                stopped.set()
                 role_event(member, node["id"], "timeout", "节点超时中止")
             elif holder.get("stop"):
                 role_event(member, node["id"], "interrupted", "发现新线索，上报后中断")
@@ -1420,17 +1558,24 @@ def run_team(
                       "text": _clip_text(node_result.final_text)})
             return node_result
 
+        closing = all(by_id.get(n["role"], {}).get("kind") in ("reporter", "harvest")
+                      for n in plan_nodes)
         remaining = list(_topo(plan_nodes, done=set(outputs)))
         while remaining:
+            if not closing and (stopped.is_set() or has_flag() or skipped):
+                break
             wave = [n for n in remaining
                     if all(d in outputs or d in skipped for d in n["depends_on"])]
             if not wave:
                 wave = [remaining[0]]
-            if len(wave) == 1 or any(n.get("needs_approval") for n in wave):
+            # A live session has one owner. Do not replay it from another DAG node.
+            if stateful or any(n.get("needs_approval") for n in wave):
+                wave = wave[:1]
+            if len(wave) == 1:
                 wave_results = [_execute_node(n, extra_context) for n in wave]
             else:
                 with ThreadPoolExecutor(max_workers=len(wave)) as pool:
-                    wave_results = list(pool.map(lambda n: _execute_node(n, extra_context), wave))
+                    wave_results = list(pool.map(bind_provider(lambda n: _execute_node(n, extra_context)), wave))
             with lock:
                 for node_result in wave_results:
                     if node_result is not None and credible(node_result.flag) and not has_flag():
@@ -1438,6 +1583,9 @@ def run_team(
                         break
             for n in wave:
                 remaining.remove(n)
+            if stateful and any(e.get("tool") == session_tool and e.get("type") == "tool_result"
+                                for n in wave for e in traces.get(n["id"], ())):
+                break
 
     def solver_nodes(plan_nodes: list[dict]) -> list[dict]:
         return [n for n in plan_nodes
@@ -1480,8 +1628,7 @@ def run_team(
 
     def node_execute(state: _TeamState) -> dict:
         plan_nodes = state.get("nodes") or []
-        # 探索者与首批专家并行：experts 阶段且探索者还没跑过时 prepend 探索者节点。
-        if state.get("phase") == "experts" and explorer is not None and not state.get("explorer_ran"):
+        if state.get("explore") and explorer is not None and not state.get("explorer_ran"):
             plan_nodes = [{"id": "explore", "role": explorer["id"],
                            "task": ("基于前序侦察事实推演可能的攻击面假设清单：每条假设写明"
                                     "「假设 / 依据（引用侦察证据）/ 置信度（高/中/低）/ 建议验证的方向专家」。"),
@@ -1490,12 +1637,12 @@ def run_team(
             try:
                 execute(plan_nodes, extra_box.get("text") or "")
             except Exception as error:
-                # 节点级异常不再炸整个会话：记录后降级，继续走 route。
+                stopped.set()
                 raw_emit({"type": "message", "from": "系统", "to": "团队", "kind": "error",
-                          "node": "execute", "text": f"节点执行异常（降级继续）：{type(error).__name__}: {error}"})
+                          "node": "execute", "text": f"节点执行异常（停止派发）：{type(error).__name__}: {error}"})
         extra_box["text"] = ""
-        return {"nodes": [], "explorer_ran": bool(
-            state.get("explorer_ran") or (state.get("phase") == "experts"))}
+        return {"nodes": [], "explore": False,
+                "explorer_ran": bool(state.get("explorer_ran") or state.get("explore"))}
 
     def node_lead_plan(state: _TeamState) -> dict:
         nonlocal summary
@@ -1505,10 +1652,9 @@ def run_team(
         return {"nodes": nodes2}
 
     def node_route(state: _TeamState) -> dict:
-        if has_flag():
-            return {"route_action": "done"}
+        finished = has_flag() or stopped.is_set() or bool(skipped) or state.get("asked_user")
         # 1) 专家上报新线索 → 细粒度路由回对应节点（有次数上限）
-        if findings and state.get("route_loop", 0) < MAX_ROUTE_LOOPS:
+        if not finished and findings and state.get("route_loop", 0) < MAX_ROUTE_LOOPS:
             finding_text = "\n".join(
                 f"- {f['node']}: {f['finding']}"
                 + (f"（证据：{f['evidence']}）" if f.get("evidence") else "")
@@ -1522,29 +1668,39 @@ def run_team(
                                 "不要重复已失败的节点。\n" + finding_text),
                 "route_loop": state.get("route_loop", 0) + 1,
             }
-        phase = state.get("phase", "recon")
-        if phase == "recon":
-            return {"route_action": "lead_plan", "phase": "experts",
-                    "instruction": "侦察已完成。先按侦察事实派最可能方向的专家开解（不等探索者）："
-                                   "按证据选 1~3 个最可能的方向专家分别攻各自线索。最多 3 个节点。"}
-        if phase == "experts":
-            return {"route_action": "lead_plan", "phase": "followup",
-                    "instruction": "探索者已推演攻击面假设，首批专家也已开解。请根据探索者的假设，"
-                                   "追加派专家验证首批专家未覆盖的高置信假设。最多 4 个节点。"}
-        if phase == "followup":
-            if not state.get("escalated") and any(w.get("kind") == "expert" for w in workers):
-                used = ", ".join(used_roles) or "(无)"
-                return {"route_action": "lead_plan", "phase": "escalate", "escalated": True,
-                        "instruction": (f"上一轮没有拿到 flag。先用一两句话复盘卡点，再换思路升级："
-                                        f"至少派一个本轮还没用过的方向专家（已用过：{used}），"
-                                        "或让专家攻此前没试过的线索；不要重复已失败的做法。最多 4 个节点。")}
-            if ask_user is not None:
-                return {"route_action": "ask_user"}
+        facts = Facts(
+            recon=bool(recon_ids),
+            available=available,
+            results=tuple(event.get("tool", "") for events in traces.values() for event in events
+                          if event.get("type") == "tool_result" and event.get("trusted", True)),
+            attachments=(len(challenge_ctx.get("attachments") or []) if challenge_ctx is not None
+                         else attachment_count),
+            candidates=len(candidate_flags),
+            confirmed=bool(result and result.flag and result.flag in trusted_flags),
+        )
+        # Re-evaluate after each handoff. A stage can run only once in this session.
+        for stage in workflow.stages(facts):
+            if stage.key in completed_stages or (finished and stage.instruction):
+                continue
+            completed_stages.add(stage.key)
+            note = stage.label
+            if stage.readonly:
+                from agent.tools.knowledge import redact_flags
+                records = "\n".join(f"{key}: {value[:1200]}" for key, value in outputs.items())
+                records = redact_flags(user[:2000] + "\n" + records[:10000])
+                review = complete(stage.instruction + " 不输出候选答案。", note + "\n" + records,
+                                  model=model)
+                note += "。" + (redact_flags(review[:1200]) if review else "未获得复核意见")
+            raw_emit({"type": "message", "from": "流程", "to": "团队", "kind": "stage",
+                      "node": stage.key, "text": note})
+            if stage.instruction and not stage.readonly:
+                return {"route_action": "lead_plan",
+                        "instruction": stage.instruction, "explore": stage.explore}
+            stage_notes.append(note)
+        if stateful and facts.count(session_tool):
             return {"route_action": "done"}
-        if phase in ("escalate", "ask"):
-            if ask_user is not None and not state.get("asked_user"):
-                return {"route_action": "ask_user"}
-            return {"route_action": "done"}
+        if not finished and ask_user is not None:
+            return {"route_action": "ask_user"}
         return {"route_action": "done"}
 
     def node_ask_user(state: _TeamState) -> dict:
@@ -1565,9 +1721,9 @@ def run_team(
                            "安排相应方向的专家自己从目标取原始数据、写代码复现关键步骤，让 flag 由工具输出；"
                            "不要让专家直接抄用户给的 flag。")
             return {"route_action": "lead_plan", "instruction": instruction,
-                    "phase": "ask", "asked_user": True}
+                    "asked_user": True}
         # 没回复：不再重规划（等价旧逻辑直接收尾）。
-        return {"route_action": "done", "phase": "ask", "asked_user": True}
+        return {"route_action": "done", "asked_user": True}
 
     # ---- 建图 + 运行 ------------------------------------------------------
     graph = StateGraph(_TeamState)
@@ -1594,35 +1750,41 @@ def run_team(
         if (by_id.get(node["role"], {}).get("kind") == "recon"
                 and all(d in recon_ids for d in node["depends_on"])):
             recon_ids.add(node["id"])
-    rest = [n for n in initial if n["id"] not in recon_ids]
-    if recon_ids:
-        first_nodes = [n for n in initial if n["id"] in recon_ids]
-        phase = "recon"
-    else:
-        first_nodes = rest
-        rest = []
-        phase = "followup"  # 无侦察：跳过 recon/experts，直接进入升级前阶段
+    first_nodes = [n for n in initial if n["id"] in recon_ids] if recon_ids else initial
 
     initial_state: _TeamState = {
-        "nodes": first_nodes, "phase": phase, "instruction": "",
-        "route_loop": 0, "escalated": False, "asked_user": False, "explorer_ran": False,
+        "nodes": first_nodes, "instruction": "",
+        "explore": False,
+        "route_loop": 0, "asked_user": False, "explorer_ran": False,
     }
     compiled = graph.compile()
-    # recursion_limit 计的是超步数：正常流程 ~15 步，findings 环路最多 6×3 步，留足余量。
+    # Bound the graph even if a workflow produces unexpected extra transitions.
     compiled.invoke(initial_state, config={"recursion_limit": 64})
-    # 无侦察时 rest 已空；补跑一遍兜底（等价旧逻辑 execute(rest)）。
-    if rest and not has_flag():
-        execute(rest)
 
     # ---- 收尾（与旧逻辑一致）---------------------------------------------
-    if harvester is not None and (has_flag() or user_hints):
+    # 收割不仅在解出/用户给过题解时跑：硬失败的「死路 + 为什么是死路」同样值得沉淀，
+    # 否则失败从零记忆、下次原样踩坑；harvest_lesson 自带去重合并 + 每轮 ≤2 条限额。
+    if harvester is not None and not stopped.is_set() and not skipped:
+        if has_flag() or user_hints:
+            harvest_task = (
+                "从本次执行记录中提炼可复用的解题教训写入记忆系统（如混淆/编码还原手法、"
+                "协议细节、方向判断信号）。先 recall_lesson 检索已有教训，已有覆盖就跳过并说明；"
+                "不写 flag、题目名、目标地址、具体内存地址/偏移/gadget/一次性 payload——可复用指"
+                "不依赖本道题的这些形状，只写方法层面的规律。每条教训写成 signal/action/pitfall "
+                "三字段的紧凑要点，不要长篇步骤或证据。本次反复失败后才走通的细节（解码语义、"
+                "参数位置、易错点）正是最值得沉淀的「坑」，没有覆盖时应写，不要因为「看起来是"
+                "通用能力」就跳过。"
+            )
+        else:
+            harvest_task = (
+                "本次未拿到 flag（硬失败）。只把「这次走错了哪条路、为什么是死路」沉淀成"
+                "signal/pitfall 教训，而且必须是方法层面的死路规律，写明证据。不写本道题的"
+                "具体地址、偏移、gadget、fd 号、路径、一次性 payload——这些是单道题的形状，"
+                "不可复用到别的题。先 recall_lesson 检索，已有覆盖或提炼不出可复用教训就明确"
+                "跳过，宁缺毋滥；不写 flag、题目名、目标地址。"
+            )
         execute([{"id": "harvest", "role": harvester["id"],
-                  "task": ("从本次执行记录中提炼可复用的解题教训写入记忆系统（如混淆/编码还原手法、"
-                           "协议细节、方向判断信号）。先 recall_lesson 检索已有教训，已有覆盖就跳过并说明；"
-                           "不写 flag、题目名、目标地址。每条教训写成 signal/action/pitfall 三字段的紧凑要点，"
-                           "不要长篇步骤或证据。本次反复失败后才走通的细节（解码语义、参数位置、易错点）正是"
-                           "最值得沉淀的「坑」，没有覆盖时应写，不要因为「看起来是通用能力」就跳过。"),
-                  "depends_on": [], "needs_approval": False}])
+                  "task": harvest_task, "depends_on": [], "needs_approval": False}])
 
     report = ""
     if reporter is not None:
@@ -1641,38 +1803,7 @@ def run_team(
         if flag not in ordered_flags and credible(flag):
             ordered_flags.append(flag)
 
-    # ---- ctf2 提交 + 释放环境 --------------------------------------------
-    if ctf2 is not None and ctf2_token is not None and has_flag():
-        from agent.fetch import submit_challenge
-
-        role_event(ctf2, "submit", "start", "提交 flag")
-        _ctx = challenge_ctx or {}
-        _actual_token = _ctx.get("token") or ctf2_token
-        gid, cid = _ctx.get("ground_id"), _ctx.get("challenge_id")
-        _flags: list[str] = []
-        for f in ([result.flag] if result and result.flag else []) + ordered_flags:
-            if f and f not in _flags:
-                _flags.append(f)
-        submit_result: dict[str, Any] = {"accepted": False, "tried": _flags}
-        if gid and cid and _flags:
-            for f in _flags:
-                r = submit_challenge(_actual_token, gid, cid, f)
-                submit_result = {**r, "tried": _flags, "flag": f}
-                if r.get("accepted"):
-                    break
-        if challenge_ctx is not None:
-            challenge_ctx["submit_result"] = submit_result
-        role_event(ctf2, "submit", "end",
-                   "accepted" if submit_result.get("accepted")
-                   else f"rejected: {submit_result.get('code')}")
-
-    if ctf2 is not None and ctf2_token is not None and challenge_ctx:
-        from agent.fetch import release_environment
-        _gid, _cid = challenge_ctx.get("ground_id"), challenge_ctx.get("challenge_id")
-        _rel_token = challenge_ctx.get("token") or ctf2_token
-        if _gid and _cid:
-            release_environment(_rel_token, _gid, _cid)
-
+    finish_platform(result, ordered_flags)
     if result is None:
         result = SolveResult(None, "\n\n".join(outputs.values()), total_calls)
     else:

@@ -109,6 +109,9 @@ def _fetch_with_client(client, category: str, workdir: Path, ctx: dict[str, Any]
 
     ch_resp = call("ctf2_get_practice_challenge",
                    {"practice_ground_id": ctx["ground_id"], "challenge_id": ctx["challenge_id"]})
+    if ch_resp.get("_error"):
+        ctx["error"] = "读取平台题面失败"
+        return ctx
     ch = ch_resp.get("challenge", ch_resp)  # 兼容嵌套 {"challenge": {...}} 与平铺
     ctx["description"] = ch.get("description", "")
     ctx["name"] = ch.get("name") or ctx["name"]
@@ -123,12 +126,17 @@ def _fetch_with_client(client, category: str, workdir: Path, ctx: dict[str, Any]
                      {"practice_ground_id": ctx["ground_id"],
                       "challenge_id": ctx["challenge_id"], "file_id": fid})
             url = u.get("url") if isinstance(u, dict) else u
+        if not url:
+            ctx["attachments"].append("[下载失败] 缺少附件地址")
         if url:
             try:
                 fname = (f.get("file") or {}).get("original_name") or None
                 ctx["attachments"].append(_download(url, workdir, fname))
             except Exception as e:
                 ctx["attachments"].append(f"[下载失败] {e}")
+
+    if ctx.get("documents_only"):
+        return ctx
 
     # 容器环境：启动并轮询 access_url。
     if ch.get("has_container"):

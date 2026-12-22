@@ -10,35 +10,26 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
 from agent.evaluate import benchmark  # noqa: E402
-from agent.categories.pwn.agent import solve_pwn, solve_real_pwn  # noqa: E402
-from agent.categories.pwn.challenges import canary_bypass, format_leak, integer_overflow, off_by_one, overflow_auth, real_ret2win, ret2win, shellcode, use_after_free  # noqa: E402
+from agent.categories.pwn.local import SIMULATED, run_fixture  # noqa: E402
+from agent.categories.pwn.challenges import real_ret2win  # noqa: E402
 
-CHALLENGES = {
-    "overflow_auth": overflow_auth,
-    "ret2win": ret2win,
-    "format_leak": format_leak,
-    "integer_overflow": integer_overflow,
-    "canary_bypass": canary_bypass,
-    "shellcode": shellcode,
-    "use_after_free": use_after_free,
-    "off_by_one": off_by_one,
-    "real_ret2win": real_ret2win,
-}
+CHALLENGES = {**SIMULATED, "real_ret2win": real_ret2win}
 
 
 def _make(module, flag):
-    return module.make(flag)
+    return module.make(flag), flag, module is real_ret2win
 
 
 def _solve(target, description, on_event=None):
-    # Real-binary targets (PwnTarget) have a .binary; simulated targets are Process objects.
-    if hasattr(target, "binary"):
-        return solve_real_pwn(target, description, on_event=on_event)
-    return solve_pwn(target, description, on_event=on_event)
+    proc, expected, real = target
+    if real:
+        from agent.categories.pwn.agent import solve_real_pwn
+        return solve_real_pwn(proc, description, on_event=on_event)
+    return run_fixture(proc, description, expected, on_event=on_event)
 
 
 def _cleanup(target):
-    cleanup = getattr(target, "cleanup", None)
+    cleanup = getattr(target[0], "cleanup", None)
     if cleanup:
         cleanup()
 

@@ -7,6 +7,9 @@ overrides the file without editing it.
 """
 
 import os
+from contextlib import contextmanager
+from contextvars import ContextVar
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -36,3 +39,44 @@ DEFAULT_MODEL = os.environ.get("CTF_MODEL", "deepseek-chat")
 # (120s × 2 ≈ 4 min, vs the ~20 min a 300s × 3 attempt default could stall a benchmark).
 API_TIMEOUT = float(os.environ.get("CTF_API_TIMEOUT", "120"))
 API_RETRIES = int(os.environ.get("CTF_API_RETRIES", "1"))
+
+
+@dataclass(frozen=True)
+class Provider:
+    base: str
+    api_key: str | None = field(repr=False)
+    model: str
+    timeout: float
+    retries: int
+
+
+_provider = ContextVar[Provider | None]("provider", default=None)
+
+
+def current_provider() -> Provider:
+    return _provider.get() or Provider(API_BASE, API_KEY, DEFAULT_MODEL, API_TIMEOUT, API_RETRIES)
+
+
+@contextmanager
+def provider_scope(api_key: str | None = None):
+    """Freeze the defaults for one session, including any inherited override."""
+    provider = current_provider()
+    token = _provider.set(replace(provider, api_key=api_key) if api_key else provider)
+    try:
+        yield current_provider()
+    finally:
+        _provider.reset(token)
+
+
+def bind_provider(fn):
+    """Thread pools do not reliably inherit the submitting session's context."""
+    provider = current_provider()
+
+    def bound(*args, **kwargs):
+        token = _provider.set(provider)
+        try:
+            return fn(*args, **kwargs)
+        finally:
+            _provider.reset(token)
+
+    return bound

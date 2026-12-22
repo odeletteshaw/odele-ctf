@@ -8,18 +8,18 @@ import secrets
 import sys
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
-from agent.loop import FLAG_PATTERN, run_loop  # noqa: E402
+from agent.loop import FLAG_PATTERN  # noqa: E402
 from agent.offline import tool_call  # noqa: E402
-from agent.categories.web.agent import SYSTEM_PROMPT, new_http_client, web_tools  # noqa: E402
-from agent.categories.web.challenges import sqli_login  # noqa: E402
+from agent.categories.web import local  # noqa: E402
 
 
 def main() -> None:
     flag = f"flag{{{secrets.token_hex(12)}}}"
-    server, url = sqli_login.start(flag)
+    events = []
 
     # The fake model: first turn sends the SQLi, second turn reads the tool result
     # off the message list and reports the flag it contains.
@@ -44,14 +44,13 @@ def main() -> None:
         found = FLAG_PATTERN.search(last_tool)
         return SimpleNamespace(content=f"Done.\n{found.group(0)}", tool_calls=None)
 
-    client = new_http_client()
-    try:
-        final_text, calls = run_loop(
-            fake_chat, web_tools(url, client), SYSTEM_PROMPT, "test", max_turns=10
-        )
-    finally:
-        client.close()
-        server.shutdown()
+    with patch("agent.loop.config.API_KEY", "offline"), patch("agent.loop.OpenAI"), \
+            patch("agent.loop._openai_chat_fn", return_value=fake_chat):
+        result = local.run_spec({"name": "sqli_login", "known_flag": flag},
+                                max_turns=10, on_event=events.append)
+    final_text, calls = result.final_text, result.tool_calls
+    assert [e["node"] for e in events if e["type"] == "role" and e["status"] == "start"] == [
+        "web-local", "web-review"]
 
     recovered = FLAG_PATTERN.findall(final_text)
     ok = bool(recovered) and recovered[-1] == flag

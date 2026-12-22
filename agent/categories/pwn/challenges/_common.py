@@ -34,6 +34,11 @@ def compile_c(source: str, flag: str, name: str = "pwn") -> PwnTarget:
     """Write C source into a temp dir and compile it into a static x86_64 ELF
     (-O0, -fno-stack-protector, -no-pie, -static) via docker. Static + -no-pie means a
     fixed win/gadget address the agent can read from `nm`/objdump and jump to."""
+    if not shutil.which("docker"):
+        raise RuntimeError(
+            "pwn 真二进制题需要 docker 编译 x86_64 Linux ELF，但未找到 docker；"
+            "请安装 Docker Desktop，或在 WSL2 / Linux 下运行。"
+        )
     # Colima only mounts /Users (not /var/folders), so the temp dir must live under the
     # project root for `docker -v` to see it.
     run_root = Path(__file__).resolve().parents[3] / ".pwn-runs"

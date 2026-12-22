@@ -59,6 +59,13 @@ def start(flag: str) -> tuple[HTTPServer, str]:
         def log_message(self, *args) -> None:
             pass
 
-    server = HTTPServer(("127.0.0.1", 0), Handler)
+    class FixtureServer(HTTPServer):
+        def server_close(self):
+            try:
+                super().server_close()
+            finally:
+                db.close()
+
+    server = FixtureServer(("127.0.0.1", 0), Handler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     return server, f"http://127.0.0.1:{server.server_port}"

@@ -1,7 +1,7 @@
 """Offline test of the role team (no API key): fake lead + fake chat.
 
 Covers: a flag the user hands over via ask_user is a hint, never a result or a
-submission candidate; the lead re-plans after recon (adding another direction);
+submission candidate; the lead re-plans after recon (adding a second eligible expert);
 the harvester runs after a solve; joined-fragment prose is not a flag.
 """
 import json
@@ -55,7 +55,7 @@ def run(reverse_reproduces):
     team = [{"id": "lead", "role": "lead", "name": "团队长"},
             {"id": "recon", "role": "worker", "kind": "recon", "name": "信息收集员"},
             {"id": "expert-web", "role": "worker", "kind": "expert", "name": "Web 专家", "directions": ["web"]},
-            {"id": "expert-reverse", "role": "worker", "kind": "expert", "name": "Reverse 专家", "directions": ["reverse"]},
+            {"id": "expert-reverse", "role": "worker", "kind": "expert", "name": "Reverse 专家", "directions": ["reverse", "web"]},
             {"id": "harvest", "role": "worker", "kind": "harvest", "name": "知识收割员"},
             {"id": "reporter", "role": "worker", "kind": "reporter", "name": "报告收集员"}]
     events = []
@@ -79,8 +79,8 @@ print("PASS offline team test")
 
 # ---- v2: explorer stage + report_finding interruption -----------------------
 def _default_team():
-    from backend.team import load_team
-    return load_team()
+    from agent.team_config import default_team
+    return default_team()
 
 
 def _run_with(team, plans_fn, chat_logic, tools=None):
@@ -140,7 +140,10 @@ def test_report_finding_interrupt():
         if "Reverse 渗透测试" in system:
             return msg("解得 " + FLAG)
         return msg("done")
-    o, events, plans = _run_with(_default_team(), plans_fn, chat_logic)
+    team = _default_team()
+    # This test exercises interruption with an explicitly shared member.
+    next(m for m in team if m["id"] == "expert-reverse")["directions"].append("web")
+    o, events, plans = _run_with(team, plans_fn, chat_logic)
     interrupted = any(e.get("status") == "interrupted" for e in events if e.get("type") == "role")
     findings = [e for e in events if e.get("type") == "finding"]
     assert interrupted, "expert not interrupted"

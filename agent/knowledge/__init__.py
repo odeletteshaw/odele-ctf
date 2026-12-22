@@ -17,6 +17,8 @@ def _query_tokens(query: str) -> list[str]:
 
 
 def _cards(category: str) -> list[str]:
+    if not category or not category.isidentifier():
+        return []
     folder = ROOT / "techniques" / category
     if not folder.is_dir():
         return []
@@ -64,15 +66,16 @@ def search_techniques(category: str, query: str) -> list[str]:
     return [text for text in cards if all(t in text.lower() for t in tokens)]
 
 
-def search_memories(query: str, limit: int = 5) -> list[dict]:
+def search_memories(query: str, limit: int = 5, *, category: str | None = None) -> list[dict]:
     """Search the accumulated memory pool (auto-saved solve writeups) by keyword."""
     q = query.lower().strip()
     if not q:
         return []
     import sqlite3
 
-    db = Path.home() / ".odele-ctf" / "sessions.db"
-    if not db.exists():
+    from backend.db import DEFAULT_PATH as db
+    from backend.memory.switch import legacy_enabled
+    if not db.exists() or not legacy_enabled(db):
         return []
     try:
         conn = sqlite3.connect(str(db))
@@ -80,7 +83,11 @@ def search_memories(query: str, limit: int = 5) -> list[dict]:
         return []
     tokens = _query_tokens(query) or [q]
     where = " AND ".join("lower(title || ' ' || content) LIKE ?" for _ in tokens)
-    params = [f"%{t}%" for t in tokens] + [limit]
+    params = [f"%{t}%" for t in tokens]
+    if category is not None:
+        where += " AND category = ?"
+        params.append(category)
+    params.append(limit)
     try:
         rows = conn.execute(
             "SELECT category, title, content, source, created_at FROM memories "
@@ -92,3 +99,12 @@ def search_memories(query: str, limit: int = 5) -> list[dict]:
         conn.close()
     return [{"category": r[0], "title": r[1], "content": r[2],
              "source": r[3], "created_at": r[4]} for r in rows]
+
+
+def with_techniques(system: str, category: str) -> str:
+    tech = load_techniques(category)
+    if tech:
+        return system + (
+            "\n\n--- Technique index (search_knowledge to expand a specific one) ---\n" + tech
+        )
+    return system

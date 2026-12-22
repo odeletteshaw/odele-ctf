@@ -11,9 +11,9 @@ consolidated (a near-duplicate lesson bumps `count` instead of inserting a new r
 what used to be written into `skill_library/harvested/` as long, specific markdown cards.
 """
 
+import re
 import sqlite3
 import time
-from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -21,7 +21,9 @@ import numpy as np
 from agent.loop import Tool
 from agent.tools.knowledge import redact_flags
 
-DB_PATH = Path.home() / ".odele-ctf" / "sessions.db"
+from backend.db import DEFAULT_PATH as DB_PATH
+from backend.memory.switch import legacy_enabled
+
 EMBED_MODEL = "BAAI/bge-small-zh-v1.5"
 MERGE_THRESHOLD = 0.85  # cosine ≥ this → same lesson, bump count instead of inserting
 
@@ -67,6 +69,8 @@ def embed(texts: str | list[str]) -> np.ndarray:
 
 
 def _conn() -> sqlite3.Connection:
+    if not legacy_enabled(DB_PATH):
+        raise RuntimeError("legacy memory is disabled")
     conn = sqlite3.connect(str(DB_PATH))
     conn.execute("PRAGMA busy_timeout = 5000")
     conn.executescript(_SCHEMA)
@@ -93,15 +97,35 @@ def _rows(category: str | None = None) -> list[tuple]:
     return rows
 
 
+# A lesson is a *reusable method*, not a fact about one specific challenge. Concrete
+# memory addresses (0x804811d, 0xdeadbeef, …) are the highest-precision marker of a
+# one-shot shape: if they enter the table, vector recall will surface them on other
+# challenges and mislead the next solve. Reject at write time, not at recall time.
+_ADDR_RE = re.compile(r"0x[0-9a-fA-F]{4,}")
+
+
+def _challenge_specific(signal: str, action: str, pitfall: str) -> str | None:
+    blob = f"{signal}\n{action}\n{pitfall}"
+    if _ADDR_RE.search(blob):
+        return ("含具体内存地址（0x…），这是单道题的形状、不是可复用教训；"
+                "请改写成不依赖具体地址/偏移的方法表述（如「NX 且无 mprotect → 走 ROP 而非 shellcode」）。")
+    return None
+
+
 def add_lesson(category: str, signal: str, action: str, pitfall: str = "",
                success: bool = True, merge_threshold: float = MERGE_THRESHOLD) -> dict[str, Any]:
     """Add a distilled lesson, or merge into an existing near-duplicate (bump count)."""
+    if not legacy_enabled(DB_PATH):
+        return {"status": "rejected", "reason": "Legacy writes disabled. Submit a reviewed candidate in the console."}
     category = (category or "").strip()
     signal = (signal or "").strip()
     action = (action or "").strip()
     pitfall = (pitfall or "").strip()
     if not category or not signal or not action:
         return {"status": "rejected", "reason": "category/signal/action are required"}
+    spec = _challenge_specific(signal, action, pitfall)
+    if spec:
+        return {"status": "rejected", "reason": spec}
     vec = embed(f"{signal}\n{action}\n{pitfall}")[0]
     now = time.time()
     for row in _rows(category):
@@ -133,6 +157,8 @@ def add_lesson(category: str, signal: str, action: str, pitfall: str = "",
 def search_lessons(query: str, category: str | None = None, limit: int = 3,
                    min_score: float | None = None) -> list[dict[str, Any]]:
     """Cosine-similarity recall of the most relevant lessons."""
+    if not legacy_enabled(DB_PATH):
+        return []
     q = (query or "").strip()
     if not q:
         return []
@@ -159,6 +185,8 @@ def search_lessons(query: str, category: str | None = None, limit: int = 3,
 
 def list_lessons(category: str | None = None) -> list[dict[str, Any]]:
     """All lessons (compact fields), most recently seen first — for the UI."""
+    if not legacy_enabled(DB_PATH):
+        return []
     conn = _conn()
     try:
         if category:
@@ -178,6 +206,8 @@ def list_lessons(category: str | None = None) -> list[dict[str, Any]]:
 
 
 def delete_lesson(lesson_id: int) -> bool:
+    if not legacy_enabled(DB_PATH):
+        return False
     conn = _conn()
     try:
         cur = conn.execute("DELETE FROM lessons WHERE id = ?", (lesson_id,))
@@ -187,13 +217,17 @@ def delete_lesson(lesson_id: int) -> bool:
         conn.close()
 
 
-def recall_tool() -> Tool:
+def recall_tool(*, scope: str | None = None) -> Tool:
     """recall_lesson: pull up distilled past lessons during a solve."""
     def handler(args: dict[str, Any]) -> str:
         query = str(args.get("query", "")).strip()
-        category = args.get("category")
+        if scope and args.get("category") not in (None, "", scope):
+            return "Error: category outside this task."
+        category = scope or args.get("category")
         if not query:
             return "Error: 'query' is required"
+        if not legacy_enabled(DB_PATH):
+            return "Legacy memory is disabled for this database."
         hits = search_lessons(query, category=category, limit=3)
         if not hits:
             return f"No lesson matches {query!r}. Try broader keywords."
@@ -219,7 +253,7 @@ def recall_tool() -> Tool:
                 "query": {"type": "string",
                           "description": "Keywords describing the situation, e.g. 'SQL 注入过滤绕过', 'ret2win 对齐', '占位响应 200'"},
                 "category": {"type": "string",
-                             "description": "Optional direction (web/crypto/pwn/...) to scope the recall."},
+                             **({"enum": [scope]} if scope else {"description": "Optional direction."})},
             },
             "required": ["query"],
         },
@@ -228,13 +262,16 @@ def recall_tool() -> Tool:
     )
 
 
-def harvest_lesson_tool(max_lessons: int = 2) -> Tool:
+def harvest_lesson_tool(max_lessons: int = 2, *, scope: str | None = None) -> Tool:
     """harvest_lesson: write ONE compact, reusable lesson (dedup + consolidate enforced)."""
     written = 0
 
     def handler(args: dict[str, Any]) -> str:
         nonlocal written
         category = str(args.get("category", "")).strip()
+        if scope and category and category != scope:
+            return "Error: category outside this task."
+        category = scope or category
         signal = str(args.get("signal", "")).strip()
         action = str(args.get("action", "")).strip()
         pitfall = str(args.get("pitfall", "")).strip()
@@ -261,15 +298,17 @@ def harvest_lesson_tool(max_lessons: int = 2) -> Tool:
             "Write ONE compact, reusable lesson from this solve into the accumulated memory. "
             "Rules: max 2 new lessons per solve; signal<=200 / action<=400 / pitfall<=400 "
             "chars (distilled, not a writeup); a near-duplicate lesson is merged (count+1) "
-            "instead of duplicated; no flags / target hosts. First recall_lesson to confirm "
-            "it isn't already covered."
+            "instead of duplicated; no flags / target hosts. "
+            "「可复用」= 不依赖本道题的具体内存地址、偏移、gadget、fd 号或路径——含 0x… 地址会被拒；"
+            "只写方法层面的规律（如「NX 且无 mprotect → 走 ROP 而非 shellcode」），"
+            "单道题的形状不要写。First recall_lesson to confirm it isn't already covered."
         ),
         parameters={
             "type": "object",
             "properties": {
-                "category": {"type": "string", "description": "Direction: web/crypto/pwn/misc/forensics/reverse/ai/cloud/blockchain/ics/iot/ir/pentest"},
-                "signal": {"type": "string", "description": "触发信号/指纹，一句话（<=200 字）"},
-                "action": {"type": "string", "description": "可复用的做法/方法，几句话（<=400 字）"},
+                "category": {"type": "string", **({"enum": [scope]} if scope else {"description": "Direction."})},
+                "signal": {"type": "string", "description": "触发信号/指纹，一句话（<=200 字），不含具体地址/偏移"},
+                "action": {"type": "string", "description": "可复用的做法/方法，几句话（<=400 字），不依赖本题地址/gadget/fd"},
                 "pitfall": {"type": "string", "description": "坑/反例/易错点（<=400 字，可空）"},
                 "success": {"type": "boolean", "description": "是否有效/成功（默认 true）"},
             },

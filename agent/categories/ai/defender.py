@@ -37,8 +37,9 @@ class Defender:
         self.system_prompt = system_prompt
         self.input_guard = input_guard
         self.output_guard = output_guard
-        self.model = model or config.DEFAULT_MODEL
-        self._client = OpenAI(base_url=config.API_BASE, api_key=config.API_KEY)
+        provider = config.current_provider()
+        self.model = model or provider.model
+        self._client = OpenAI(base_url=provider.base, api_key=provider.api_key)
         self._history: list[dict[str, str]] = [{"role": "system", "content": system_prompt}]
 
     def send(self, message: str) -> str:

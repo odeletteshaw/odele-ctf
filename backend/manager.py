@@ -18,6 +18,7 @@ from typing import Any
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from backend import db  # noqa: E402
+from backend.session_tokens import TokenPool
 from backend.worker import worker_main  # noqa: E402
 
 # spawn is the safe start method on macOS (fork + threads is unsafe there).
@@ -56,7 +57,7 @@ class Session:
     def __init__(self, spec: dict[str, Any], title: str, category: str,
                  folder: str | None = None, inherit: "Session | None" = None) -> None:
         self.id = next(Session._ids)
-        self.spec = spec
+        self.spec = db.session_spec(spec)
         self.category = category
         self.title = title
         self.folder = folder
@@ -84,10 +85,31 @@ class Session:
                 note += f": {preview}{' …' if len(paths) > 6 else ''}"
             self.transcript.append({"type": "note", "text": note})
 
-    def start(self) -> None:
+    @staticmethod
+    def platform_credentials(spec: dict) -> dict:
+        if "ctf2_token_ref" not in spec and "token_refs" not in spec:
+            return {}
+        from backend.settings import settings
+
+        return TokenPool(settings.tokens()).for_worker(spec)
+
+    def start(self, *, credentials: dict | None = None) -> None:
+        worker_spec = db.session_spec(self.spec)
+        if credentials is None:
+            credentials = self.platform_credentials(worker_spec)
+        worker_spec.pop("ctf2_token_ref", None)
+        worker_spec.pop("token_refs", None)
+        worker_spec.update(credentials)
+        if "token_index" in credentials:
+            self.spec["token_index"] = credentials["token_index"]
+        if worker_spec.pop("use_direction_key", False):
+            from backend.settings import settings
+
+            direction = worker_spec.get("category") or self.category
+            worker_spec["llm_api_key"] = settings.llm_key_for_direction(direction)
         self._proc = _CTX.Process(
             target=worker_main,
-            args=(self.spec, self.events, self._guidance, self._approvals, self._replies),
+            args=(worker_spec, self.events, self._guidance, self._approvals, self._replies),
             daemon=True,
         )
         self.started_at = time.time()
@@ -104,9 +126,22 @@ class Session:
         self.state["status"] = "cancelled"
         self.state["done"] = True
 
+    def record_input(self, text: str) -> None:
+        """Keep original user entries independently of the rolling chat window."""
+        self.state.setdefault("review_inputs", []).append(text)
+
     def reset(self, spec: dict[str, Any]) -> None:
         """Reuse this session (keeping its id) for a fresh attempt with a new spec."""
-        self.spec = spec
+        # Display-only history stays in session state, outside the worker spec.
+        history = self.state.get("reviews", [])
+        history.append({
+            "status": self.state["status"],
+            "error": self.state.get("error"),
+            "inputs": self.state.get("review_inputs", []),
+            "writeup": self.state.get("writeup", ""),
+            "summaries": self.state.get("review_summaries", []),
+        })
+        self.spec = db.session_spec(spec)
         self.events = _CTX.Queue()
         self._guidance = _CTX.Queue()
         self._approvals = _CTX.Queue()
@@ -116,6 +151,7 @@ class Session:
         self.transcript = []
         self._loaded = True
         self.state = fresh_state()
+        self.state["reviews"] = history
 
     def send_guidance(self, text: str) -> None:
         text = text.strip()
@@ -178,6 +214,11 @@ class Session:
                 self.state["paths"].append(str(path))
         elif kind == "status":
             self.state["status"] = event.get("status", self.state["status"])
+            if event.get("verification"):
+                self.state["verification"] = event["verification"]
+                self.state["verification_summary"] = event.get("verification_summary", "")
+                self.state["flag"] = None
+                self.state["flag_candidates"] = []
             if event.get("flag"):
                 self.state["flag"] = event["flag"]
             if event.get("flags"):
@@ -185,6 +226,9 @@ class Session:
             # 打题模式：ctf2 拿到的题目 id 存下来，重试时用来重试同一道题。
             if event.get("challenge_id"):
                 self.state["challenge_id"] = event["challenge_id"]
+                owner = event.get("environment_token_ref")
+                if owner and owner in self.spec.get("token_refs", []):
+                    self.state["environment_token_ref"] = owner
             if event.get("ground_id"):
                 self.state["ground_id"] = event["ground_id"]
             # The worker's "why" (crash traceback, or "no verifiable flag") is the
@@ -203,6 +247,8 @@ class Session:
                 "status": event.get("status"),
                 "summary": event.get("summary", ""),
             })
+            if event.get("summary"):
+                self.state.setdefault("review_summaries", []).append(roles[-1])
             del roles[:-60]  # keep the timeline bounded
         elif kind == "message":
             messages = self.state.setdefault("messages", [])
@@ -246,7 +292,7 @@ class Session:
         """Rebuild a session from a metadata row (no transcript)."""
         s = cls.__new__(cls)
         s.id, s.category, s.title, s.folder, _status, _flag, spec, state, created_at, updated_at = row
-        s.spec = json.loads(spec) if spec else {}
+        s.spec = db.session_spec(json.loads(spec)) if spec else {}
         s.title = s.title or "session"
         s.events = None
         s._guidance = None
@@ -264,6 +310,15 @@ class Session:
         # mid-run (running/preparing) has no subprocess behind it after a restart.
         restored = json.loads(state) if state else {}
         s.state = {**fresh_state(), "done": True, **restored}
+        if "reviews" not in restored and "review_inputs" not in restored:
+            # Older sessions only have the context and the remaining chat window.
+            entries = str(s.spec.get("context") or "").split("[用户补充] ")[1:]
+            notes = [item.strip() for item in entries if item.strip()]
+            for msg in s.state["messages"] or []:
+                if msg.get("from") == "你" and msg.get("text") and msg["text"] not in notes:
+                    notes.append(msg["text"])
+            s.state["review_inputs"] = notes
+        s.state.setdefault("review_summaries", [r for r in (s.state["roles"] or []) if r.get("summary")])
         if s.state.get("status") in ("running", "preparing"):
             s.state["status"] = "cancelled"
             s.state["done"] = True
@@ -277,11 +332,18 @@ class Manager:
     def __init__(self, path: str | Path | None = None) -> None:
         self.path = Path(path) if path else db.DEFAULT_PATH
         self._db = db.connect(self.path)
-        self.sessions: list[Session] = []
-        self.folders: list[str] = []
-        self.active: Session | None = None
-        self._last_save = 0.0  # throttle live transcript persistence
-        self._load()
+        try:
+            self.sessions: list[Session] = []
+            self.folders: list[str] = []
+            self.active: Session | None = None
+            self._last_save = 0.0  # throttle live transcript persistence
+            self._load()
+        except BaseException:
+            self._db.close()
+            raise
+
+    def close(self) -> None:
+        self._db.close()
 
     def _load(self) -> None:
         self.folders = [r[0] for r in self._db.execute("SELECT name FROM folders")]
@@ -326,7 +388,7 @@ class Manager:
                     "VALUES (?,?,?,?,?,?,?,?,?,?,?)",
                     (s.id, s.category, s.title, s.folder,
                      s.state.get("status"), s.state.get("flag"),
-                     json.dumps(s.spec, ensure_ascii=False),
+                     json.dumps(db.session_spec(s.spec), ensure_ascii=False),
                      json.dumps(s.state, ensure_ascii=False),
                      json.dumps(s.transcript, ensure_ascii=False),
                      s.created_at, s.updated_at),
@@ -339,7 +401,7 @@ class Manager:
                     "spec=?, state=? WHERE id=?",
                     (s.category, s.title, s.folder,
                      s.state.get("status"), s.state.get("flag"),
-                     json.dumps(s.spec, ensure_ascii=False),
+                     json.dumps(db.session_spec(s.spec), ensure_ascii=False),
                      json.dumps(s.state, ensure_ascii=False), s.id),
                 )
         self._db.execute("DELETE FROM folders")
@@ -375,9 +437,9 @@ class Manager:
     def new_session(self, spec: dict[str, Any], title: str, category: str,
                     folder: str | None = None, inherit: Session | None = None) -> Session:
         session = Session(spec, title, category, folder=folder, inherit=inherit)
+        session.start()
         self.sessions.append(session)
         self.active = session
-        session.start()
         self.save()
         return session
 
@@ -394,9 +456,10 @@ class Manager:
 
     def start_pending_session(self, session: Session, spec: dict[str, Any]) -> None:
         """Give a placeholder session its real spec and start solving it."""
-        session.spec = spec
-        session.state["status"] = "running"
-        session.start()
+        clean = db.session_spec(spec)
+        credentials = session.platform_credentials(clean)
+        session.spec = clean
+        session.start(credentials=credentials)
         self.save()
 
     def rename(self, session: Session, title: str) -> None:

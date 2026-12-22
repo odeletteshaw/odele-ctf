@@ -10,10 +10,10 @@ Run:  python -m backend.app        (or: uvicorn backend.app:app --reload)
 """
 
 import asyncio
+import atexit
 import json
 import shutil
 import threading
-import time
 from contextlib import asynccontextmanager
 from datetime import datetime
 from pathlib import Path
@@ -25,9 +25,11 @@ from pydantic import BaseModel
 from backend.controller import Controller
 from backend.manager import Manager, Session
 from backend.settings import apply_model_settings, settings
+from backend.session_tokens import MissingSessionToken
 from backend.team import load_team, save_team
 
 manager = Manager()
+atexit.register(manager.close)
 controller = Controller(manager)
 # Stored provider settings (model / API base / key) take over from .env at startup;
 # workers spawned later inherit them through the environment.
@@ -35,19 +37,30 @@ apply_model_settings(settings)
 
 
 # ---- background loop: advance the autosolve controller ---------------------
-def _run_loop() -> None:
-    while True:
+def _run_loop(stop: threading.Event) -> None:
+    while not stop.is_set():
         controller.step()
-        time.sleep(0.5)
+        stop.wait(0.5)
 
 
 @asynccontextmanager
 async def _lifespan(_app: FastAPI):
-    threading.Thread(target=_run_loop, daemon=True).start()
-    yield
+    stop = threading.Event()
+    thread = threading.Thread(target=_run_loop, args=(stop,), daemon=True)
+    thread.start()
+    try:
+        yield
+    finally:
+        stop.set()
+        await asyncio.to_thread(thread.join)
 
 
 app = FastAPI(title="Odele", lifespan=_lifespan)
+
+
+@app.exception_handler(MissingSessionToken)
+async def missing_session_token(request, exc):
+    return JSONResponse({"error": str(exc)}, status_code=409)
 
 
 def _fmt_time(ts: float | None) -> str | None:
@@ -92,6 +105,8 @@ def session_detail_to_dict(s: Session) -> dict:
         "paths": st.get("paths", []),
         "tools_used": st.get("tools_used", {}),
         "writeup": st.get("writeup", ""),
+        "verification": st.get("verification"),
+        "verification_summary": st.get("verification_summary"),
         "roles": st.get("roles", []),
         "approvals": st.get("approvals", []),
         "messages": st.get("messages", []),
@@ -118,11 +133,14 @@ def list_sessions():
 
 
 @app.get("/api/sessions/{session_id}")
-def get_session(session_id: int):
+def get_session(session_id: int, reviews: bool = False):
     s = controller.get_session(session_id)
     if s is None:
         return JSONResponse({"error": "not found"}, status_code=404)
-    return session_detail_to_dict(s)
+    detail = session_detail_to_dict(s)
+    if reviews:
+        detail["reviews"] = s.state.get("reviews", [])
+    return detail
 
 
 class StartAutosolve(BaseModel):

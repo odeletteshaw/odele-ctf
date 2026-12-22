@@ -14,6 +14,7 @@ from backend.manager import Manager, Session
 from backend.platform import PlatformClient, list_tokens
 from backend.settings import mask_secret, settings
 from backend.team import load_team
+from backend.session_tokens import MissingSessionToken, TokenPool, token_ref
 
 FAILED_STATUSES = ("failed", "error", "cancelled")
 
@@ -137,13 +138,20 @@ class Controller:
     def _busy_token_indices(self) -> set[int]:
         """token 占用中 = 有 running session 正在用它，或某个打题槽已占用它
         （同一 agent 环境配额共享）。"""
+        pool = TokenPool(settings.tokens())
         busy: set[int] = set()
         for s in self.manager.sessions:
-            if s.is_running() and (s.spec or {}).get("token_index") is not None:
-                busy.add(s.spec["token_index"])
+            if s.is_running():
+                spec = s.spec or {}
+                index = (pool.index(spec["ctf2_token_ref"]) if "ctf2_token_ref" in spec
+                         else spec.get("token_index"))
+                if index is not None:
+                    busy.add(index)
         for slot in self._auto_slots:
             if slot["running"]:
-                busy.add(slot["token_index"])
+                index = pool.index(token_ref(slot["token"]))
+                if index is not None:
+                    busy.add(index)
         return busy
 
     def _pick_free_token(self, busy: set[int]) -> int:
@@ -278,21 +286,27 @@ class Controller:
                 self._cleanup_session_env(s)
         self._sweep_leaked_envs()
 
-    def _cleanup_session_env(self, session: "Session") -> None:
-        """异步删除一个 session 的容器环境（ctf2 打题：challenge_id/ground_id 优先看
-        spec（持久），state 只在还没落进 spec 时兜底；token 在 spec）。"""
+    @staticmethod
+    def _environment(session: Session, pool: TokenPool):
         spec = session.spec or {}
-        if spec.get("ctf2_token"):
-            gid = spec.get("ground_id") or session.state.get("ground_id")
-            cid = spec.get("challenge_id") or session.state.get("challenge_id")
-            if gid and cid:
-                threading.Thread(target=self._delete_ctf2_env,
-                                 args=(spec["ctf2_token"], gid, cid), daemon=True).start()
+        ref = session.state.get("environment_token_ref") or spec.get("ctf2_token_ref")
+        token = pool.lookup(ref)
+        gid = spec.get("ground_id") or session.state.get("ground_id")
+        cid = spec.get("challenge_id") or session.state.get("challenge_id")
+        if token and gid and cid:
+            return token, gid, cid
+        return None
+
+    def _cleanup_session_env(self, session: "Session") -> None:
+        env = self._environment(session, TokenPool(settings.tokens()))
+        if env:
+            threading.Thread(target=self._delete_ctf2_env, args=env, daemon=True).start()
 
     def _sweep_leaked_envs(self) -> None:
         """兜底清泄漏：终态（非 running）ctf2 会话里可能残留未删容器（release 失败/被打断）。
         单后台线程按序 read→delete 并限速，避免并发 delete 打爆写限流；只扫最近 24h 内的会话
         （更早的环境早该自动过期）。"""
+        pool = TokenPool(settings.tokens())
         recent_cutoff = time.time() - 24 * 3600
         candidates: list[tuple[str, str, str]] = []
         seen: set[tuple[str, str, str]] = set()
@@ -301,14 +315,8 @@ class Controller:
                 continue
             if (s.updated_at or 0) < recent_cutoff:
                 continue
-            spec = s.spec or {}
-            token = spec.get("ctf2_token")
-            gid = spec.get("ground_id") or s.state.get("ground_id")
-            cid = spec.get("challenge_id") or s.state.get("challenge_id")
-            if not (token and gid and cid):
-                continue
-            key = (token, gid, cid)
-            if key in seen:
+            key = self._environment(s, pool)
+            if not key or key in seen:
                 continue
             seen.add(key)
             candidates.append(key)
@@ -345,18 +353,14 @@ class Controller:
 
     def release_all_envs(self) -> int:
         """释放所有非 running 的 ctf2 打题会话的容器环境（清泄漏存量 + 兜底）。"""
+        pool = TokenPool(settings.tokens())
         n = 0
         for s in self.manager.sessions:
             if s.is_running():
                 continue
-            spec = s.spec or {}
-            token = spec.get("ctf2_token")
-            if not token:
-                continue
-            cid = s.state.get("challenge_id")
-            gid = s.state.get("ground_id")
-            if gid and cid:
-                self._delete_ctf2_env(token, gid, cid)
+            env = self._environment(s, pool)
+            if env:
+                self._delete_ctf2_env(*env)
                 n += 1
         return n
 
@@ -399,12 +403,13 @@ class Controller:
         recap = _retry_recap(session)
         if recap:
             spec["prior_attempts"] = recap
+        credentials = session.platform_credentials(spec)
         session.reset(spec)
         session.record_input(text)
         session.state.setdefault("messages", []).append({
             "from": "你", "to": "团队", "kind": "user", "node": None, "text": text,
         })
-        session.start()
+        session.start(credentials=credentials)
         self.manager.save()
         self._bump()
         return True
@@ -460,7 +465,7 @@ class Controller:
         # reset 会清空 state，所以题目 id 优先看 spec（持久），state 只在还没落进 spec 时兜底。
         cid = spec.get("challenge_id") or s.state.get("challenge_id")
         gid = spec.get("ground_id") or s.state.get("ground_id")
-        if spec.get("ctf2_token") and cid and gid:
+        if spec.get("ctf2_token_ref") and cid and gid:
             new_spec["challenge_id"] = cid
             new_spec["ground_id"] = gid
         # 重试带上一轮复盘：解题经验 + 失败原因 + 用户给过的全部题解，避免重走死路。
@@ -470,13 +475,14 @@ class Controller:
         # 保留用户此前提供的 guidance / ask_user 回复：reset 会清空 state，
         # 重跑时不该丢掉用户给过的题解/提示。
         carry = [m for m in s.state.get("messages", []) if m.get("from") == "你"]
+        credentials = s.platform_credentials(new_spec)
         s.reset(new_spec)
         if carry:
             s.state["messages"] = list(carry)
             for m in carry:
                 if m.get("text"):
                     s.send_guidance(m["text"])
-        s.start()
+        s.start(credentials=credentials)
         self.manager.save()
         self._bump()
         return True
@@ -590,8 +596,8 @@ class Controller:
             spec = {
                 "kind": "custom",
                 "category": slot["direction"],
-                "ctf2_token": slot["token"],
-                "tokens": list(slot.get("tokens") or []),   # 备用 token（配额满时换）
+                "ctf2_token_ref": token_ref(slot["token"]),
+                "token_refs": [token_ref(t) for t in slot.get("tokens") or []],
                 "token_index": slot["token_index"],
                 "team": load_team(),
                 "description": f"用指定 token 打 {slot['direction']} 方向的题（ctf2 角色拿题/开环境/提交）",
@@ -603,10 +609,14 @@ class Controller:
                 # 已解黑名单：跳过本地已解出的题，避免重复解同一道题（platform 会
                 # 把解过的题再塞回来，这里按 challenge_id 去重）。
                 "solved": sorted(self.manager.solved_ids()),
-                # 该方向绑定的 LLM key（None = 用 primary）。
-                "llm_api_key": settings.llm_key_for_direction(slot["direction"]),
+                # 每次启动时解析当前方向绑定，持久化规格中只保留选择方式。
+                "use_direction_key": True,
             }
-            session = self.manager.new_session(spec, f"{slot['direction']} 打题", slot["direction"])
+            try:
+                session = self.manager.new_session(spec, f"{slot['direction']} 打题", slot["direction"])
+            except MissingSessionToken as exc:
+                self._stop_slot(slot, str(exc))
+                return
             slot["current"] = session
             slot["phase"] = "solving"
         elif slot["phase"] == "solving":

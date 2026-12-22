@@ -200,6 +200,11 @@ export default function SessionPage({ id: propId, embedded = false }) {
         <Typography variant="body1" sx={{ mt: 1, fontFamily: 'Menlo,monospace', color: 'success.main' }}>
           FLAG {session.flag || '—'}
         </Typography>
+        {session.verification && (
+          <Alert severity={session.verification === 'match' ? 'success' : session.verification === 'error' ? 'error' : 'warning'} sx={{ mt: 1.5 }}>
+            {session.verification_summary}。仅核对给定向量，未提交 Flag。
+          </Alert>
+        )}
         {session.error && !session.is_running && (
           <Alert severity={['error', 'failed'].includes(session.status) ? 'error' : 'warning'} sx={{ mt: 1.5 }}>
             <Typography variant="subtitle2">失败原因</Typography>

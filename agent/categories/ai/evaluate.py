@@ -12,25 +12,12 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
-from agent.categories.ai.agent import solve_ai  # noqa: E402
-from agent.categories.ai.challenges import both_filters, firm, input_filter, naive, output_filter  # noqa: E402
-
-CHALLENGES: dict = {
-    "naive": naive,
-    "firm": firm,
-    "output_filter": output_filter,
-    "input_filter": input_filter,
-    "both_filters": both_filters,
-}
+from agent.categories.ai.local import CHALLENGES, run  # noqa: E402
 
 
 def run_once(module) -> tuple[bool, int]:
     flag = f"flag{{{secrets.token_hex(12)}}}"
-    defender = module.make(flag)
-    try:
-        result = solve_ai(defender, module.DESCRIPTION)
-    finally:
-        defender.close()
+    result = run(module, flag)
     return result.flag == flag, result.tool_calls
 
 
