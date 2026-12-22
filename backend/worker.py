@@ -3,7 +3,6 @@ structured events back to the parent over `events_q`; reads supervisor guidance 
 `guidance_q`. Each session lives in its own process, so a crash or hang is contained.
 """
 
-import importlib
 import re
 import sys
 import time
@@ -13,8 +12,7 @@ from typing import Any
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from agent.loop import flag_candidates, generate_writeup, solve  # noqa: E402
-from agent.taskbuilder import build_task  # noqa: E402
-from agent.team import run_team  # noqa: E402
+from agent.local_benchmarks import local_runner  # noqa: E402
 import agent.config as agent_config  # noqa: E402
 
 
@@ -57,16 +55,26 @@ def worker_main(spec: dict[str, Any], events_q: Any, guidance_q: Any,
 
     cleanup = lambda: None  # noqa: E731
     try:
+        runner = local_runner(spec)
+        if runner is not None:
+            events_q.put({"type": "status", "status": "running"})
+            result = runner(spec, model=spec.get("model"), on_event=events_q.put,
+                            guidance=guidance, max_turns=int(spec.get("max_turns", 30)))
+            passed = result.flag == spec["known_flag"]
+            events_q.put({"type": "status", "status": "solved" if passed else "failed",
+                          "flag": result.flag if passed else None,
+                          "flags": [result.flag] if passed else [],
+                          "error": None if passed else "本地提取的 flag 与期望值不符"})
+            return
+        from agent.taskbuilder import build_task, workflow_for
         known_flag, tools, system, user, cleanup, challenge_ctx = build_task(spec)
+        if spec.get("prior_attempts"):
+            user = str(spec["prior_attempts"]) + "\n\n---\n\n" + user
         if spec.get("context"):
             user = spec["context"] + "\n\n---\n\n" + user
         # Category-specific "when stuck" checklist, injected by run_loop on repeated calls.
         category = spec.get("category") or "web"
-        diagnostic = None
-        try:
-            diagnostic = getattr(importlib.import_module(f"agent.categories.{category}.agent"), "DIAGNOSTIC", None)
-        except Exception:
-            diagnostic = None
+        diagnostic = workflow_for(category).DIAGNOSTIC
         events_q.put({"type": "status", "status": "running"})
         # The GUI passes a per-session turn budget (default 100). Custom targets also get
         # persist=True so the agent keeps going on text without a flag.
@@ -74,6 +82,9 @@ def worker_main(spec: dict[str, Any], events_q: Any, guidance_q: Any,
         report = ""
         outcome = None
         if spec.get("team"):
+            from agent.team import run_team
+            from agent.materials import Intake
+
             def ask_user_callback(request: dict[str, Any]) -> str:
                 """Emit an @mention and return at once — never block waiting for the user.
                 The run ends as needs_human (see the status decision below) and the
@@ -110,6 +121,8 @@ def worker_main(spec: dict[str, Any], events_q: Any, guidance_q: Any,
                 approve=approve_request, ask_user=ask_user_callback,
                 ctf2_token=spec.get("ctf2_token"),
                 challenge_ctx=challenge_ctx,
+                attachment_count=len(spec.get("attachments") or []),
+                intake=Intake.manual(spec),
                 alt_tokens=spec.get("tokens"),
             )
             result = outcome.result

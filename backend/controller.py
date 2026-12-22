@@ -18,6 +18,81 @@ from backend.team import load_team
 FAILED_STATUSES = ("failed", "error", "cancelled")
 
 
+def _retry_recap(session: "Session") -> str:
+    """重试 / 继续解题时带入的上一轮复盘：上次结果与失败原因、解题复盘（题解 + 角色总结）、
+    用户给过的全部题解与提示。让团队接着上次进度走，而不是从零重走已试过的死路。
+    返回空串表示没有可带入的内容。"""
+    attempts: list[dict[str, Any]] = list(session.state.get("reviews") or [])
+    # 当前这一轮还没进 reviews（reset 前仍在 state 里），补成同构的一条 attempt。
+    current = {
+        "status": session.state.get("status"),
+        "error": session.state.get("error"),
+        "inputs": list(session.state.get("review_inputs") or []),
+        "writeup": session.state.get("writeup") or "",
+        "summaries": list(session.state.get("review_summaries") or []),
+    }
+    attempts.append(current)
+    attempts = [
+        a for a in attempts
+        if a.get("error") or (a.get("writeup") or "").strip()
+        or (a.get("inputs")) or (a.get("summaries"))
+        or a.get("status") not in (None, "idle", "preparing", "running")
+    ]
+    if not attempts:
+        return ""
+
+    # 用户题解/提示：跨所有轮次去重聚合（用户给过的每一句都要带到下一轮），
+    # 再并入当前一轮通话里用户直接发来的文本（guidance / ask_user 回复）。
+    user_notes: list[str] = []
+    seen: set[str] = set()
+
+    def _add_note(text: Any) -> None:
+        text = str(text or "").strip()
+        if text and text not in seen:
+            seen.add(text)
+            user_notes.append(text)
+
+    for a in attempts:
+        for text in a.get("inputs") or []:
+            _add_note(text)
+    for m in session.state.get("messages") or []:
+        if m.get("from") == "你":
+            _add_note(m.get("text"))
+
+    last = attempts[-1]
+    lines: list[str] = [
+        "[上一轮复盘 —— 自动带入，供本轮接着解，不要重走已试过的死路]",
+    ]
+    status = last.get("status") or "?"
+    error = str(last.get("error") or "").strip()
+    lines.append(f"上次结果：{status}" + (f"；失败原因：{error}" if error else ""))
+
+    summaries: list[str] = []
+    for a in attempts:
+        for r in a.get("summaries") or []:
+            if isinstance(r, dict):
+                text = str(r.get("summary") or "").strip()
+                name = r.get("name") or r.get("role")
+                if text:
+                    summaries.append((f"- {name}: {text}" if name else f"- {text}")[:300])
+            elif str(r or "").strip():
+                summaries.append(f"- {str(r).strip()}"[:300])
+    if summaries:
+        lines.append("\n角色总结（关键发现与卡点）：")
+        lines.extend(summaries[-12:])
+
+    writeup = (last.get("writeup") or "").strip()
+    if writeup:
+        lines.append("\n上次题解 / 复盘：")
+        lines.append(writeup[:2000])
+
+    if user_notes:
+        lines.append("\n用户给过的所有题解与提示（是线索，不是结果，仍需用工具复现）：")
+        for note in user_notes[-20:]:
+            lines.append(f"- {note[:500]}")
+    return "\n".join(lines)
+
+
 class Controller:
     def __init__(self, manager: Manager) -> None:
         self.manager = manager
@@ -290,6 +365,7 @@ class Controller:
         if session is None:
             return False
         session.state["writeup"] = text
+        session.record_input(text)
         self.manager.save()
         self._bump()
         return True
@@ -304,6 +380,7 @@ class Controller:
         if session.is_running():
             # Live run: inject as supervisor guidance the worker will pick up.
             session.send_guidance(text)
+            session.record_input(text)
             session.state.setdefault("messages", []).append({
                 "from": "你", "to": "团队", "kind": "user", "node": None, "text": text,
             })
@@ -318,7 +395,12 @@ class Controller:
         prior = str(spec.get("context") or "")
         spec["context"] = (prior + "\n\n" if prior else "") + f"[用户补充] {text}"
         spec.setdefault("team", load_team())
+        # 继续解题也带上一轮复盘（解题经验 + 失败原因 + 用户给过的全部题解），避免重走死路。
+        recap = _retry_recap(session)
+        if recap:
+            spec["prior_attempts"] = recap
         session.reset(spec)
+        session.record_input(text)
         session.state.setdefault("messages", []).append({
             "from": "你", "to": "团队", "kind": "user", "node": None, "text": text,
         })
@@ -335,6 +417,7 @@ class Controller:
         if not text:
             return False
         session.reply(text)
+        session.record_input(text)
         session.state.setdefault("messages", []).append({
             "from": "你", "to": "团队", "kind": "user", "node": None, "text": text,
         })
@@ -360,6 +443,7 @@ class Controller:
 
     def batch_delete(self) -> int:
         doomed = [s for s in self.manager.sessions if s.state["status"] in FAILED_STATUSES]
+        self.manager.check_deletable(doomed)
         for s in doomed:
             self.manager.delete(s)
         if doomed:
@@ -379,6 +463,10 @@ class Controller:
         if spec.get("ctf2_token") and cid and gid:
             new_spec["challenge_id"] = cid
             new_spec["ground_id"] = gid
+        # 重试带上一轮复盘：解题经验 + 失败原因 + 用户给过的全部题解，避免重走死路。
+        recap = _retry_recap(s)
+        if recap:
+            new_spec["prior_attempts"] = recap
         # 保留用户此前提供的 guidance / ask_user 回复：reset 会清空 state，
         # 重跑时不该丢掉用户给过的题解/提示。
         carry = [m for m in s.state.get("messages", []) if m.get("from") == "你"]
@@ -411,7 +499,7 @@ class Controller:
             "token_count": len(settings.tokens()),
             "token_hints": settings.token_hints(),
             "failed_count": len(self.manager.failed_ids()),
-            "memory_count": len(self.manager.list_memories()),
+            "memory_count": self.manager.memory_count(),
             "db_path": str(settings.path),
         }
 

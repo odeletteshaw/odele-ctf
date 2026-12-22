@@ -1,5 +1,7 @@
 # odele-ctf
 
+[运行架构](docs/architecture.md) · [设计与记录索引](docs/README.md)
+
 一个用来打安全 CTF 的 agent，配一套本地 hermetic 靶题来衡量它。默认模型：**DeepSeek**
 （`deepseek-chat`），走 OpenAI 兼容接口——因为它的调试积分便宜。
 
@@ -16,16 +18,17 @@ backend/      控制台后端（数据库 + API，纯服务层）
   settings.py   配置存取：平台 tokens、团队、模型配置（DB 0600；接口只返回打码值）
   manager.py    session 生命周期 + 持久化 · worker.py 解题子进程入口
   controller.py autosolve / retry 控制循环
-  platform.py   CTF2 REST 客户端 · autosolve.py 平台题 → spec
-  team.py       角色团队配置（团队长 + 扁平角色池）
+  platform.py   CTF2 REST 客户端
+  team.py       团队配置读写，默认值与规范化见 agent/team_config.py
 agent/        解题能力层（纯库）
   loop.py       Tool、run_loop、solve()、flag 提取（FLAG_PATTERN）
-  team.py       角色团队编排：团队长计划 → 方向侦察 → 探索者推演假设 → 方向专家 → 报告员复盘
+  team.py       团队执行器，根据方向阶段调度任务与复盘
   config.py     厂商/模型配置；加载 .env（真实环境变量优先于 .env）
-  sandbox.py    沙箱引擎：run_python / run_command（隔离子进程、禁网、rlimit）
+  sandbox.py    沙箱引擎：run_python / run_command（子进程、按任务设置网络权限、rlimit）
   evaluate.py   benchmark()：各题型共享的 PASS/FAIL 评测循环
   offline.py    tool_call()：离线测试（无 API key）的假模型 helper
-  taskbuilder.py  spec → 一次解题任务（工具 + prompt），worker 调用
+  taskbuilder.py  分派任务、管理工作目录和资源生命周期
+  categories/<方向>/workflow.py  该方向的任务组装、诊断提示、阶段分支和停止条件，worker 调用
   tools/        agent 工具（「能力」），每个题型从这里组装
     sandbox.py python_tool() · http.py http_tool() · process.py process_tool()
     chat.py message_tool() · bin.py disassemble_tool()/run_binary_tool()
@@ -39,7 +42,10 @@ agent/        解题能力层（纯库）
                 brief 启动内联 / index 只进索引 / search 按需检索）、domain（方向）、
                 phase（角色分支）；角色用 skill id 或 tag:xxx 绑定；Hello-CTF hc-skill 资料在此
                 （CC BY-SA 4.0，见 NOTICE.md）；导入用 scripts/import_skills.py --source ... --tags ...，
-                字段补全用 scripts/stamp_skill_meta.py
+                字段补全用 scripts/stamp_skill_meta.py；
+                PayloadsAllTheThings web payloads 以 `patt-*` 卡导入 reference/（222 张：超长顶层 README
+                按 `##` 小节拆成「概览卡 + 每小节一卡」，tag web + stage search + 缩写别名 tag），重导用
+                scripts/import_payloads.py --source ../PayloadsAllTheThings（仓库克隆在 ctf-base/PayloadsAllTheThings，不进本仓库）
   categories/web/     Web 题型：HTTP 靶题
     agent.py       prompt + 工具组装（http_request + run_python）；origin 锁定
     challenges/    一题一文件；_harness.py 是共享 HTTP server，_common.py 是出题 helper
@@ -63,19 +69,11 @@ agent/        解题能力层（纯库）
   `run_python`；crypto 给 `run_python` + `ctc_decode`（离线查中文电码表）。
 - 题面数据作为 user prompt 传给模型。flag 形如 `flag{...}`；`FLAG_PATTERN` 从模型最后一条
   消息里提取最终 flag。
-- **角色团队**（`agent/team.py`）：**团队长是唯一入口**，接收用户命令后输出 DAG
-  （节点=角色任务/依赖/needs_approval），其余角色扁平、任意调度；chain 是线性 DAG。
+- **角色团队**（`agent/team.py`）：材料输入先由各方向的 materials(run) 接管。兼容流程由团队长接收用户命令后输出 DAG
+  （节点=角色任务/依赖/needs_approval），仅调度当前方向成员及通用角色；chain 是线性 DAG。
   需要审批的节点通过 worker 的 approvals 队列阻塞等待，页面批准/驳回后继续。
-  默认角色池：通用侦察员 + 13 个方向侦察员 + 探索者 + 13 个方向专家
-  （web/crypto/misc/forensics/pwn/reverse/ai + cloud/blockchain/ics/iot/ir/pentest）
-  + 知识收割 + 报告收集；后六个方向用 `agent/categories/generic` 通用工具集。
-  平台 token 不按方向绑定：开始打题时勾选本次
-  使用的 token，方向在所选 token 间轮转；token 在配置页维护。
-- **团队阶段**：团队长初始计划（判断大类，派对应方向侦察员）→ 侦察 → 团队长按侦察事实派**首批专家**
-  开解，同时**探索者并行推演攻击面假设**（同一波次并发执行）→ 探索者完成后团队长按假设**追加派专家**
-  覆盖首批未攻的高置信假设 → 专家可中途 `report_finding` 上报新线索并中断，团队长改派新方向 →
-  没拿到 flag 则**升级一轮**（至少换一个没用过的方向）→ 仍失败才 ask_user 要题解并重规划 →
-  收割 → 报告。离线测试：`python agent/test_team_offline.py`。
+  默认角色池由 `agent/team_config.py` 定义。平台 token 优先采用方向绑定。
+- 团队控制流见 [运行架构](docs/architecture.md)。离线测试使用独立默认配置，运行 `python agent/test_team_offline.py`。
 - **库里的 flag 不是本题的**：记忆池存的是历史题解原文（含当时的 flag）；`search_knowledge` /
   `search_role_skill` 输出经 `redact_flags` 隐去 flag，且同样 `flag_source=False`（曾把别题 flag 交上去）。
   平台回 `ALREADY_SOLVED` 时停止提交其余候选，任务记为 solved 并注明「无法单独校验」。
@@ -85,12 +83,15 @@ agent/        解题能力层（纯库）
 - **记忆系统**（`agent/memory.py` + SQLite `lessons` 表）：实战累积不再写成技能卡，而是沉淀成紧凑教训
   `{category, signal, action, pitfall, success, count}`，每条带向量嵌入。检索 `recall_lesson`（sentence-transformers
   本地嵌入 + 余弦相似度，挂到 recon/expert/explorer），写入 `harvest_lesson`（近重复自动合并 count+1，一题≤2 条新教训）。
-  收割（kind=harvest）仍由系统在解出（或用户给过题解）后自动安排一次；不写 flag/目标域名/IP/一次性 payload。
+  收割（kind=harvest）由团队收尾阶段安排；不写 flag/目标域名/IP/一次性 payload。
 - HTTP 客户端 `verify=False`：CTF 靶机常用自签名证书，范围靠 origin 锁定而不是证书信任。
 - **团队通话**：run_team 发出 `message` 事件（团队长计划 / 分派 / 角色结果），manager 存到
-  session.state.messages；每个节点工具集里都有 `ask_user`，角色可 @ 用户并阻塞等待
-  `/api/sessions/{id}/reply`，用户也可发 `/guidance`。通话只存在于任务详情页（不再有独立的
-  通话/团队复盘页面）；记忆池仍供 agent 检索，但暂无可视化页面。
+  session.state.messages；当前 worker 的 `ask_user` 立即超时，运行中可发 `/guidance`。记忆页路由为 `/memory`。
+- **单题重试记忆**：`retry_session` / `guidance_session`（即「重试」「继续解题」）重跑前，用
+  `controller._retry_recap` 把上一轮复盘压成 `spec["prior_attempts"]`——含上次结果/失败原因（state.error）、
+  上次题解/复盘（writeup）与角色总结、以及用户给过的全部题解/提示（review_inputs + messages 里 `from=="你"` 去重）。
+  worker 把它 prepend 进 user prompt，团队长据此接着上次进度规划，避免从零重走已试过的死路；
+  各轮原始记录仍存 `state.reviews`（页面「历次复盘」）。
 - **技能库**（`agent/skills.py` + `agent/skill_library/`）：扁平库，每篇 md 带
   id/name/description/tags + stage/domain/phase；角色绑定 skill id 或 `tag:xxx`。
   **加载生命周期**由 `stage` 决定：`brief` 在节点启动时正文直接内联进 prompt（角色剧本，
@@ -154,7 +155,7 @@ helper（`challenges/_common.py`）、评测框架（`agent/`）。
 ## 沙箱（run_python）
 
 `agent/sandbox.py` 在隔离子进程里跑模型给的 Python：临时目录作为 cwd/HOME、`python3 -I`、
-**禁网**（macOS `sandbox-exec (deny network*)`，Linux 私有网络命名空间）、CPU/文件 rlimit
+本地评测默认请求禁网（macOS `sandbox-exec (deny network*)`，Linux 私有网络命名空间）、CPU/文件 rlimit
 和墙钟超时（~15s CPU）。它复用项目 venv，所以装好的库（pycryptodome、sympy）在里面能 import。
 
 ## 血的教训
@@ -185,7 +186,7 @@ helper（`challenges/_common.py`）、评测框架（`agent/`）。
 （worker 子进程通过环境继承）。**永远不要提交 key**——每次提交前，确认 `.env` 和数据库文件
 都没被 staged、且 diff 里没有 key。
 
-## 当前状态
+## 历史评测快照（未在当前版本复测）
 
 已就绪(ready)的七个类型,共 **78 道题**:
 
