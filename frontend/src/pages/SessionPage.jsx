@@ -108,18 +108,19 @@ export default function SessionPage({ id: propId, embedded = false }) {
   const chatBoxRef = useRef(null)
   const lastScrolledId = useRef(null)
 
+  const reviewing = tab === 4
   const refresh = useCallback(async () => {
     if (!id) { setSession(null); return }
     try {
-      setSession(await getSession(id))
+      setSession(await getSession(id, reviewing))
       setError('')
     } catch (e) {
       setError(e.message)
     }
-  }, [id])
+  }, [id, reviewing])
 
   useEffect(() => {
-    setSession(null)  // clear stale detail while switching tasks
+    setSession(prev => String(prev?.id) === String(id) ? prev : null)
     refresh()
     const timer = setInterval(refresh, 3000)
     return () => clearInterval(timer)
@@ -234,8 +235,8 @@ export default function SessionPage({ id: propId, embedded = false }) {
       </Paper>
 
       <Paper sx={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
-        <Tabs value={tab} onChange={(e, v) => setTab(v)} sx={{ px: 1.5, borderBottom: '1px solid', borderColor: 'divider' }}>
-          <Tab label="通话" /><Tab label="题解" /><Tab label="Findings" /><Tab label="流程" />
+        <Tabs variant="scrollable" value={tab} onChange={(e, v) => setTab(v)} sx={{ px: 1.5, borderBottom: '1px solid', borderColor: 'divider' }}>
+          <Tab label="通话" /><Tab label="题解" /><Tab label="Findings" /><Tab label="流程" /><Tab label="历次复盘" />
         </Tabs>
         <Box ref={chatBoxRef} sx={{
           flex: 1, overflow: 'auto', px: 2.5, py: 2, fontSize: 14, lineHeight: 1.75,
@@ -288,6 +289,31 @@ export default function SessionPage({ id: propId, embedded = false }) {
             </Stack>
           )}
           {tab === 3 && <FlowGraph session={session} />}
+          {reviewing && (
+            <Stack spacing={1.5}>
+              <Typography color="text.secondary" variant="body2">
+                复盘仅供查看。重试或继续解题后，上一轮记录会保存在这里。
+              </Typography>
+              {session.reviews?.length === 0 && <Typography>暂无历史轮次</Typography>}
+              {session.reviews?.map((run, i) => (
+                <Box component="details" key={i} sx={{ borderBottom: 1, borderColor: 'divider', pb: 1 }}>
+                  <Box component="summary" sx={{ cursor: 'pointer', fontWeight: 600 }}>
+                    第 {i + 1} 轮 · {STATUS[run.status]?.label || run.status} · {run.inputs.length} 条补充
+                  </Box>
+                  {run.error && <Alert severity="warning" sx={{ whiteSpace: 'pre-wrap' }}>{run.error}</Alert>}
+                  {run.inputs.length > 0 && <h3>我的题解与回复</h3>}
+                  {run.inputs.map((note, j) => <Box key={j} sx={{ whiteSpace: 'pre-wrap', mb: 1 }}>{note}</Box>)}
+                  {run.summaries.length > 0 && <h3>角色总结</h3>}
+                  {run.summaries.map((r, j) => (
+                    <Box key={j} sx={{ whiteSpace: 'pre-wrap' }}><b>{r.name || r.role}</b> {r.summary}</Box>
+                  ))}
+                  {run.writeup && !run.inputs.includes(run.writeup) && (
+                    <><h3>本轮题解</h3><Box sx={{ whiteSpace: 'pre-wrap' }}>{run.writeup}</Box></>
+                  )}
+                </Box>
+              )).reverse()}
+            </Stack>
+          )}
         </Box>
         {tab === 0 && (
           <>
