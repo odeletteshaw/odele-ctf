@@ -1,0 +1,97 @@
+{
+  "build": "2a1841ede3a45eccbbb14616b8ccf677b283bbd78124700e1dfad15f56ccb530",
+  "conflict": [
+    {
+      "approval": "blocked",
+      "candidates": 2
+    },
+    {
+      "approval": "blocked",
+      "candidates": 2
+    }
+  ],
+  "counts": {
+    "excluded": 8,
+    "lifecycle_only": 4,
+    "preference_review": 1,
+    "session_task": 5,
+    "tool_free": 1
+  },
+  "cross_session": {
+    "single": {
+      "before": [
+        "confirmed",
+        "review"
+      ],
+      "first_injected": true,
+      "new_sends": 2,
+      "review": [
+        "first",
+        "summary"
+      ],
+      "revoked_in_new_sends": 0,
+      "status": "completed"
+    },
+    "team": {
+      "before": [
+        "confirmed",
+        "confirmed",
+        "review"
+      ],
+      "first_injected": true,
+      "new_sends": 2,
+      "review": [
+        "first",
+        "summary"
+      ],
+      "revoked_in_new_sends": 0,
+      "status": "completed"
+    }
+  },
+  "file_count": 81,
+  "interactive": {
+    "guidance_session": "missing host plan",
+    "legacy_dispatches": 0,
+    "replay_answers_available": false,
+    "replay_calls_total": 1,
+    "replay_same_run": true,
+    "retry_session": "missing host plan"
+  },
+  "old_build": "c54b314603cd7bea64c47a79abe2904868bf68e71530d8427d8dc193497e9d05",
+  "overlap": {
+    "dispatch_authorized": false,
+    "second_manager_observed": [
+      "interrupted"
+    ]
+  },
+  "positions": {
+    "backend/controller.py:Controller._step_slot:self.manager.new_session": "excluded",
+    "backend/controller.py:Controller.guidance_session:self.manager.start_attempt": "lifecycle_only",
+    "backend/controller.py:Controller.guidance_session:session.start": "excluded",
+    "backend/controller.py:Controller.manual_solve:self.manager.new_session": "excluded",
+    "backend/controller.py:Controller.retry_session:s.start": "excluded",
+    "backend/controller.py:Controller.retry_session:self.manager.start_attempt": "lifecycle_only",
+    "backend/controller.py:Controller.run_memory_task:self.manager.new_session[plan]": "session_task",
+    "backend/controller.py:Controller.run_memory_task:self.manager.start_attempt[plan]": "session_task",
+    "backend/manager.py:Manager._prepare_attempt:session.start": "excluded",
+    "backend/manager.py:Manager.new_session:self.start_attempt": "lifecycle_only",
+    "backend/manager.py:Manager.new_session:self.start_attempt[plan]": "session_task",
+    "backend/manager.py:Manager.new_session:session.start": "excluded",
+    "backend/manager.py:Manager.start_pending_session:self.start_attempt": "lifecycle_only",
+    "backend/manager.py:Manager.start_pending_session:self.start_attempt[plan]": "session_task",
+    "backend/manager.py:Manager.start_pending_session:session.start": "excluded",
+    "backend/manager.py:Session.start:worker_main": "excluded",
+    "backend/memory/review_worker.py:wave:worker_main": "preference_review",
+    "backend/memory/session_tasks.py:Plan.execute:task_worker": "session_task",
+    "backend/memory/task_worker.py:task_worker:worker_main": "tool_free"
+  },
+  "rollback": {
+    "erased": 1,
+    "late_statement_matched": true,
+    "ordinary_start_calls_stubbed": 1,
+    "pending_at_reopen": 1,
+    "release_snapshot_allowed": true,
+    "reopened": "p1",
+    "route": "recovery"
+  }
+}

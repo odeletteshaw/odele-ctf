@@ -1,0 +1,36 @@
+{
+  "build": "a5e97c2c8d479ad26bb9f0d8f3d6b5e7c344344d9726f5c3b297edbc5d81d14b",
+  "resumed_product": {
+    "inherited": "confirmed",
+    "complete": true,
+    "candidates": 1
+  },
+  "entries": {
+    "excluded": 8,
+    "preference_review": 1,
+    "tool_free": 1
+  },
+  "registered_blocked": true,
+  "plain_summary_reached_model": false,
+  "last_sent_ids": [],
+  "totals": {
+    "total": 1,
+    "pending": 0,
+    "discarded": 0,
+    "matched": 0,
+    "missing": 1,
+    "conflicts": 0,
+    "empty": 0,
+    "input_tokens": 0,
+    "output_tokens": 0,
+    "total_tokens": 0,
+    "added_tokens": 0
+  },
+  "outcomes": [
+    [
+      "returned",
+      "completed",
+      "missing"
+    ]
+  ]
+}

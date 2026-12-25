@@ -1,0 +1,64 @@
+{
+  "before": "legacy",
+  "user_version": 0,
+  "after": "p1",
+  "schema_version": 1,
+  "counts": {
+    "sessions": 225,
+    "folders": 3,
+    "failed_challenges": 10,
+    "settings": 5,
+    "memories": 51,
+    "lessons": 157
+  },
+  "anomalies": {
+    "sessions": {
+      "invalid_spec": 0,
+      "invalid_state": 0,
+      "invalid_transcript": 0
+    },
+    "folders": {},
+    "failed_challenges": {},
+    "settings": {},
+    "memories": {
+      "empty_content": 0
+    },
+    "lessons": {
+      "empty_action": 0,
+      "empty_signal": 0,
+      "invalid_count": 0,
+      "missing_embedding": 0
+    }
+  },
+  "tables_verified": [
+    "failed_challenges",
+    "folders",
+    "lessons",
+    "memories",
+    "sessions",
+    "settings"
+  ],
+  "reconciliation": {
+    "memories": {
+      "frozen": 51,
+      "mapped": 0,
+      "quarantined": 51,
+      "rejected": 0,
+      "deleted": 0
+    },
+    "lessons": {
+      "frozen": 157,
+      "mapped": 0,
+      "quarantined": 157,
+      "rejected": 0,
+      "deleted": 0
+    }
+  },
+  "integrity": "ok",
+  "restart": "ok",
+  "repeat": "ok",
+  "before_write": "legacy",
+  "after_write": "recovery",
+  "resume_copy": "p1",
+  "live_matches_snapshot": true
+}

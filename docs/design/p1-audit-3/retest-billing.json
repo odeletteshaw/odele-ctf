@@ -1,0 +1,73 @@
+{
+  "build": "fe9f43f66cfa1c36276d03751a1d6758d4baabe9e1b9ea26f2145eeebd203827",
+  "locations": {
+    "excluded": 8,
+    "lifecycle_only": 4,
+    "preference_review": 1,
+    "session_task": 5,
+    "tool_free": 1
+  },
+  "lost_close_ack": {
+    "pending_candidates": 1,
+    "run": "completed",
+    "session": "completed"
+  },
+  "single": {
+    "actual_input_has_old_value": false,
+    "after_revoke": [
+      {
+        "key": "reader",
+        "status": "review"
+      }
+    ],
+    "all_calls_statement_checked": true,
+    "exact": "rejected",
+    "inline": "rejected",
+    "pending_before_approval": 1,
+    "prior_sent_expected": true,
+    "rating_stayed_on_original": true,
+    "resume_calls": 1,
+    "resume_sent": 0,
+    "retry_calls": 1,
+    "retry_has_old_value": false,
+    "source_resume_calls": 0
+  },
+  "team": {
+    "actual_input_has_old_value": false,
+    "after_revoke": [
+      {
+        "key": "reader",
+        "status": "review"
+      },
+      {
+        "key": "second",
+        "status": "confirmed"
+      }
+    ],
+    "all_calls_statement_checked": true,
+    "exact": "rejected",
+    "inline": "rejected",
+    "pending_before_approval": 1,
+    "prior_sent_expected": true,
+    "rating_stayed_on_original": true,
+    "resume_calls": 1,
+    "resume_sent": 0,
+    "retry_calls": 2,
+    "retry_has_old_value": false,
+    "source_resume_calls": 0
+  },
+  "usage_scope": {
+    "after_delete": {
+      "pending": 1,
+      "statement_matched": 1,
+      "statement_tokens": null,
+      "total": 3
+    },
+    "before_delete": {
+      "pending": 1,
+      "statement_matched": 1,
+      "statement_tokens": null,
+      "total": 3
+    }
+  }
+}
