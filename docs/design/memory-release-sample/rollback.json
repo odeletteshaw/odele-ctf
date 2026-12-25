@@ -1,0 +1,12 @@
+{
+  "passed": true,
+  "before_write": "legacy",
+  "after_write": "recovery",
+  "failed_cleanup_rolled_back": true,
+  "premature_release_blocked": true,
+  "revocation_preserved": true,
+  "post_write_preserved": true,
+  "tombstones": 1,
+  "original_unchanged": true,
+  "elapsed_ms": 81
+}

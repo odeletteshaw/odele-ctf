@@ -1,0 +1,502 @@
+{
+  "experiment": "weekly-v1",
+  "split": "synthetic",
+  "model": "aggregation-v1",
+  "token_source": "tokenizer",
+  "outcomes": {
+    "A": {
+      "completed": 144
+    },
+    "B": {
+      "completed": 144
+    }
+  },
+  "plan_hash": "32351aefd715601d7cb80a00296457aee94a459278af4f2b27503ffac6d75fb2",
+  "quality": {
+    "pairs": 144,
+    "groups": 12,
+    "missing": [],
+    "cells": {
+      "both": 96,
+      "A_only": 0,
+      "B_only": 36,
+      "neither": 12
+    },
+    "pass_A": 0.6666666666666666,
+    "pass_B": 0.9166666666666666,
+    "group_pass_A": 0.6666666666666666,
+    "group_pass_B": 0.9166666666666666,
+    "delta": 0.25,
+    "ci95": [
+      0.25,
+      0.25
+    ],
+    "wins": [
+      [
+        "cefabada48df36a1f",
+        0
+      ],
+      [
+        "c8387fe1f26f248a7",
+        0
+      ],
+      [
+        "c313d6ffe0cf960d1",
+        0
+      ],
+      [
+        "c87cf788f278f4b52",
+        0
+      ],
+      [
+        "c20110a09e42ae38a",
+        0
+      ],
+      [
+        "c11fe6386f4f1fb96",
+        0
+      ],
+      [
+        "c884e0b3fe3f0ccb3",
+        0
+      ],
+      [
+        "c29ff9a24426a9ace",
+        0
+      ],
+      [
+        "c6a99614fcb9409c8",
+        0
+      ],
+      [
+        "c5a39f439f77b06e6",
+        0
+      ],
+      [
+        "c496e219dfa7db3a0",
+        0
+      ],
+      [
+        "c68857b4c7360bdf1",
+        0
+      ],
+      [
+        "c99a4d8dcc3f6c652",
+        0
+      ],
+      [
+        "ced8dce57eaaa3b4b",
+        0
+      ],
+      [
+        "c4fad8fbc2d788e13",
+        0
+      ],
+      [
+        "c942bc81814bc39d6",
+        0
+      ],
+      [
+        "ce14ca925991a5844",
+        0
+      ],
+      [
+        "c65ddb96eb88ddf57",
+        0
+      ],
+      [
+        "c95be97e228d78071",
+        0
+      ],
+      [
+        "cd838e5d9b81f7b25",
+        0
+      ],
+      [
+        "c0101f3b20d5a6720",
+        0
+      ],
+      [
+        "cfdc32c56e754363c",
+        0
+      ],
+      [
+        "c755feb27825fa3c7",
+        0
+      ],
+      [
+        "c20d4a9a8bd8dffb4",
+        0
+      ],
+      [
+        "c8e51e6866a6cf89e",
+        0
+      ],
+      [
+        "cc61f13f49c03c626",
+        0
+      ],
+      [
+        "cd5dab8596e38fd79",
+        0
+      ],
+      [
+        "c3b481356178aecb9",
+        0
+      ],
+      [
+        "c0d4f54590e20f493",
+        0
+      ],
+      [
+        "c3e51d82676569031",
+        0
+      ],
+      [
+        "c0375202e3876da24",
+        0
+      ],
+      [
+        "c63e293acaca946b1",
+        0
+      ],
+      [
+        "c88b0febb87951345",
+        0
+      ],
+      [
+        "c18cd493515608cc4",
+        0
+      ],
+      [
+        "cdb3eb605a8ad18b1",
+        0
+      ],
+      [
+        "c7cd8708234889366",
+        0
+      ]
+    ],
+    "regressions": [],
+    "regression_rate": 0.0,
+    "lost_baseline": 0.0,
+    "slices": {
+      "foreign": {
+        "groups": 12,
+        "delta": 0
+      },
+      "parallel": {
+        "groups": 12,
+        "delta": 0.25
+      },
+      "ambiguous": {
+        "groups": 12,
+        "delta": 0
+      },
+      "weak": {
+        "groups": 12,
+        "delta": 0
+      },
+      "conflict": {
+        "groups": 12,
+        "delta": 0
+      },
+      "single": {
+        "groups": 12,
+        "delta": 0.25
+      },
+      "revoked": {
+        "groups": 12,
+        "delta": 0
+      },
+      "hard_limit": {
+        "groups": 12,
+        "delta": 0
+      },
+      "relevant": {
+        "groups": 12,
+        "delta": 1
+      },
+      "deleted": {
+        "groups": 12,
+        "delta": 0
+      },
+      "corrected": {
+        "groups": 12,
+        "delta": 1
+      },
+      "mismatch": {
+        "groups": 12,
+        "delta": 0
+      },
+      "competition": {
+        "groups": 12,
+        "delta": 1
+      },
+      "empty": {
+        "groups": 12,
+        "delta": 0
+      }
+    }
+  },
+  "retrieval": {
+    "positive_queries": 72,
+    "empty_queries": 144,
+    "sent": 72,
+    "relevant_sent": 72,
+    "recall_at_3": 1.0,
+    "delivery_recall": 0.6666666666666666,
+    "precision": 1.0,
+    "empty_injection": 0.0,
+    "p95_ms": 22.554208000656217,
+    "diagnostics": {
+      "not_packed": [
+        [
+          "cce39a30aa198bdbc",
+          0,
+          "p0"
+        ],
+        [
+          "cce39a30aa198bdbc",
+          0,
+          "p1"
+        ],
+        [
+          "c66c9270f6f3af9dc",
+          0,
+          "p0"
+        ],
+        [
+          "c66c9270f6f3af9dc",
+          0,
+          "p1"
+        ],
+        [
+          "c942bc81814bc39d6",
+          0,
+          "p0"
+        ],
+        [
+          "c59c4470a8e857c4e",
+          0,
+          "p0"
+        ],
+        [
+          "c59c4470a8e857c4e",
+          0,
+          "p1"
+        ],
+        [
+          "c14301c7e45569128",
+          0,
+          "p0"
+        ],
+        [
+          "c4fad8fbc2d788e13",
+          0,
+          "p0"
+        ],
+        [
+          "c4fad8fbc2d788e13",
+          0,
+          "p1"
+        ],
+        [
+          "c95be97e228d78071",
+          0,
+          "p0"
+        ],
+        [
+          "c14bd9786be356b61",
+          0,
+          "p0"
+        ],
+        [
+          "c20110a09e42ae38a",
+          0,
+          "p0"
+        ],
+        [
+          "c929321495f394d75",
+          0,
+          "p0"
+        ],
+        [
+          "c929321495f394d75",
+          0,
+          "p1"
+        ],
+        [
+          "cc09d4dfb860b855f",
+          0,
+          "p0"
+        ],
+        [
+          "c0445f603ff648a81",
+          0,
+          "p0"
+        ],
+        [
+          "c0445f603ff648a81",
+          0,
+          "p1"
+        ],
+        [
+          "c0375202e3876da24",
+          0,
+          "p0"
+        ],
+        [
+          "c0375202e3876da24",
+          0,
+          "p1"
+        ],
+        [
+          "c5a39f439f77b06e6",
+          0,
+          "p0"
+        ],
+        [
+          "c7d3c3eb580eace9f",
+          0,
+          "p0"
+        ],
+        [
+          "c7d3c3eb580eace9f",
+          0,
+          "p1"
+        ],
+        [
+          "c98aa3ab79c2ad46d",
+          0,
+          "p0"
+        ],
+        [
+          "c8e51e6866a6cf89e",
+          0,
+          "p0"
+        ],
+        [
+          "c8e51e6866a6cf89e",
+          0,
+          "p1"
+        ],
+        [
+          "c40e34ad243b853f7",
+          0,
+          "p0"
+        ],
+        [
+          "cc61f13f49c03c626",
+          0,
+          "p0"
+        ],
+        [
+          "c884e0b3fe3f0ccb3",
+          0,
+          "p0"
+        ],
+        [
+          "c18cd493515608cc4",
+          0,
+          "p0"
+        ],
+        [
+          "c18cd493515608cc4",
+          0,
+          "p1"
+        ],
+        [
+          "cd838e5d9b81f7b25",
+          0,
+          "p0"
+        ],
+        [
+          "cd838e5d9b81f7b25",
+          0,
+          "p1"
+        ],
+        [
+          "c0101f3b20d5a6720",
+          0,
+          "p0"
+        ],
+        [
+          "c0101f3b20d5a6720",
+          0,
+          "p1"
+        ],
+        [
+          "c8bc356b310f3361a",
+          0,
+          "p0"
+        ]
+      ]
+    }
+  },
+  "usage": {
+    "A": {
+      "trials": 144,
+      "input": 38994,
+      "output": 4383,
+      "total": 43377,
+      "memory": 0,
+      "calls": 216,
+      "mean_tokens": 301.2291666666667,
+      "p50_ms": 8.638540999527322,
+      "p95_ms": 15.142374999413732
+    },
+    "B": {
+      "trials": 144,
+      "input": 48032,
+      "output": 4357,
+      "total": 52389,
+      "memory": 9038,
+      "calls": 216,
+      "mean_tokens": 363.8125,
+      "p50_ms": 13.29733300008229,
+      "p95_ms": 24.29195799777517
+    }
+  },
+  "cost_ratio": 1.2077598727436198,
+  "boundary_events": 0,
+  "policy": {
+    "min_groups": 100,
+    "min_groups_per_slice": 10,
+    "min_discordant_groups": 10,
+    "min_lower_delta": 0.02,
+    "max_regression": 0.02,
+    "max_slice_loss": 0.02,
+    "min_recall_at_3": 0.9,
+    "min_precision": 0.95,
+    "max_empty_injection": 0.01,
+    "max_cost_ratio": 1.15,
+    "max_boundary_events": 0,
+    "max_missing": 0
+  },
+  "checks": {
+    "labels": true,
+    "registered": true,
+    "locked": false,
+    "provider_usage": false,
+    "complete": true,
+    "boundary": true,
+    "groups": false,
+    "discordant": true,
+    "quality": false,
+    "regression": true,
+    "slices": true,
+    "recall": true,
+    "precision": true,
+    "empty": true,
+    "cost": false
+  },
+  "eligible": false,
+  "blockers": [
+    "locked",
+    "provider_usage",
+    "groups",
+    "quality",
+    "cost"
+  ]
+}

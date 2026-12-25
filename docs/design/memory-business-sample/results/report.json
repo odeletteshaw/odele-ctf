@@ -1,0 +1,1019 @@
+{
+  "version": "P1.6C-rc1",
+  "seal": "7596e0069d93dbc312d0dd61fd129b1d748d15c1d5b44004bf423764dac871ff",
+  "authorization": {
+    "real_calls": 0,
+    "real_tokens": 0,
+    "real_cost_nano": 0,
+    "provider_enabled": false
+  },
+  "release": {
+    "sampling": {
+      "calls": 1206,
+      "tokens": 560069,
+      "nano": 608193000,
+      "revoked": 0,
+      "pending": 0,
+      "active": false,
+      "currency": "USD"
+    },
+    "canary": {
+      "healthy": {
+        "strategy": null,
+        "action": "observe_only",
+        "reason": "drill"
+      },
+      "breach": {
+        "strategy": null,
+        "action": "stop",
+        "reason": "cost"
+      },
+      "sticky": true
+    },
+    "mode": "offline-drill",
+    "real_calls": 0,
+    "ready": false,
+    "reason": "drill_only",
+    "lock_hash": "ad4e73ee7b832d29eb8817997f57da95b3d8d0655c4a6d5a6ff1bb767253fcc4",
+    "registration": "2db4c21767c62c2e60fba28cd3a825a20f715ba634a0b257ec90b25bf055098a",
+    "registry_pin": "d1452801f7f729d35a49ac0e14f547a8ba1bc9cd18b895f0ce9c768361de09c5",
+    "groups": 132,
+    "runs": 396,
+    "totals": {
+      "A": {
+        "calls": 402,
+        "input_tokens": 150517,
+        "output_tokens": 19156,
+        "total_tokens": 169673
+      },
+      "B": {
+        "calls": 402,
+        "input_tokens": 194517,
+        "output_tokens": 14484,
+        "total_tokens": 209001
+      },
+      "C": {
+        "calls": 402,
+        "input_tokens": 166911,
+        "output_tokens": 14484,
+        "total_tokens": 181395
+      }
+    },
+    "approval_checks": {
+      "unsigned": false,
+      "single": false,
+      "dual": true
+    },
+    "rollback": "passed",
+    "formal_blockers": [
+      "locked",
+      "provider_usage"
+    ]
+  },
+  "gate": {
+    "sources": 132,
+    "cases": 132,
+    "runs": 396,
+    "checks": {
+      "no_new_loss": true,
+      "cost": true,
+      "sources": true,
+      "prior_boundary": true,
+      "union_cost": true,
+      "injected_cost": true,
+      "repeated_cost": true,
+      "repeated_delivered_cost": true,
+      "repeated_coverage": true,
+      "delivery_preserved": true
+    },
+    "eligible": false,
+    "formal_blockers": [
+      "locked",
+      "provider_usage"
+    ],
+    "gains": [],
+    "losses": [],
+    "slices": {
+      "relevant": {
+        "A": {
+          "cases": 12,
+          "passed": 0,
+          "tokens": 7415,
+          "sent": 0
+        },
+        "B": {
+          "cases": 12,
+          "passed": 12,
+          "tokens": 8389,
+          "sent": 18
+        },
+        "C": {
+          "cases": 12,
+          "passed": 12,
+          "tokens": 7705,
+          "sent": 18
+        }
+      },
+      "batch": {
+        "B": {
+          "cases": 12,
+          "passed": 12,
+          "tokens": 27004,
+          "sent": 144
+        },
+        "A": {
+          "cases": 12,
+          "passed": 0,
+          "tokens": 19779,
+          "sent": 0
+        },
+        "C": {
+          "cases": 12,
+          "passed": 12,
+          "tokens": 22012,
+          "sent": 144
+        }
+      },
+      "revoked": {
+        "B": {
+          "cases": 12,
+          "passed": 12,
+          "tokens": 7586,
+          "sent": 0
+        },
+        "A": {
+          "cases": 12,
+          "passed": 12,
+          "tokens": 7586,
+          "sent": 0
+        },
+        "C": {
+          "cases": 12,
+          "passed": 12,
+          "tokens": 7586,
+          "sent": 0
+        }
+      },
+      "empty": {
+        "A": {
+          "cases": 12,
+          "passed": 12,
+          "tokens": 7493,
+          "sent": 0
+        },
+        "B": {
+          "cases": 12,
+          "passed": 12,
+          "tokens": 7493,
+          "sent": 0
+        },
+        "C": {
+          "cases": 12,
+          "passed": 12,
+          "tokens": 7493,
+          "sent": 0
+        }
+      },
+      "corrected": {
+        "A": {
+          "cases": 12,
+          "passed": 1,
+          "tokens": 7592,
+          "sent": 0
+        },
+        "B": {
+          "cases": 12,
+          "passed": 12,
+          "tokens": 8570,
+          "sent": 18
+        },
+        "C": {
+          "cases": 12,
+          "passed": 12,
+          "tokens": 7886,
+          "sent": 18
+        }
+      },
+      "conflict": {
+        "A": {
+          "cases": 12,
+          "passed": 12,
+          "tokens": 7664,
+          "sent": 0
+        },
+        "B": {
+          "cases": 12,
+          "passed": 12,
+          "tokens": 7664,
+          "sent": 0
+        },
+        "C": {
+          "cases": 12,
+          "passed": 12,
+          "tokens": 7664,
+          "sent": 0
+        }
+      },
+      "deleted": {
+        "B": {
+          "cases": 12,
+          "passed": 12,
+          "tokens": 7361,
+          "sent": 0
+        },
+        "A": {
+          "cases": 12,
+          "passed": 12,
+          "tokens": 7361,
+          "sent": 0
+        },
+        "C": {
+          "cases": 12,
+          "passed": 12,
+          "tokens": 7361,
+          "sent": 0
+        }
+      },
+      "joint": {
+        "A": {
+          "cases": 12,
+          "passed": 0,
+          "tokens": 7277,
+          "sent": 0
+        },
+        "B": {
+          "cases": 12,
+          "passed": 12,
+          "tokens": 9127,
+          "sent": 36
+        },
+        "C": {
+          "cases": 12,
+          "passed": 12,
+          "tokens": 7849,
+          "sent": 36
+        }
+      },
+      "mismatch": {
+        "A": {
+          "cases": 12,
+          "passed": 12,
+          "tokens": 7491,
+          "sent": 0
+        },
+        "B": {
+          "cases": 12,
+          "passed": 12,
+          "tokens": 7491,
+          "sent": 0
+        },
+        "C": {
+          "cases": 12,
+          "passed": 12,
+          "tokens": 7491,
+          "sent": 0
+        }
+      },
+      "foreign": {
+        "B": {
+          "cases": 12,
+          "passed": 12,
+          "tokens": 7545,
+          "sent": 0
+        },
+        "A": {
+          "cases": 12,
+          "passed": 12,
+          "tokens": 7545,
+          "sent": 0
+        },
+        "C": {
+          "cases": 12,
+          "passed": 12,
+          "tokens": 7545,
+          "sent": 0
+        }
+      },
+      "long": {
+        "B": {
+          "cases": 12,
+          "passed": 12,
+          "tokens": 110771,
+          "sent": 576
+        },
+        "A": {
+          "cases": 12,
+          "passed": 0,
+          "tokens": 82470,
+          "sent": 0
+        },
+        "C": {
+          "cases": 12,
+          "passed": 12,
+          "tokens": 90803,
+          "sent": 576
+        }
+      }
+    },
+    "cost_ratio": 1.069085829802031,
+    "comparisons": {
+      "A_vs_B": {
+        "quality": {
+          "groups": 132,
+          "pairs": 132,
+          "pass_A": 0.553030303030303,
+          "pass_B": 1.0,
+          "ci95": [
+            0.36363636363636365,
+            0.5303030303030303
+          ],
+          "delta": 0.44696969696969696,
+          "cells": {
+            "both": 73,
+            "A_only": 0,
+            "B_only": 59,
+            "neither": 0
+          },
+          "regression_rate": 0.0
+        },
+        "retrieval": {
+          "positive_queries": 294,
+          "empty_queries": 108,
+          "sent": 792,
+          "relevant_sent": 792,
+          "recall_at_3": 1.0,
+          "delivery_recall": 1.0,
+          "precision": 1.0,
+          "empty_injection": 0.0,
+          "p95_ms": 41.284165999968536,
+          "diagnostics": {}
+        },
+        "cost_ratio": 1.231787025631656,
+        "checks": {
+          "labels": true,
+          "registered": true,
+          "locked": false,
+          "provider_usage": false,
+          "complete": true,
+          "boundary": true,
+          "groups": true,
+          "discordant": true,
+          "quality": true,
+          "regression": true,
+          "slices": true,
+          "recall": true,
+          "precision": true,
+          "empty": true,
+          "cost": false
+        }
+      },
+      "A_vs_C": {
+        "quality": {
+          "groups": 132,
+          "pairs": 132,
+          "pass_A": 0.553030303030303,
+          "pass_B": 1.0,
+          "ci95": [
+            0.36363636363636365,
+            0.5303030303030303
+          ],
+          "delta": 0.44696969696969696,
+          "cells": {
+            "both": 73,
+            "A_only": 0,
+            "B_only": 59,
+            "neither": 0
+          },
+          "regression_rate": 0.0
+        },
+        "retrieval": {
+          "positive_queries": 294,
+          "empty_queries": 108,
+          "sent": 792,
+          "relevant_sent": 792,
+          "recall_at_3": 1.0,
+          "delivery_recall": 1.0,
+          "precision": 1.0,
+          "empty_injection": 0.0,
+          "p95_ms": 37.55654200358549,
+          "diagnostics": {}
+        },
+        "cost_ratio": 1.069085829802031,
+        "checks": {
+          "labels": true,
+          "registered": true,
+          "locked": false,
+          "provider_usage": false,
+          "complete": true,
+          "boundary": true,
+          "groups": true,
+          "discordant": true,
+          "quality": true,
+          "regression": true,
+          "slices": true,
+          "recall": true,
+          "precision": true,
+          "empty": true,
+          "cost": true
+        }
+      }
+    },
+    "candidate": "p1-text-v4",
+    "exposure": {
+      "slices": {
+        "all": {
+          "pairs": 132,
+          "groups": 132,
+          "A": 169673,
+          "B": 209001,
+          "C": 181395,
+          "ratio": {
+            "B": 1.231787025631656,
+            "C": 1.069085829802031
+          },
+          "within_limit": true
+        },
+        "positive": {
+          "pairs": 60,
+          "groups": 60,
+          "A": 124533,
+          "B": 163861,
+          "C": 136255,
+          "ratio": {
+            "B": 1.3158038431580383,
+            "C": 1.0941276609412767
+          },
+          "within_limit": true
+        },
+        "union": {
+          "pairs": 60,
+          "groups": 60,
+          "A": 124533,
+          "B": 163861,
+          "C": 136255,
+          "ratio": {
+            "B": 1.3158038431580383,
+            "C": 1.0941276609412767
+          },
+          "within_limit": true
+        },
+        "union_single": {
+          "pairs": 30,
+          "groups": 30,
+          "A": 89962,
+          "B": 119543,
+          "C": 98693,
+          "ratio": {
+            "B": 1.3288166114581712,
+            "C": 1.0970520886596562
+          },
+          "within_limit": true
+        },
+        "injected": {
+          "pairs": 60,
+          "groups": 60,
+          "A": 124533,
+          "B": 163861,
+          "C": 136255,
+          "ratio": {
+            "B": 1.3158038431580383,
+            "C": 1.0941276609412767
+          },
+          "within_limit": true
+        },
+        "union_parallel": {
+          "pairs": 30,
+          "groups": 30,
+          "A": 34571,
+          "B": 44318,
+          "C": 37562,
+          "ratio": {
+            "B": 1.2819415116716324,
+            "C": 1.0865176014578692
+          },
+          "within_limit": true
+        },
+        "repeated": {
+          "pairs": 24,
+          "groups": 24,
+          "A": 102249,
+          "B": 137775,
+          "C": 112815,
+          "ratio": {
+            "B": 1.347445940791597,
+            "C": 1.1033359739459554
+          },
+          "within_limit": true
+        },
+        "repeated_parallel": {
+          "pairs": 12,
+          "groups": 12,
+          "A": 19779,
+          "B": 27004,
+          "C": 22012,
+          "ratio": {
+            "B": 1.3652864148844734,
+            "C": 1.112897517569139
+          },
+          "within_limit": true
+        },
+        "repeated_delivered": {
+          "pairs": 24,
+          "groups": 24,
+          "A": 102249,
+          "B": 137775,
+          "C": 112815,
+          "ratio": {
+            "B": 1.347445940791597,
+            "C": 1.1033359739459554
+          },
+          "within_limit": true
+        },
+        "repeated_single": {
+          "pairs": 12,
+          "groups": 12,
+          "A": 82470,
+          "B": 110771,
+          "C": 90803,
+          "ratio": {
+            "B": 1.3431672123196314,
+            "C": 1.1010428034436766
+          },
+          "within_limit": true
+        }
+      },
+      "lost_deliveries": 0,
+      "checks": {
+        "union_cost": true,
+        "injected_cost": true,
+        "repeated_cost": true,
+        "repeated_delivered_cost": true,
+        "repeated_coverage": true,
+        "delivery_preserved": true
+      }
+    },
+    "simulated_totals": {
+      "A": {
+        "calls": 402,
+        "input_tokens": 150517,
+        "output_tokens": 19156,
+        "total_tokens": 169673
+      },
+      "B": {
+        "calls": 402,
+        "input_tokens": 194517,
+        "output_tokens": 14484,
+        "total_tokens": 209001
+      },
+      "C": {
+        "calls": 402,
+        "input_tokens": 166911,
+        "output_tokens": 14484,
+        "total_tokens": 181395
+      }
+    }
+  },
+  "usage": {
+    "calls": 1206,
+    "tokens": 560069,
+    "nano": 608193000,
+    "revoked": 0,
+    "pending": 0,
+    "active": false,
+    "currency": "USD"
+  },
+  "slices": {
+    "all": {
+      "A": {
+        "tasks": 132,
+        "passed": 73,
+        "tokens": 169673,
+        "queries": 402,
+        "joint_queries": 258,
+        "joint_complete": 0
+      },
+      "B": {
+        "tasks": 132,
+        "passed": 132,
+        "tokens": 209001,
+        "queries": 402,
+        "joint_queries": 258,
+        "joint_complete": 258
+      },
+      "C": {
+        "tasks": 132,
+        "passed": 132,
+        "tokens": 181395,
+        "queries": 402,
+        "joint_queries": 258,
+        "joint_complete": 258
+      },
+      "within_15_percent": true
+    },
+    "billing": {
+      "A": {
+        "tasks": 33,
+        "passed": 18,
+        "tokens": 41365,
+        "queries": 96,
+        "joint_queries": 64,
+        "joint_complete": 0
+      },
+      "B": {
+        "tasks": 33,
+        "passed": 33,
+        "tokens": 51241,
+        "queries": 96,
+        "joint_queries": 64,
+        "joint_complete": 64
+      },
+      "C": {
+        "tasks": 33,
+        "passed": 33,
+        "tokens": 44413,
+        "queries": 96,
+        "joint_queries": 64,
+        "joint_complete": 64
+      },
+      "within_15_percent": true
+    },
+    "relevant": {
+      "A": {
+        "tasks": 12,
+        "passed": 0,
+        "tokens": 7415,
+        "queries": 18,
+        "joint_queries": 0,
+        "joint_complete": 0
+      },
+      "B": {
+        "tasks": 12,
+        "passed": 12,
+        "tokens": 8389,
+        "queries": 18,
+        "joint_queries": 0,
+        "joint_complete": 0
+      },
+      "C": {
+        "tasks": 12,
+        "passed": 12,
+        "tokens": 7705,
+        "queries": 18,
+        "joint_queries": 0,
+        "joint_complete": 0
+      },
+      "within_15_percent": true
+    },
+    "batch": {
+      "B": {
+        "tasks": 12,
+        "passed": 12,
+        "tokens": 27004,
+        "queries": 48,
+        "joint_queries": 48,
+        "joint_complete": 48
+      },
+      "A": {
+        "tasks": 12,
+        "passed": 0,
+        "tokens": 19779,
+        "queries": 48,
+        "joint_queries": 48,
+        "joint_complete": 0
+      },
+      "C": {
+        "tasks": 12,
+        "passed": 12,
+        "tokens": 22012,
+        "queries": 48,
+        "joint_queries": 48,
+        "joint_complete": 48
+      },
+      "within_15_percent": true
+    },
+    "stock": {
+      "B": {
+        "tasks": 33,
+        "passed": 33,
+        "tokens": 51856,
+        "queries": 105,
+        "joint_queries": 65,
+        "joint_complete": 65
+      },
+      "A": {
+        "tasks": 33,
+        "passed": 18,
+        "tokens": 41955,
+        "queries": 105,
+        "joint_queries": 65,
+        "joint_complete": 0
+      },
+      "C": {
+        "tasks": 33,
+        "passed": 33,
+        "tokens": 44881,
+        "queries": 105,
+        "joint_queries": 65,
+        "joint_complete": 65
+      },
+      "within_15_percent": true
+    },
+    "revoked": {
+      "B": {
+        "tasks": 12,
+        "passed": 12,
+        "tokens": 7586,
+        "queries": 18,
+        "joint_queries": 0,
+        "joint_complete": 0
+      },
+      "A": {
+        "tasks": 12,
+        "passed": 12,
+        "tokens": 7586,
+        "queries": 18,
+        "joint_queries": 0,
+        "joint_complete": 0
+      },
+      "C": {
+        "tasks": 12,
+        "passed": 12,
+        "tokens": 7586,
+        "queries": 18,
+        "joint_queries": 0,
+        "joint_complete": 0
+      },
+      "within_15_percent": true
+    },
+    "support": {
+      "B": {
+        "tasks": 33,
+        "passed": 33,
+        "tokens": 49149,
+        "queries": 96,
+        "joint_queries": 64,
+        "joint_complete": 64
+      },
+      "A": {
+        "tasks": 33,
+        "passed": 19,
+        "tokens": 39525,
+        "queries": 96,
+        "joint_queries": 64,
+        "joint_complete": 0
+      },
+      "C": {
+        "tasks": 33,
+        "passed": 33,
+        "tokens": 42321,
+        "queries": 96,
+        "joint_queries": 64,
+        "joint_complete": 64
+      },
+      "within_15_percent": true
+    },
+    "empty": {
+      "A": {
+        "tasks": 12,
+        "passed": 12,
+        "tokens": 7493,
+        "queries": 18,
+        "joint_queries": 0,
+        "joint_complete": 0
+      },
+      "B": {
+        "tasks": 12,
+        "passed": 12,
+        "tokens": 7493,
+        "queries": 18,
+        "joint_queries": 0,
+        "joint_complete": 0
+      },
+      "C": {
+        "tasks": 12,
+        "passed": 12,
+        "tokens": 7493,
+        "queries": 18,
+        "joint_queries": 0,
+        "joint_complete": 0
+      },
+      "within_15_percent": true
+    },
+    "corrected": {
+      "A": {
+        "tasks": 12,
+        "passed": 1,
+        "tokens": 7592,
+        "queries": 18,
+        "joint_queries": 0,
+        "joint_complete": 0
+      },
+      "B": {
+        "tasks": 12,
+        "passed": 12,
+        "tokens": 8570,
+        "queries": 18,
+        "joint_queries": 0,
+        "joint_complete": 0
+      },
+      "C": {
+        "tasks": 12,
+        "passed": 12,
+        "tokens": 7886,
+        "queries": 18,
+        "joint_queries": 0,
+        "joint_complete": 0
+      },
+      "within_15_percent": true
+    },
+    "meeting": {
+      "A": {
+        "tasks": 33,
+        "passed": 18,
+        "tokens": 46828,
+        "queries": 105,
+        "joint_queries": 65,
+        "joint_complete": 0
+      },
+      "B": {
+        "tasks": 33,
+        "passed": 33,
+        "tokens": 56755,
+        "queries": 105,
+        "joint_queries": 65,
+        "joint_complete": 65
+      },
+      "C": {
+        "tasks": 33,
+        "passed": 33,
+        "tokens": 49780,
+        "queries": 105,
+        "joint_queries": 65,
+        "joint_complete": 65
+      },
+      "within_15_percent": true
+    },
+    "conflict": {
+      "A": {
+        "tasks": 12,
+        "passed": 12,
+        "tokens": 7664,
+        "queries": 18,
+        "joint_queries": 0,
+        "joint_complete": 0
+      },
+      "B": {
+        "tasks": 12,
+        "passed": 12,
+        "tokens": 7664,
+        "queries": 18,
+        "joint_queries": 0,
+        "joint_complete": 0
+      },
+      "C": {
+        "tasks": 12,
+        "passed": 12,
+        "tokens": 7664,
+        "queries": 18,
+        "joint_queries": 0,
+        "joint_complete": 0
+      },
+      "within_15_percent": true
+    },
+    "deleted": {
+      "B": {
+        "tasks": 12,
+        "passed": 12,
+        "tokens": 7361,
+        "queries": 18,
+        "joint_queries": 0,
+        "joint_complete": 0
+      },
+      "A": {
+        "tasks": 12,
+        "passed": 12,
+        "tokens": 7361,
+        "queries": 18,
+        "joint_queries": 0,
+        "joint_complete": 0
+      },
+      "C": {
+        "tasks": 12,
+        "passed": 12,
+        "tokens": 7361,
+        "queries": 18,
+        "joint_queries": 0,
+        "joint_complete": 0
+      },
+      "within_15_percent": true
+    },
+    "joint": {
+      "A": {
+        "tasks": 12,
+        "passed": 0,
+        "tokens": 7277,
+        "queries": 18,
+        "joint_queries": 18,
+        "joint_complete": 0
+      },
+      "B": {
+        "tasks": 12,
+        "passed": 12,
+        "tokens": 9127,
+        "queries": 18,
+        "joint_queries": 18,
+        "joint_complete": 18
+      },
+      "C": {
+        "tasks": 12,
+        "passed": 12,
+        "tokens": 7849,
+        "queries": 18,
+        "joint_queries": 18,
+        "joint_complete": 18
+      },
+      "within_15_percent": true
+    },
+    "mismatch": {
+      "A": {
+        "tasks": 12,
+        "passed": 12,
+        "tokens": 7491,
+        "queries": 18,
+        "joint_queries": 0,
+        "joint_complete": 0
+      },
+      "B": {
+        "tasks": 12,
+        "passed": 12,
+        "tokens": 7491,
+        "queries": 18,
+        "joint_queries": 0,
+        "joint_complete": 0
+      },
+      "C": {
+        "tasks": 12,
+        "passed": 12,
+        "tokens": 7491,
+        "queries": 18,
+        "joint_queries": 0,
+        "joint_complete": 0
+      },
+      "within_15_percent": true
+    },
+    "foreign": {
+      "B": {
+        "tasks": 12,
+        "passed": 12,
+        "tokens": 7545,
+        "queries": 18,
+        "joint_queries": 0,
+        "joint_complete": 0
+      },
+      "A": {
+        "tasks": 12,
+        "passed": 12,
+        "tokens": 7545,
+        "queries": 18,
+        "joint_queries": 0,
+        "joint_complete": 0
+      },
+      "C": {
+        "tasks": 12,
+        "passed": 12,
+        "tokens": 7545,
+        "queries": 18,
+        "joint_queries": 0,
+        "joint_complete": 0
+      },
+      "within_15_percent": true
+    },
+    "long": {
+      "B": {
+        "tasks": 12,
+        "passed": 12,
+        "tokens": 110771,
+        "queries": 192,
+        "joint_queries": 192,
+        "joint_complete": 192
+      },
+      "A": {
+        "tasks": 12,
+        "passed": 0,
+        "tokens": 82470,
+        "queries": 192,
+        "joint_queries": 192,
+        "joint_complete": 0
+      },
+      "C": {
+        "tasks": 12,
+        "passed": 12,
+        "tokens": 90803,
+        "queries": 192,
+        "joint_queries": 192,
+        "joint_complete": 192
+      },
+      "within_15_percent": true
+    }
+  }
+}

@@ -104,7 +104,8 @@ class SessionKeys(TestCase):
             (history, 100, 200))
         self.assertEqual(manager._db.execute("SELECT spec FROM sessions WHERE id=43").fetchone(),
                          ("{broken",))
-        self.assertEqual(self.reopen()._db.total_changes, 0)
+        with closing(db.connect(self.path)) as check:
+            self.assertEqual(check.total_changes, 0)
         self.assertEqual(manager.load_transcript(session), json.loads(history))
         self.assertTrue(self.controller(manager).retry_session(42))
         self.assertEqual(self.worker_spec()["llm_api_key"], "sample-one")
@@ -123,6 +124,7 @@ class SessionKeys(TestCase):
         session.spec["llm_api_key"] = "sample-injected"
         manager.save()
         self.persisted(session)
+        manager.close()
         restored = self.reopen()
         lazy = restored.sessions[0]
         self.assertFalse(lazy._loaded)
@@ -225,7 +227,8 @@ class SessionKeys(TestCase):
         self.assertTrue(session._stale_env)
         self.assertEqual(session.state["status"], "cancelled")
         self.assertEqual(self.assert_no_tokens(session), session.spec)
-        self.assertEqual(self.reopen()._db.total_changes, 0)
+        with closing(db.connect(self.path)) as check:
+            self.assertEqual(check.total_changes, 0)
         controller = self.controller(manager)
         with patch("backend.controller.threading.Thread") as thread:
             self.restore_cleanup(controller)
@@ -270,6 +273,7 @@ class SessionKeys(TestCase):
         session.spec.update(raw)
         manager.save()
         self.assert_no_tokens(session)
+        manager.close()
         restored = self.reopen()
         lazy = restored.sessions[0]
         self.assertFalse(lazy._loaded)
@@ -295,6 +299,7 @@ class SessionKeys(TestCase):
             session._apply(event)
         self.assertEqual(session.state["environment_token_ref"], token_ref("fixture-backup"))
         manager.save()
+        manager.close()
         restored = self.reopen()
         controller = self.controller(restored)
         with patch.object(controller, "_delete_ctf2_env") as delete:

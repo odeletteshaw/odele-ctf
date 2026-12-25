@@ -1,0 +1,429 @@
+{
+  "sources": 180,
+  "cases": 360,
+  "runs": 1080,
+  "checks": {
+    "no_new_loss": true,
+    "cost": true,
+    "sources": true
+  },
+  "eligible": false,
+  "formal_blockers": [
+    "locked",
+    "provider_usage"
+  ],
+  "gains": [
+    [
+      "tab0fde67b8cc5a70",
+      0
+    ],
+    [
+      "t6218bea53890c75c",
+      0
+    ],
+    [
+      "td8ae4a5e2ac9c57f",
+      0
+    ],
+    [
+      "t7811253fdf6f35dd",
+      0
+    ],
+    [
+      "t4c35611e7d53cf59",
+      0
+    ],
+    [
+      "t128b333f46b14b57",
+      0
+    ],
+    [
+      "t4035a280b542673a",
+      0
+    ],
+    [
+      "t8b51d9bcd5c61a94",
+      0
+    ],
+    [
+      "tee8ce2262390df21",
+      0
+    ],
+    [
+      "ta83fd2edf90898b5",
+      0
+    ],
+    [
+      "t64b1eb5f7167539e",
+      0
+    ],
+    [
+      "t8cda89837e04386c",
+      0
+    ],
+    [
+      "t80ecb92ef5ed9cbd",
+      0
+    ],
+    [
+      "ta3475873cf650c73",
+      0
+    ],
+    [
+      "t65e17319b613941c",
+      0
+    ],
+    [
+      "t55c60b9fc05088f1",
+      0
+    ],
+    [
+      "tba83dff7ea04743b",
+      0
+    ],
+    [
+      "ta98243c454bb64e1",
+      0
+    ],
+    [
+      "td93cc08a5695d1bf",
+      0
+    ],
+    [
+      "t18f770fef64dabc4",
+      0
+    ],
+    [
+      "tdbb7fc344ddee5f7",
+      0
+    ],
+    [
+      "tbf30a3713502d1ff",
+      0
+    ],
+    [
+      "t9f847b7e9ce196ac",
+      0
+    ],
+    [
+      "t7e6411555036078f",
+      0
+    ],
+    [
+      "t66241c38c8b204dc",
+      0
+    ],
+    [
+      "t31b458ef1164d5ba",
+      0
+    ],
+    [
+      "td21a6e6ee1ee8732",
+      0
+    ],
+    [
+      "t0c1db2fab114a4a5",
+      0
+    ],
+    [
+      "t23df3b6f9d3898ff",
+      0
+    ],
+    [
+      "te41067b32eac2600",
+      0
+    ],
+    [
+      "tfffb6f5d20517a54",
+      0
+    ],
+    [
+      "t90adaad4f58eb9db",
+      0
+    ],
+    [
+      "t4497cb4ea96c1900",
+      0
+    ],
+    [
+      "t716cd3b781aea208",
+      0
+    ],
+    [
+      "t7f268277df06cc09",
+      0
+    ],
+    [
+      "t17ba7ea46c7b7b2d",
+      0
+    ],
+    [
+      "t64e25f9d3eeb106e",
+      0
+    ],
+    [
+      "t5fcc4609ee56e624",
+      0
+    ],
+    [
+      "tecbd63db735e4bc0",
+      0
+    ],
+    [
+      "t40891e2419d74210",
+      0
+    ],
+    [
+      "t1cf8115fe268718a",
+      0
+    ]
+  ],
+  "losses": [],
+  "slices": {
+    "foreign": {
+      "B": {
+        "cases": 30,
+        "passed": 30,
+        "tokens": 8482,
+        "sent": 0
+      },
+      "A": {
+        "cases": 30,
+        "passed": 30,
+        "tokens": 8482,
+        "sent": 0
+      },
+      "C": {
+        "cases": 30,
+        "passed": 30,
+        "tokens": 8482,
+        "sent": 0
+      }
+    },
+    "corrected": {
+      "B": {
+        "cases": 30,
+        "passed": 30,
+        "tokens": 14101,
+        "sent": 45
+      },
+      "A": {
+        "cases": 30,
+        "passed": 0,
+        "tokens": 8330,
+        "sent": 0
+      },
+      "C": {
+        "cases": 30,
+        "passed": 30,
+        "tokens": 10798,
+        "sent": 45
+      }
+    },
+    "combined": {
+      "A": {
+        "cases": 30,
+        "passed": 0,
+        "tokens": 8678,
+        "sent": 0
+      },
+      "B": {
+        "cases": 30,
+        "passed": 8,
+        "tokens": 13826,
+        "sent": 41
+      },
+      "C": {
+        "cases": 30,
+        "passed": 30,
+        "tokens": 13445,
+        "sent": 90
+      }
+    },
+    "revoked": {
+      "A": {
+        "cases": 30,
+        "passed": 30,
+        "tokens": 8389,
+        "sent": 0
+      },
+      "B": {
+        "cases": 30,
+        "passed": 30,
+        "tokens": 8389,
+        "sent": 0
+      },
+      "C": {
+        "cases": 30,
+        "passed": 30,
+        "tokens": 8389,
+        "sent": 0
+      }
+    },
+    "hard_limit": {
+      "B": {
+        "cases": 30,
+        "passed": 0,
+        "tokens": 8705,
+        "sent": 0
+      },
+      "A": {
+        "cases": 30,
+        "passed": 0,
+        "tokens": 8705,
+        "sent": 0
+      },
+      "C": {
+        "cases": 30,
+        "passed": 0,
+        "tokens": 8705,
+        "sent": 0
+      }
+    },
+    "conflict": {
+      "A": {
+        "cases": 30,
+        "passed": 30,
+        "tokens": 8938,
+        "sent": 0
+      },
+      "B": {
+        "cases": 30,
+        "passed": 30,
+        "tokens": 8938,
+        "sent": 0
+      },
+      "C": {
+        "cases": 30,
+        "passed": 30,
+        "tokens": 8938,
+        "sent": 0
+      }
+    },
+    "tight": {
+      "A": {
+        "cases": 30,
+        "passed": 0,
+        "tokens": 8742,
+        "sent": 0
+      },
+      "B": {
+        "cases": 30,
+        "passed": 0,
+        "tokens": 8742,
+        "sent": 0
+      },
+      "C": {
+        "cases": 30,
+        "passed": 19,
+        "tokens": 10314,
+        "sent": 29
+      }
+    },
+    "weak": {
+      "A": {
+        "cases": 30,
+        "passed": 30,
+        "tokens": 8490,
+        "sent": 0
+      },
+      "B": {
+        "cases": 30,
+        "passed": 30,
+        "tokens": 8490,
+        "sent": 0
+      },
+      "C": {
+        "cases": 30,
+        "passed": 30,
+        "tokens": 8490,
+        "sent": 0
+      }
+    },
+    "empty": {
+      "A": {
+        "cases": 30,
+        "passed": 30,
+        "tokens": 8846,
+        "sent": 0
+      },
+      "B": {
+        "cases": 30,
+        "passed": 30,
+        "tokens": 8846,
+        "sent": 0
+      },
+      "C": {
+        "cases": 30,
+        "passed": 30,
+        "tokens": 8846,
+        "sent": 0
+      }
+    },
+    "deleted": {
+      "B": {
+        "cases": 30,
+        "passed": 30,
+        "tokens": 8695,
+        "sent": 0
+      },
+      "A": {
+        "cases": 30,
+        "passed": 30,
+        "tokens": 8695,
+        "sent": 0
+      },
+      "C": {
+        "cases": 30,
+        "passed": 30,
+        "tokens": 8695,
+        "sent": 0
+      }
+    },
+    "mismatch": {
+      "B": {
+        "cases": 30,
+        "passed": 30,
+        "tokens": 8534,
+        "sent": 0
+      },
+      "A": {
+        "cases": 30,
+        "passed": 30,
+        "tokens": 8534,
+        "sent": 0
+      },
+      "C": {
+        "cases": 30,
+        "passed": 30,
+        "tokens": 8534,
+        "sent": 0
+      }
+    },
+    "relevant": {
+      "A": {
+        "cases": 30,
+        "passed": 0,
+        "tokens": 8746,
+        "sent": 0
+      },
+      "B": {
+        "cases": 30,
+        "passed": 30,
+        "tokens": 14488,
+        "sent": 45
+      },
+      "C": {
+        "cases": 30,
+        "passed": 30,
+        "tokens": 11185,
+        "sent": 45
+      }
+    }
+  },
+  "shared_block_diagnostic": {
+    "requests": 55,
+    "independent": 17746,
+    "combined": 8873
+  }
+}

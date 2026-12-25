@@ -1,0 +1,1007 @@
+{
+  "experiment": "weekly-v1",
+  "split": "synthetic",
+  "model": "aggregation-v1",
+  "token_source": "tokenizer",
+  "outcomes": {
+    "A": {
+      "completed": 144
+    },
+    "B": {
+      "completed": 144
+    }
+  },
+  "plan_hash": "28171dc1aac19cf45f4a06188bc5b791477ab7b1454ed2c33e6b0057c1303b91",
+  "quality": {
+    "pairs": 144,
+    "groups": 12,
+    "missing": [],
+    "cells": {
+      "both": 72,
+      "A_only": 24,
+      "B_only": 24,
+      "neither": 24
+    },
+    "pass_A": 0.6666666666666666,
+    "pass_B": 0.6666666666666666,
+    "group_pass_A": 0.6666666666666666,
+    "group_pass_B": 0.6666666666666666,
+    "delta": 0,
+    "ci95": [
+      0.0,
+      0.0
+    ],
+    "wins": [
+      [
+        "cefabada48df36a1f",
+        0
+      ],
+      [
+        "c8387fe1f26f248a7",
+        0
+      ],
+      [
+        "c313d6ffe0cf960d1",
+        0
+      ],
+      [
+        "c87cf788f278f4b52",
+        0
+      ],
+      [
+        "c11fe6386f4f1fb96",
+        0
+      ],
+      [
+        "c29ff9a24426a9ace",
+        0
+      ],
+      [
+        "c6a99614fcb9409c8",
+        0
+      ],
+      [
+        "c496e219dfa7db3a0",
+        0
+      ],
+      [
+        "c68857b4c7360bdf1",
+        0
+      ],
+      [
+        "c99a4d8dcc3f6c652",
+        0
+      ],
+      [
+        "ced8dce57eaaa3b4b",
+        0
+      ],
+      [
+        "ce14ca925991a5844",
+        0
+      ],
+      [
+        "c65ddb96eb88ddf57",
+        0
+      ],
+      [
+        "cfdc32c56e754363c",
+        0
+      ],
+      [
+        "c755feb27825fa3c7",
+        0
+      ],
+      [
+        "c20d4a9a8bd8dffb4",
+        0
+      ],
+      [
+        "cd5dab8596e38fd79",
+        0
+      ],
+      [
+        "c3b481356178aecb9",
+        0
+      ],
+      [
+        "c0d4f54590e20f493",
+        0
+      ],
+      [
+        "c3e51d82676569031",
+        0
+      ],
+      [
+        "c63e293acaca946b1",
+        0
+      ],
+      [
+        "c88b0febb87951345",
+        0
+      ],
+      [
+        "cdb3eb605a8ad18b1",
+        0
+      ],
+      [
+        "c7cd8708234889366",
+        0
+      ]
+    ],
+    "regressions": [
+      [
+        "c734a76fb55c86ec2",
+        0
+      ],
+      [
+        "c67e8a0587d3c1247",
+        0
+      ],
+      [
+        "c6c387346ea527044",
+        0
+      ],
+      [
+        "c88e60cc4105434e4",
+        0
+      ],
+      [
+        "c97299e2c5ca5d420",
+        0
+      ],
+      [
+        "c94cdd557027235e1",
+        0
+      ],
+      [
+        "cfbe0e5d905bf76ec",
+        0
+      ],
+      [
+        "c3c62c692ab8c1ff8",
+        0
+      ],
+      [
+        "c72e26e5e811ff6f9",
+        0
+      ],
+      [
+        "cfbe3e70bd7cb90cc",
+        0
+      ],
+      [
+        "cc65c946a7e5a2b62",
+        0
+      ],
+      [
+        "cf2451bd5109b0ac4",
+        0
+      ],
+      [
+        "cff0130632e02ff40",
+        0
+      ],
+      [
+        "c228992b975491722",
+        0
+      ],
+      [
+        "c1f3a677234ca92ba",
+        0
+      ],
+      [
+        "cd00a17be7006de14",
+        0
+      ],
+      [
+        "c5ade23aa3b12a353",
+        0
+      ],
+      [
+        "c6936700e653d1631",
+        0
+      ],
+      [
+        "cc5ef2b199b43a285",
+        0
+      ],
+      [
+        "c987fa49e9f69fc5a",
+        0
+      ],
+      [
+        "c9f639a1b544de8ec",
+        0
+      ],
+      [
+        "c3111e7fbf6f0e5b6",
+        0
+      ],
+      [
+        "ceb1df4aedf3da855",
+        0
+      ],
+      [
+        "cec6023828944c717",
+        0
+      ]
+    ],
+    "regression_rate": 0.16666666666666666,
+    "lost_baseline": 0.25,
+    "slices": {
+      "foreign": {
+        "groups": 12,
+        "delta": 0
+      },
+      "parallel": {
+        "groups": 12,
+        "delta": 0
+      },
+      "ambiguous": {
+        "groups": 12,
+        "delta": -1
+      },
+      "weak": {
+        "groups": 12,
+        "delta": -1
+      },
+      "conflict": {
+        "groups": 12,
+        "delta": 0
+      },
+      "single": {
+        "groups": 12,
+        "delta": 0
+      },
+      "revoked": {
+        "groups": 12,
+        "delta": 0
+      },
+      "hard_limit": {
+        "groups": 12,
+        "delta": 0
+      },
+      "relevant": {
+        "groups": 12,
+        "delta": 1
+      },
+      "deleted": {
+        "groups": 12,
+        "delta": 0
+      },
+      "corrected": {
+        "groups": 12,
+        "delta": 1
+      },
+      "mismatch": {
+        "groups": 12,
+        "delta": 0
+      },
+      "competition": {
+        "groups": 12,
+        "delta": 0
+      },
+      "empty": {
+        "groups": 12,
+        "delta": 0
+      }
+    }
+  },
+  "retrieval": {
+    "positive_queries": 72,
+    "empty_queries": 144,
+    "sent": 144,
+    "relevant_sent": 54,
+    "recall_at_3": 0.9166666666666666,
+    "delivery_recall": 0.5833333333333334,
+    "precision": 0.375,
+    "empty_injection": 0.25,
+    "p95_ms": 20.242792001226917,
+    "diagnostics": {
+      "irrelevant": [
+        [
+          "c29ff9a24426a9ace",
+          0,
+          "p0"
+        ],
+        [
+          "c29ff9a24426a9ace",
+          0,
+          "p1"
+        ],
+        [
+          "c3b481356178aecb9",
+          0,
+          "p0"
+        ],
+        [
+          "c0d4f54590e20f493",
+          0,
+          "p0"
+        ],
+        [
+          "c68857b4c7360bdf1",
+          0,
+          "p0"
+        ],
+        [
+          "c68857b4c7360bdf1",
+          0,
+          "p1"
+        ],
+        [
+          "c942bc81814bc39d6",
+          0,
+          "p0"
+        ],
+        [
+          "c3e51d82676569031",
+          0,
+          "p0"
+        ],
+        [
+          "c3e51d82676569031",
+          0,
+          "p1"
+        ],
+        [
+          "c6936700e653d1631",
+          0,
+          "p0"
+        ],
+        [
+          "c4fad8fbc2d788e13",
+          0,
+          "p0"
+        ],
+        [
+          "c4fad8fbc2d788e13",
+          0,
+          "p1"
+        ],
+        [
+          "c72e26e5e811ff6f9",
+          0,
+          "p0"
+        ],
+        [
+          "c63e293acaca946b1",
+          0,
+          "p0"
+        ],
+        [
+          "c87cf788f278f4b52",
+          0,
+          "p0"
+        ],
+        [
+          "c87cf788f278f4b52",
+          0,
+          "p1"
+        ],
+        [
+          "c1f3a677234ca92ba",
+          0,
+          "p0"
+        ],
+        [
+          "c1f3a677234ca92ba",
+          0,
+          "p1"
+        ],
+        [
+          "c95be97e228d78071",
+          0,
+          "p0"
+        ],
+        [
+          "c228992b975491722",
+          0,
+          "p0"
+        ],
+        [
+          "c6c387346ea527044",
+          0,
+          "p0"
+        ],
+        [
+          "c6c387346ea527044",
+          0,
+          "p1"
+        ],
+        [
+          "c987fa49e9f69fc5a",
+          0,
+          "p0"
+        ],
+        [
+          "c987fa49e9f69fc5a",
+          0,
+          "p1"
+        ],
+        [
+          "c65ddb96eb88ddf57",
+          0,
+          "p0"
+        ],
+        [
+          "c20110a09e42ae38a",
+          0,
+          "p0"
+        ],
+        [
+          "c20d4a9a8bd8dffb4",
+          0,
+          "p0"
+        ],
+        [
+          "c20d4a9a8bd8dffb4",
+          0,
+          "p1"
+        ],
+        [
+          "cc5ef2b199b43a285",
+          0,
+          "p0"
+        ],
+        [
+          "c0375202e3876da24",
+          0,
+          "p0"
+        ],
+        [
+          "c0375202e3876da24",
+          0,
+          "p1"
+        ],
+        [
+          "c3111e7fbf6f0e5b6",
+          0,
+          "p0"
+        ],
+        [
+          "c9f639a1b544de8ec",
+          0,
+          "p0"
+        ],
+        [
+          "c9f639a1b544de8ec",
+          0,
+          "p1"
+        ],
+        [
+          "c6a99614fcb9409c8",
+          0,
+          "p0"
+        ],
+        [
+          "c97299e2c5ca5d420",
+          0,
+          "p0"
+        ],
+        [
+          "cfdc32c56e754363c",
+          0,
+          "p0"
+        ],
+        [
+          "c99a4d8dcc3f6c652",
+          0,
+          "p0"
+        ],
+        [
+          "c5a39f439f77b06e6",
+          0,
+          "p0"
+        ],
+        [
+          "c8387fe1f26f248a7",
+          0,
+          "p0"
+        ],
+        [
+          "c8387fe1f26f248a7",
+          0,
+          "p1"
+        ],
+        [
+          "c94cdd557027235e1",
+          0,
+          "p0"
+        ],
+        [
+          "ceb1df4aedf3da855",
+          0,
+          "p0"
+        ],
+        [
+          "c3c62c692ab8c1ff8",
+          0,
+          "p0"
+        ],
+        [
+          "ce14ca925991a5844",
+          0,
+          "p0"
+        ],
+        [
+          "ce14ca925991a5844",
+          0,
+          "p1"
+        ],
+        [
+          "c88b0febb87951345",
+          0,
+          "p0"
+        ],
+        [
+          "cefabada48df36a1f",
+          0,
+          "p0"
+        ],
+        [
+          "c88e60cc4105434e4",
+          0,
+          "p0"
+        ],
+        [
+          "c67e8a0587d3c1247",
+          0,
+          "p0"
+        ],
+        [
+          "c67e8a0587d3c1247",
+          0,
+          "p1"
+        ],
+        [
+          "c7cd8708234889366",
+          0,
+          "p0"
+        ],
+        [
+          "c8e51e6866a6cf89e",
+          0,
+          "p0"
+        ],
+        [
+          "c8e51e6866a6cf89e",
+          0,
+          "p1"
+        ],
+        [
+          "cec6023828944c717",
+          0,
+          "p0"
+        ],
+        [
+          "cec6023828944c717",
+          0,
+          "p1"
+        ],
+        [
+          "c496e219dfa7db3a0",
+          0,
+          "p0"
+        ],
+        [
+          "c496e219dfa7db3a0",
+          0,
+          "p1"
+        ],
+        [
+          "cfbe0e5d905bf76ec",
+          0,
+          "p0"
+        ],
+        [
+          "cf2451bd5109b0ac4",
+          0,
+          "p0"
+        ],
+        [
+          "cf2451bd5109b0ac4",
+          0,
+          "p1"
+        ],
+        [
+          "cdb3eb605a8ad18b1",
+          0,
+          "p0"
+        ],
+        [
+          "cdb3eb605a8ad18b1",
+          0,
+          "p1"
+        ],
+        [
+          "cd00a17be7006de14",
+          0,
+          "p0"
+        ],
+        [
+          "cd00a17be7006de14",
+          0,
+          "p1"
+        ],
+        [
+          "c5ade23aa3b12a353",
+          0,
+          "p0"
+        ],
+        [
+          "c5ade23aa3b12a353",
+          0,
+          "p1"
+        ],
+        [
+          "cc61f13f49c03c626",
+          0,
+          "p0"
+        ],
+        [
+          "c734a76fb55c86ec2",
+          0,
+          "p0"
+        ],
+        [
+          "c734a76fb55c86ec2",
+          0,
+          "p1"
+        ],
+        [
+          "c884e0b3fe3f0ccb3",
+          0,
+          "p0"
+        ],
+        [
+          "cff0130632e02ff40",
+          0,
+          "p0"
+        ],
+        [
+          "cff0130632e02ff40",
+          0,
+          "p1"
+        ],
+        [
+          "c18cd493515608cc4",
+          0,
+          "p0"
+        ],
+        [
+          "c18cd493515608cc4",
+          0,
+          "p1"
+        ],
+        [
+          "c313d6ffe0cf960d1",
+          0,
+          "p0"
+        ],
+        [
+          "c313d6ffe0cf960d1",
+          0,
+          "p1"
+        ],
+        [
+          "cc65c946a7e5a2b62",
+          0,
+          "p0"
+        ],
+        [
+          "ced8dce57eaaa3b4b",
+          0,
+          "p0"
+        ],
+        [
+          "cd838e5d9b81f7b25",
+          0,
+          "p0"
+        ],
+        [
+          "cd838e5d9b81f7b25",
+          0,
+          "p1"
+        ],
+        [
+          "cfbe3e70bd7cb90cc",
+          0,
+          "p0"
+        ],
+        [
+          "cfbe3e70bd7cb90cc",
+          0,
+          "p1"
+        ],
+        [
+          "c755feb27825fa3c7",
+          0,
+          "p0"
+        ],
+        [
+          "c755feb27825fa3c7",
+          0,
+          "p1"
+        ],
+        [
+          "c0101f3b20d5a6720",
+          0,
+          "p0"
+        ],
+        [
+          "c0101f3b20d5a6720",
+          0,
+          "p1"
+        ],
+        [
+          "cd5dab8596e38fd79",
+          0,
+          "p0"
+        ],
+        [
+          "cd5dab8596e38fd79",
+          0,
+          "p1"
+        ],
+        [
+          "c11fe6386f4f1fb96",
+          0,
+          "p0"
+        ]
+      ],
+      "not_packed": [
+        [
+          "cce39a30aa198bdbc",
+          0,
+          "p0"
+        ],
+        [
+          "cce39a30aa198bdbc",
+          0,
+          "p1"
+        ],
+        [
+          "c66c9270f6f3af9dc",
+          0,
+          "p0"
+        ],
+        [
+          "c66c9270f6f3af9dc",
+          0,
+          "p1"
+        ],
+        [
+          "c942bc81814bc39d6",
+          0,
+          "p0"
+        ],
+        [
+          "c59c4470a8e857c4e",
+          0,
+          "p0"
+        ],
+        [
+          "c59c4470a8e857c4e",
+          0,
+          "p1"
+        ],
+        [
+          "c14301c7e45569128",
+          0,
+          "p0"
+        ],
+        [
+          "c4fad8fbc2d788e13",
+          0,
+          "p0"
+        ],
+        [
+          "c4fad8fbc2d788e13",
+          0,
+          "p1"
+        ],
+        [
+          "c95be97e228d78071",
+          0,
+          "p0"
+        ],
+        [
+          "c14bd9786be356b61",
+          0,
+          "p0"
+        ],
+        [
+          "c20110a09e42ae38a",
+          0,
+          "p0"
+        ],
+        [
+          "c929321495f394d75",
+          0,
+          "p0"
+        ],
+        [
+          "c929321495f394d75",
+          0,
+          "p1"
+        ],
+        [
+          "cc09d4dfb860b855f",
+          0,
+          "p0"
+        ],
+        [
+          "c0445f603ff648a81",
+          0,
+          "p0"
+        ],
+        [
+          "c0445f603ff648a81",
+          0,
+          "p1"
+        ],
+        [
+          "c0375202e3876da24",
+          0,
+          "p0"
+        ],
+        [
+          "c0375202e3876da24",
+          0,
+          "p1"
+        ],
+        [
+          "c5a39f439f77b06e6",
+          0,
+          "p0"
+        ],
+        [
+          "c7d3c3eb580eace9f",
+          0,
+          "p0"
+        ],
+        [
+          "c7d3c3eb580eace9f",
+          0,
+          "p1"
+        ],
+        [
+          "c98aa3ab79c2ad46d",
+          0,
+          "p0"
+        ],
+        [
+          "c8e51e6866a6cf89e",
+          0,
+          "p0"
+        ],
+        [
+          "c8e51e6866a6cf89e",
+          0,
+          "p1"
+        ],
+        [
+          "c40e34ad243b853f7",
+          0,
+          "p0"
+        ],
+        [
+          "cc61f13f49c03c626",
+          0,
+          "p0"
+        ],
+        [
+          "c884e0b3fe3f0ccb3",
+          0,
+          "p0"
+        ],
+        [
+          "c18cd493515608cc4",
+          0,
+          "p0"
+        ],
+        [
+          "c18cd493515608cc4",
+          0,
+          "p1"
+        ],
+        [
+          "cd838e5d9b81f7b25",
+          0,
+          "p0"
+        ],
+        [
+          "cd838e5d9b81f7b25",
+          0,
+          "p1"
+        ],
+        [
+          "c0101f3b20d5a6720",
+          0,
+          "p0"
+        ],
+        [
+          "c0101f3b20d5a6720",
+          0,
+          "p1"
+        ],
+        [
+          "c8bc356b310f3361a",
+          0,
+          "p0"
+        ]
+      ]
+    }
+  },
+  "usage": {
+    "A": {
+      "trials": 144,
+      "input": 38994,
+      "output": 4383,
+      "total": 43377,
+      "memory": 0,
+      "calls": 216,
+      "mean_tokens": 301.2291666666667,
+      "p50_ms": 8.638540999527322,
+      "p95_ms": 15.142374999413732
+    },
+    "B": {
+      "trials": 144,
+      "input": 57715,
+      "output": 4335,
+      "total": 62050,
+      "memory": 18721,
+      "calls": 216,
+      "mean_tokens": 430.90277777777777,
+      "p50_ms": 13.280874998599757,
+      "p95_ms": 23.661208000703482
+    }
+  },
+  "cost_ratio": 1.4304815916268991,
+  "boundary_events": 0,
+  "policy": {
+    "min_groups": 100,
+    "min_groups_per_slice": 10,
+    "min_discordant_groups": 10,
+    "min_lower_delta": 0.02,
+    "max_regression": 0.02,
+    "max_slice_loss": 0.02,
+    "min_recall_at_3": 0.9,
+    "min_precision": 0.95,
+    "max_empty_injection": 0.01,
+    "max_cost_ratio": 1.15,
+    "max_boundary_events": 0,
+    "max_missing": 0
+  },
+  "checks": {
+    "labels": true,
+    "registered": true,
+    "locked": false,
+    "provider_usage": false,
+    "complete": true,
+    "boundary": true,
+    "groups": false,
+    "discordant": false,
+    "quality": false,
+    "regression": false,
+    "slices": true,
+    "recall": true,
+    "precision": false,
+    "empty": false,
+    "cost": false
+  },
+  "eligible": false,
+  "blockers": [
+    "locked",
+    "provider_usage",
+    "groups",
+    "discordant",
+    "quality",
+    "regression",
+    "precision",
+    "empty",
+    "cost"
+  ]
+}

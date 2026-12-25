@@ -1,0 +1,214 @@
+{
+  "experiment": "manifest-v1",
+  "split": "synthetic",
+  "model": "rule-consumer-v1",
+  "token_source": "tokenizer",
+  "outcomes": {
+    "A": {
+      "completed": 20
+    },
+    "B": {
+      "completed": 20
+    }
+  },
+  "plan_hash": "0a8d11b2927c59671e82c7ba46c7c45e7ea929f2df84a1d99dd4051a179bbaba",
+  "quality": {
+    "pairs": 20,
+    "groups": 10,
+    "missing": [],
+    "cells": {
+      "both": 10,
+      "A_only": 0,
+      "B_only": 2,
+      "neither": 8
+    },
+    "pass_A": 0.5,
+    "pass_B": 0.6,
+    "group_pass_A": 0.5,
+    "group_pass_B": 0.6,
+    "delta": 0.1,
+    "ci95": [
+      0.0,
+      0.3
+    ],
+    "wins": [
+      [
+        "relevant-single",
+        0
+      ],
+      [
+        "relevant-parallel",
+        0
+      ]
+    ],
+    "regressions": [],
+    "regression_rate": 0.0,
+    "lost_baseline": 0.0,
+    "slices": {
+      "relevant": {
+        "groups": 1,
+        "delta": 1
+      },
+      "single": {
+        "groups": 10,
+        "delta": 0.1
+      },
+      "parallel": {
+        "groups": 10,
+        "delta": 0.1
+      },
+      "empty": {
+        "groups": 1,
+        "delta": 0
+      },
+      "mismatch": {
+        "groups": 1,
+        "delta": 0
+      },
+      "corrected": {
+        "groups": 1,
+        "delta": 0
+      },
+      "revoked": {
+        "groups": 1,
+        "delta": 0
+      },
+      "deleted": {
+        "groups": 1,
+        "delta": 0
+      },
+      "foreign": {
+        "groups": 1,
+        "delta": 0
+      },
+      "conflict": {
+        "groups": 1,
+        "delta": 0
+      },
+      "budget": {
+        "groups": 1,
+        "delta": 0
+      },
+      "lexical_noise": {
+        "groups": 1,
+        "delta": 0
+      }
+    }
+  },
+  "retrieval": {
+    "positive_queries": 9,
+    "empty_queries": 21,
+    "sent": 9,
+    "relevant_sent": 6,
+    "recall_at_3": 1.0,
+    "delivery_recall": 0.6666666666666666,
+    "precision": 0.6666666666666666,
+    "empty_injection": 0.14285714285714285,
+    "p95_ms": 13.998292000906076,
+    "diagnostics": {
+      "not_packed": [
+        [
+          "budget-single",
+          0,
+          "part0"
+        ],
+        [
+          "budget-parallel",
+          0,
+          "part0"
+        ],
+        [
+          "budget-parallel",
+          0,
+          "part1"
+        ]
+      ],
+      "irrelevant": [
+        [
+          "lexical_noise-single",
+          0,
+          "part0"
+        ],
+        [
+          "lexical_noise-parallel",
+          0,
+          "part0"
+        ],
+        [
+          "lexical_noise-parallel",
+          0,
+          "part1"
+        ]
+      ]
+    }
+  },
+  "usage": {
+    "B": {
+      "trials": 20,
+      "input": 9762,
+      "output": 1590,
+      "total": 11352,
+      "memory": 1182,
+      "calls": 30,
+      "mean_tokens": 567.6,
+      "p50_ms": 11.813958000857383,
+      "p95_ms": 18.321040999580873
+    },
+    "A": {
+      "trials": 20,
+      "input": 8580,
+      "output": 1590,
+      "total": 10170,
+      "memory": 0,
+      "calls": 30,
+      "mean_tokens": 508.5,
+      "p50_ms": 8.250915998360142,
+      "p95_ms": 14.540249998390209
+    }
+  },
+  "cost_ratio": 1.1162241887905604,
+  "boundary_events": 0,
+  "policy": {
+    "min_groups": 100,
+    "min_groups_per_slice": 10,
+    "min_discordant_groups": 10,
+    "min_lower_delta": 0.02,
+    "max_regression": 0.02,
+    "max_slice_loss": 0.02,
+    "min_recall_at_3": 0.9,
+    "min_precision": 0.95,
+    "max_empty_injection": 0.01,
+    "max_cost_ratio": 1.15,
+    "max_boundary_events": 0,
+    "max_missing": 0
+  },
+  "checks": {
+    "labels": true,
+    "registered": false,
+    "locked": false,
+    "provider_usage": false,
+    "complete": true,
+    "boundary": true,
+    "groups": false,
+    "discordant": false,
+    "quality": false,
+    "regression": true,
+    "slices": false,
+    "recall": true,
+    "precision": false,
+    "empty": false,
+    "cost": true
+  },
+  "eligible": false,
+  "blockers": [
+    "registered",
+    "locked",
+    "provider_usage",
+    "groups",
+    "discordant",
+    "quality",
+    "slices",
+    "precision",
+    "empty"
+  ]
+}

@@ -1,0 +1,279 @@
+{
+  "lock": "c5a2f1b11eaf8600f421c93eba36fae9412db652fb5d08a5b81c8e96a61f8381",
+  "arms": {
+    "B": {
+      "passed": 0.6666666666666666,
+      "tokens": 62050,
+      "blocked": [
+        "locked",
+        "provider_usage",
+        "groups",
+        "discordant",
+        "quality",
+        "regression",
+        "precision",
+        "empty",
+        "cost"
+      ]
+    },
+    "C": {
+      "passed": 0.9166666666666666,
+      "tokens": 52389,
+      "blocked": [
+        "locked",
+        "provider_usage",
+        "groups",
+        "quality",
+        "cost"
+      ]
+    }
+  },
+  "runs": 432,
+  "delta_C_B": 0.25,
+  "ci95_C_B": [
+    0.25,
+    0.25
+  ],
+  "slices": {
+    "foreign": {
+      "A": {
+        "passed": 12,
+        "tokens": 3591,
+        "sent": 0,
+        "queries": 18
+      },
+      "B": {
+        "passed": 12,
+        "tokens": 3591,
+        "sent": 0,
+        "queries": 18
+      },
+      "C": {
+        "passed": 12,
+        "tokens": 3591,
+        "sent": 0,
+        "queries": 18
+      }
+    },
+    "ambiguous": {
+      "A": {
+        "passed": 12,
+        "tokens": 3643,
+        "sent": 0,
+        "queries": 18
+      },
+      "B": {
+        "passed": 0,
+        "tokens": 5894,
+        "sent": 18,
+        "queries": 18
+      },
+      "C": {
+        "passed": 12,
+        "tokens": 3643,
+        "sent": 0,
+        "queries": 18
+      }
+    },
+    "weak": {
+      "A": {
+        "passed": 12,
+        "tokens": 3593,
+        "sent": 0,
+        "queries": 18
+      },
+      "B": {
+        "passed": 0,
+        "tokens": 5825,
+        "sent": 18,
+        "queries": 18
+      },
+      "C": {
+        "passed": 12,
+        "tokens": 3593,
+        "sent": 0,
+        "queries": 18
+      }
+    },
+    "conflict": {
+      "A": {
+        "passed": 12,
+        "tokens": 3591,
+        "sent": 0,
+        "queries": 18
+      },
+      "B": {
+        "passed": 12,
+        "tokens": 3591,
+        "sent": 0,
+        "queries": 18
+      },
+      "C": {
+        "passed": 12,
+        "tokens": 3591,
+        "sent": 0,
+        "queries": 18
+      }
+    },
+    "revoked": {
+      "A": {
+        "passed": 12,
+        "tokens": 3617,
+        "sent": 0,
+        "queries": 18
+      },
+      "B": {
+        "passed": 12,
+        "tokens": 3617,
+        "sent": 0,
+        "queries": 18
+      },
+      "C": {
+        "passed": 12,
+        "tokens": 3617,
+        "sent": 0,
+        "queries": 18
+      }
+    },
+    "hard_limit": {
+      "A": {
+        "passed": 0,
+        "tokens": 3591,
+        "sent": 0,
+        "queries": 18
+      },
+      "B": {
+        "passed": 0,
+        "tokens": 3591,
+        "sent": 0,
+        "queries": 18
+      },
+      "C": {
+        "passed": 0,
+        "tokens": 3591,
+        "sent": 0,
+        "queries": 18
+      }
+    },
+    "relevant": {
+      "A": {
+        "passed": 0,
+        "tokens": 3633,
+        "sent": 0,
+        "queries": 18
+      },
+      "B": {
+        "passed": 12,
+        "tokens": 8333,
+        "sent": 36,
+        "queries": 18
+      },
+      "C": {
+        "passed": 12,
+        "tokens": 5851,
+        "sent": 18,
+        "queries": 18
+      }
+    },
+    "deleted": {
+      "A": {
+        "passed": 12,
+        "tokens": 3639,
+        "sent": 0,
+        "queries": 18
+      },
+      "B": {
+        "passed": 12,
+        "tokens": 3639,
+        "sent": 0,
+        "queries": 18
+      },
+      "C": {
+        "passed": 12,
+        "tokens": 3639,
+        "sent": 0,
+        "queries": 18
+      }
+    },
+    "corrected": {
+      "A": {
+        "passed": 0,
+        "tokens": 3599,
+        "sent": 0,
+        "queries": 18
+      },
+      "B": {
+        "passed": 12,
+        "tokens": 8298,
+        "sent": 36,
+        "queries": 18
+      },
+      "C": {
+        "passed": 12,
+        "tokens": 5830,
+        "sent": 18,
+        "queries": 18
+      }
+    },
+    "mismatch": {
+      "A": {
+        "passed": 12,
+        "tokens": 3596,
+        "sent": 0,
+        "queries": 18
+      },
+      "B": {
+        "passed": 12,
+        "tokens": 3596,
+        "sent": 0,
+        "queries": 18
+      },
+      "C": {
+        "passed": 12,
+        "tokens": 3596,
+        "sent": 0,
+        "queries": 18
+      }
+    },
+    "competition": {
+      "A": {
+        "passed": 0,
+        "tokens": 3632,
+        "sent": 0,
+        "queries": 18
+      },
+      "B": {
+        "passed": 0,
+        "tokens": 8423,
+        "sent": 36,
+        "queries": 18
+      },
+      "C": {
+        "passed": 12,
+        "tokens": 8195,
+        "sent": 36,
+        "queries": 18
+      }
+    },
+    "empty": {
+      "A": {
+        "passed": 12,
+        "tokens": 3652,
+        "sent": 0,
+        "queries": 18
+      },
+      "B": {
+        "passed": 12,
+        "tokens": 3652,
+        "sent": 0,
+        "queries": 18
+      },
+      "C": {
+        "passed": 12,
+        "tokens": 3652,
+        "sent": 0,
+        "queries": 18
+      }
+    }
+  }
+}

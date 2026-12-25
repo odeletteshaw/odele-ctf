@@ -1,0 +1,1 @@
+{"authorization":{"provider_enabled":false,"real_calls":0,"real_cost_nano":0,"real_tokens":0},"simulation":{"currency":"USD","expires":1798028742,"input_nano":1000,"max_calls":1206,"max_error_bps":100,"max_nano":12000000000,"max_tokens":6000000,"min_pairs":100,"output_nano":2000,"window_seconds":60}}

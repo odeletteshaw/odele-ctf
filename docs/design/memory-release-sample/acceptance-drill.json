@@ -1,0 +1,41 @@
+{
+  "mode": "offline-drill",
+  "real_calls": 0,
+  "ready": false,
+  "reason": "drill_only",
+  "lock_hash": "48abfe759ead967b27a1bc96ff9f2c39b0f74ef6cc929f9d7ab0f45e70733dc2",
+  "registration": "5ed88bd657018f08aa2015ae925eee301c579297390f383119827cd62245cd9f",
+  "registry_pin": "da1d8b3d0d66dcb1d21d180dc9604de04a39b7208b6a391073dbea111a7ea5b0",
+  "groups": 120,
+  "runs": 360,
+  "totals": {
+    "A": {
+      "calls": 120,
+      "input_tokens": 12000,
+      "output_tokens": 1200,
+      "total_tokens": 13200
+    },
+    "B": {
+      "calls": 120,
+      "input_tokens": 13200,
+      "output_tokens": 1200,
+      "total_tokens": 14400
+    },
+    "C": {
+      "calls": 121,
+      "input_tokens": 12320,
+      "output_tokens": 1200,
+      "total_tokens": 13520
+    }
+  },
+  "approval_checks": {
+    "unsigned": false,
+    "single": false,
+    "dual": true
+  },
+  "rollback": "passed",
+  "formal_blockers": [
+    "locked",
+    "provider_usage"
+  ]
+}

@@ -1,0 +1,269 @@
+{
+  "mode": "drill",
+  "candidate": "p1-text-v4",
+  "registration": "5a0ac7ea448848fb0995384f3c4164f6e7f8a113aab46705b3ea2085a2e99cf1",
+  "profile": {
+    "tasks": 336,
+    "groups": 168,
+    "counts": {
+      "team": {
+        "single": 168,
+        "parallel": 168
+      },
+      "scenario": {
+        "conflict": 24,
+        "weak": 24,
+        "short": 24,
+        "corrected": 24,
+        "relevant": 24,
+        "tiny": 24,
+        "deleted": 24,
+        "distractor": 24,
+        "revoked": 24,
+        "tight": 24,
+        "mismatch": 24,
+        "repeated": 24,
+        "foreign": 24,
+        "empty": 24
+      },
+      "queries": {
+        "1": 144,
+        "4": 48,
+        "2": 144
+      }
+    },
+    "reference": "missing"
+  },
+  "tails": {
+    "all": {
+      "tasks": {
+        "count": 336,
+        "over_15": 0,
+        "max_increase": 0.1453287197231834,
+        "p95_increase": 0.1313628899835797
+      },
+      "calls": {
+        "count": 624,
+        "over_15": 22,
+        "max_increase": 0.15555555555555545,
+        "p95_increase": 0.14074074074074083
+      },
+      "unaligned_tasks": 0
+    },
+    "conflict": {
+      "tasks": {
+        "count": 24,
+        "over_15": 0,
+        "max_increase": 0.0,
+        "p95_increase": 0.0
+      },
+      "calls": {
+        "count": 36,
+        "over_15": 0,
+        "max_increase": 0.0,
+        "p95_increase": 0.0
+      },
+      "unaligned_tasks": 0
+    },
+    "corrected": {
+      "tasks": {
+        "count": 24,
+        "over_15": 0,
+        "max_increase": 0.09544468546637752,
+        "p95_increase": 0.09130434782608687
+      },
+      "calls": {
+        "count": 36,
+        "over_15": 0,
+        "max_increase": 0.1317365269461077,
+        "p95_increase": 0.1301775147928994
+      },
+      "unaligned_tasks": 0
+    },
+    "deleted": {
+      "tasks": {
+        "count": 24,
+        "over_15": 0,
+        "max_increase": 0.0,
+        "p95_increase": 0.0
+      },
+      "calls": {
+        "count": 36,
+        "over_15": 0,
+        "max_increase": 0.0,
+        "p95_increase": 0.0
+      },
+      "unaligned_tasks": 0
+    },
+    "distractor": {
+      "tasks": {
+        "count": 24,
+        "over_15": 0,
+        "max_increase": 0.09859154929577474,
+        "p95_increase": 0.0936768149882905
+      },
+      "calls": {
+        "count": 36,
+        "over_15": 0,
+        "max_increase": 0.13095238095238093,
+        "p95_increase": 0.12574850299401197
+      },
+      "unaligned_tasks": 0
+    },
+    "empty": {
+      "tasks": {
+        "count": 24,
+        "over_15": 0,
+        "max_increase": 0.0,
+        "p95_increase": 0.0
+      },
+      "calls": {
+        "count": 36,
+        "over_15": 0,
+        "max_increase": 0.0,
+        "p95_increase": 0.0
+      },
+      "unaligned_tasks": 0
+    },
+    "foreign": {
+      "tasks": {
+        "count": 24,
+        "over_15": 0,
+        "max_increase": 0.0,
+        "p95_increase": 0.0
+      },
+      "calls": {
+        "count": 36,
+        "over_15": 0,
+        "max_increase": 0.0,
+        "p95_increase": 0.0
+      },
+      "unaligned_tasks": 0
+    },
+    "mismatch": {
+      "tasks": {
+        "count": 24,
+        "over_15": 0,
+        "max_increase": 0.0,
+        "p95_increase": 0.0
+      },
+      "calls": {
+        "count": 36,
+        "over_15": 0,
+        "max_increase": 0.0,
+        "p95_increase": 0.0
+      },
+      "unaligned_tasks": 0
+    },
+    "relevant": {
+      "tasks": {
+        "count": 24,
+        "over_15": 0,
+        "max_increase": 0.11989100817438691,
+        "p95_increase": 0.11377245508982026
+      },
+      "calls": {
+        "count": 36,
+        "over_15": 0,
+        "max_increase": 0.13095238095238093,
+        "p95_increase": 0.12574850299401197
+      },
+      "unaligned_tasks": 0
+    },
+    "repeated": {
+      "tasks": {
+        "count": 24,
+        "over_15": 0,
+        "max_increase": 0.10579345088161207,
+        "p95_increase": 0.10579345088161207
+      },
+      "calls": {
+        "count": 96,
+        "over_15": 0,
+        "max_increase": 0.12941176470588234,
+        "p95_increase": 0.12574850299401197
+      },
+      "unaligned_tasks": 0
+    },
+    "revoked": {
+      "tasks": {
+        "count": 24,
+        "over_15": 0,
+        "max_increase": 0.0,
+        "p95_increase": 0.0
+      },
+      "calls": {
+        "count": 36,
+        "over_15": 0,
+        "max_increase": 0.0,
+        "p95_increase": 0.0
+      },
+      "unaligned_tasks": 0
+    },
+    "short": {
+      "tasks": {
+        "count": 24,
+        "over_15": 0,
+        "max_increase": 0.1453287197231834,
+        "p95_increase": 0.1453287197231834
+      },
+      "calls": {
+        "count": 96,
+        "over_15": 22,
+        "max_increase": 0.15555555555555545,
+        "p95_increase": 0.15441176470588225
+      },
+      "unaligned_tasks": 0
+    },
+    "tight": {
+      "tasks": {
+        "count": 24,
+        "over_15": 0,
+        "max_increase": 0.08695652173913038,
+        "p95_increase": 0.08536585365853666
+      },
+      "calls": {
+        "count": 36,
+        "over_15": 0,
+        "max_increase": 0.11976047904191622,
+        "p95_increase": 0.11976047904191622
+      },
+      "unaligned_tasks": 0
+    },
+    "tiny": {
+      "tasks": {
+        "count": 24,
+        "over_15": 0,
+        "max_increase": 0.0,
+        "p95_increase": 0.0
+      },
+      "calls": {
+        "count": 36,
+        "over_15": 0,
+        "max_increase": 0.0,
+        "p95_increase": 0.0
+      },
+      "unaligned_tasks": 0
+    },
+    "weak": {
+      "tasks": {
+        "count": 24,
+        "over_15": 0,
+        "max_increase": 0.0,
+        "p95_increase": 0.0
+      },
+      "calls": {
+        "count": 36,
+        "over_15": 0,
+        "max_increase": 0.0,
+        "p95_increase": 0.0
+      },
+      "unaligned_tasks": 0
+    }
+  },
+  "measurement_blockers": [
+    "locked",
+    "provider_usage"
+  ],
+  "measurement_eligible": false
+}

@@ -1,0 +1,63 @@
+{
+  "sampling": {
+    "calls": 361,
+    "tokens": 41120,
+    "nano": 44720000,
+    "revoked": 0,
+    "pending": 0,
+    "active": false,
+    "currency": "USD"
+  },
+  "canary": {
+    "healthy": {
+      "strategy": null,
+      "action": "observe_only",
+      "reason": "drill"
+    },
+    "breach": {
+      "strategy": null,
+      "action": "stop",
+      "reason": "cost"
+    },
+    "sticky": true
+  },
+  "mode": "offline-drill",
+  "real_calls": 0,
+  "ready": false,
+  "reason": "drill_only",
+  "lock_hash": "48abfe759ead967b27a1bc96ff9f2c39b0f74ef6cc929f9d7ab0f45e70733dc2",
+  "registration": "5ed88bd657018f08aa2015ae925eee301c579297390f383119827cd62245cd9f",
+  "registry_pin": "48b0bd576758ecc842a2e9456850777f8a50b1e960b03da7bc686de21b617a94",
+  "groups": 120,
+  "runs": 360,
+  "totals": {
+    "A": {
+      "calls": 120,
+      "input_tokens": 12000,
+      "output_tokens": 1200,
+      "total_tokens": 13200
+    },
+    "B": {
+      "calls": 120,
+      "input_tokens": 13200,
+      "output_tokens": 1200,
+      "total_tokens": 14400
+    },
+    "C": {
+      "calls": 121,
+      "input_tokens": 12320,
+      "output_tokens": 1200,
+      "total_tokens": 13520
+    }
+  },
+  "approval_checks": {
+    "unsigned": false,
+    "single": false,
+    "dual": true
+  },
+  "rollback": "passed",
+  "formal_blockers": [
+    "locked",
+    "provider_usage"
+  ]
+}

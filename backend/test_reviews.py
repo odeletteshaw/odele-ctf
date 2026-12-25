@@ -16,7 +16,7 @@ class ReviewTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as root:
             path = Path(root) / "test.db"
             manager = Manager(path)
-            self.addCleanup(manager._db.close)
+            self.addCleanup(manager.close)
             controller = Controller(manager)
             s = Session({}, "example", "misc")
             manager.sessions.append(s)
@@ -33,8 +33,9 @@ class ReviewTest(unittest.TestCase):
             controller.guidance_session(s.id, "third")
             s.state.update(status="failed", done=True)
             controller.retry_session(s.id)
+            manager.close()
             restored = Manager(path)
-            self.addCleanup(restored._db.close)
+            self.addCleanup(restored.close)
             session = restored.sessions[0]
             reviews = session.state["reviews"]
             self.assertEqual([r["inputs"] for r in reviews],
@@ -73,7 +74,7 @@ class ReviewTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as root:
             path = Path(root) / "test.db"
             manager = Manager(path)
-            self.addCleanup(manager._db.close)
+            self.addCleanup(manager.close)
             controller = Controller(manager)
             s = Session({}, "example", "misc")
             manager.sessions.append(s)

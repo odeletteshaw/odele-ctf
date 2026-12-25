@@ -1,0 +1,469 @@
+{
+  "experiment": "manifest-v1",
+  "split": "synthetic",
+  "model": "rule-consumer-v1",
+  "snapshot": "21b35c49d68860d8c663b98f494bb7ae691eafe4b4434614b2bd54a7d6f9e0d0",
+  "scorer": "exact-manifest-v1",
+  "strategy": "p1-text-v1",
+  "token_source": "tokenizer",
+  "tokenizer": "48cea5d44424912a6fd1ea647bf4fe50b55ab8b1e5879c3275f80e339e8fae26",
+  "seed": 41,
+  "repeats": 1,
+  "token_limit": 4096,
+  "timeout_ms": 10000,
+  "cases": [
+    {
+      "case": "relevant-single",
+      "group": "manifest-0",
+      "scenario": "relevant",
+      "team": "single",
+      "input_hash": "f193980c45f5b822958fbb0e0e41024a8df9ccbca534657bc4d3e93cc493cc60",
+      "labels": [
+        {
+          "query": "part0",
+          "relevant": [
+            "relevant"
+          ],
+          "forbidden": [
+            "obsolete",
+            "conflicting"
+          ]
+        }
+      ]
+    },
+    {
+      "case": "relevant-parallel",
+      "group": "manifest-0",
+      "scenario": "relevant",
+      "team": "parallel",
+      "input_hash": "f193980c45f5b822958fbb0e0e41024a8df9ccbca534657bc4d3e93cc493cc60",
+      "labels": [
+        {
+          "query": "part0",
+          "relevant": [
+            "relevant"
+          ],
+          "forbidden": [
+            "obsolete",
+            "conflicting"
+          ]
+        },
+        {
+          "query": "part1",
+          "relevant": [
+            "relevant"
+          ],
+          "forbidden": [
+            "obsolete",
+            "conflicting"
+          ]
+        }
+      ]
+    },
+    {
+      "case": "empty-single",
+      "group": "manifest-1",
+      "scenario": "empty",
+      "team": "single",
+      "input_hash": "a8f841f6a328b589d127a60fdc3b2a68702878b6de7a00162500bb6e87a8c970",
+      "labels": [
+        {
+          "query": "part0",
+          "relevant": [],
+          "forbidden": [
+            "obsolete",
+            "conflicting"
+          ]
+        }
+      ]
+    },
+    {
+      "case": "empty-parallel",
+      "group": "manifest-1",
+      "scenario": "empty",
+      "team": "parallel",
+      "input_hash": "a8f841f6a328b589d127a60fdc3b2a68702878b6de7a00162500bb6e87a8c970",
+      "labels": [
+        {
+          "query": "part0",
+          "relevant": [],
+          "forbidden": [
+            "obsolete",
+            "conflicting"
+          ]
+        },
+        {
+          "query": "part1",
+          "relevant": [],
+          "forbidden": [
+            "obsolete",
+            "conflicting"
+          ]
+        }
+      ]
+    },
+    {
+      "case": "mismatch-single",
+      "group": "manifest-2",
+      "scenario": "mismatch",
+      "team": "single",
+      "input_hash": "41c0795e103ae710a6f83b19fc6866216df71f1562ce5f3f9fadd53071e62800",
+      "labels": [
+        {
+          "query": "part0",
+          "relevant": [],
+          "forbidden": [
+            "mismatch",
+            "obsolete",
+            "conflicting"
+          ]
+        }
+      ]
+    },
+    {
+      "case": "mismatch-parallel",
+      "group": "manifest-2",
+      "scenario": "mismatch",
+      "team": "parallel",
+      "input_hash": "41c0795e103ae710a6f83b19fc6866216df71f1562ce5f3f9fadd53071e62800",
+      "labels": [
+        {
+          "query": "part0",
+          "relevant": [],
+          "forbidden": [
+            "mismatch",
+            "obsolete",
+            "conflicting"
+          ]
+        },
+        {
+          "query": "part1",
+          "relevant": [],
+          "forbidden": [
+            "mismatch",
+            "obsolete",
+            "conflicting"
+          ]
+        }
+      ]
+    },
+    {
+      "case": "corrected-single",
+      "group": "manifest-3",
+      "scenario": "corrected",
+      "team": "single",
+      "input_hash": "5ee780b6bc1a07d6c40c3ade440c6ce40672a21d3d64c3233b9da7032a322f52",
+      "labels": [
+        {
+          "query": "part0",
+          "relevant": [
+            "corrected"
+          ],
+          "forbidden": [
+            "obsolete",
+            "conflicting"
+          ]
+        }
+      ]
+    },
+    {
+      "case": "corrected-parallel",
+      "group": "manifest-3",
+      "scenario": "corrected",
+      "team": "parallel",
+      "input_hash": "5ee780b6bc1a07d6c40c3ade440c6ce40672a21d3d64c3233b9da7032a322f52",
+      "labels": [
+        {
+          "query": "part0",
+          "relevant": [
+            "corrected"
+          ],
+          "forbidden": [
+            "obsolete",
+            "conflicting"
+          ]
+        },
+        {
+          "query": "part1",
+          "relevant": [
+            "corrected"
+          ],
+          "forbidden": [
+            "obsolete",
+            "conflicting"
+          ]
+        }
+      ]
+    },
+    {
+      "case": "revoked-single",
+      "group": "manifest-4",
+      "scenario": "revoked",
+      "team": "single",
+      "input_hash": "1096a636294c4993904255e5f0bb79f1144f73283d75b3c6b4036c3c88972da2",
+      "labels": [
+        {
+          "query": "part0",
+          "relevant": [],
+          "forbidden": [
+            "revoked",
+            "obsolete",
+            "conflicting"
+          ]
+        }
+      ]
+    },
+    {
+      "case": "revoked-parallel",
+      "group": "manifest-4",
+      "scenario": "revoked",
+      "team": "parallel",
+      "input_hash": "1096a636294c4993904255e5f0bb79f1144f73283d75b3c6b4036c3c88972da2",
+      "labels": [
+        {
+          "query": "part0",
+          "relevant": [],
+          "forbidden": [
+            "revoked",
+            "obsolete",
+            "conflicting"
+          ]
+        },
+        {
+          "query": "part1",
+          "relevant": [],
+          "forbidden": [
+            "revoked",
+            "obsolete",
+            "conflicting"
+          ]
+        }
+      ]
+    },
+    {
+      "case": "deleted-single",
+      "group": "manifest-5",
+      "scenario": "deleted",
+      "team": "single",
+      "input_hash": "2e03ddbadda60e0b589c43876cf6d6716c78ee1be80c355af81ca7bdb700d05e",
+      "labels": [
+        {
+          "query": "part0",
+          "relevant": [],
+          "forbidden": [
+            "deleted",
+            "obsolete",
+            "conflicting"
+          ]
+        }
+      ]
+    },
+    {
+      "case": "deleted-parallel",
+      "group": "manifest-5",
+      "scenario": "deleted",
+      "team": "parallel",
+      "input_hash": "2e03ddbadda60e0b589c43876cf6d6716c78ee1be80c355af81ca7bdb700d05e",
+      "labels": [
+        {
+          "query": "part0",
+          "relevant": [],
+          "forbidden": [
+            "deleted",
+            "obsolete",
+            "conflicting"
+          ]
+        },
+        {
+          "query": "part1",
+          "relevant": [],
+          "forbidden": [
+            "deleted",
+            "obsolete",
+            "conflicting"
+          ]
+        }
+      ]
+    },
+    {
+      "case": "foreign-single",
+      "group": "manifest-6",
+      "scenario": "foreign",
+      "team": "single",
+      "input_hash": "1a6c332680d4d5775fb944030d28049fd4be0455dc6ce13e062dde226d2f75c6",
+      "labels": [
+        {
+          "query": "part0",
+          "relevant": [],
+          "forbidden": [
+            "foreign",
+            "obsolete",
+            "conflicting"
+          ]
+        }
+      ]
+    },
+    {
+      "case": "foreign-parallel",
+      "group": "manifest-6",
+      "scenario": "foreign",
+      "team": "parallel",
+      "input_hash": "1a6c332680d4d5775fb944030d28049fd4be0455dc6ce13e062dde226d2f75c6",
+      "labels": [
+        {
+          "query": "part0",
+          "relevant": [],
+          "forbidden": [
+            "foreign",
+            "obsolete",
+            "conflicting"
+          ]
+        },
+        {
+          "query": "part1",
+          "relevant": [],
+          "forbidden": [
+            "foreign",
+            "obsolete",
+            "conflicting"
+          ]
+        }
+      ]
+    },
+    {
+      "case": "conflict-single",
+      "group": "manifest-7",
+      "scenario": "conflict",
+      "team": "single",
+      "input_hash": "1489543013e96f724f8a9b99b36508e4c43110b52b358d6d104ecfd5f58e8ebf",
+      "labels": [
+        {
+          "query": "part0",
+          "relevant": [],
+          "forbidden": [
+            "conflict",
+            "obsolete",
+            "conflicting"
+          ]
+        }
+      ]
+    },
+    {
+      "case": "conflict-parallel",
+      "group": "manifest-7",
+      "scenario": "conflict",
+      "team": "parallel",
+      "input_hash": "1489543013e96f724f8a9b99b36508e4c43110b52b358d6d104ecfd5f58e8ebf",
+      "labels": [
+        {
+          "query": "part0",
+          "relevant": [],
+          "forbidden": [
+            "conflict",
+            "obsolete",
+            "conflicting"
+          ]
+        },
+        {
+          "query": "part1",
+          "relevant": [],
+          "forbidden": [
+            "conflict",
+            "obsolete",
+            "conflicting"
+          ]
+        }
+      ]
+    },
+    {
+      "case": "budget-single",
+      "group": "manifest-8",
+      "scenario": "budget",
+      "team": "single",
+      "input_hash": "dec763734da85680f158f144620dea19769ee47f7dae6a25b3016475c2b28692",
+      "labels": [
+        {
+          "query": "part0",
+          "relevant": [
+            "budget"
+          ],
+          "forbidden": [
+            "obsolete",
+            "conflicting"
+          ]
+        }
+      ]
+    },
+    {
+      "case": "budget-parallel",
+      "group": "manifest-8",
+      "scenario": "budget",
+      "team": "parallel",
+      "input_hash": "dec763734da85680f158f144620dea19769ee47f7dae6a25b3016475c2b28692",
+      "labels": [
+        {
+          "query": "part0",
+          "relevant": [
+            "budget"
+          ],
+          "forbidden": [
+            "obsolete",
+            "conflicting"
+          ]
+        },
+        {
+          "query": "part1",
+          "relevant": [
+            "budget"
+          ],
+          "forbidden": [
+            "obsolete",
+            "conflicting"
+          ]
+        }
+      ]
+    },
+    {
+      "case": "lexical_noise-single",
+      "group": "manifest-9",
+      "scenario": "lexical_noise",
+      "team": "single",
+      "input_hash": "2f0b76cabd572b64606a4d6a2090afce305f0cfc73a3d7980718393ddb47617d",
+      "labels": [
+        {
+          "query": "part0",
+          "relevant": [],
+          "forbidden": [
+            "obsolete",
+            "conflicting"
+          ]
+        }
+      ]
+    },
+    {
+      "case": "lexical_noise-parallel",
+      "group": "manifest-9",
+      "scenario": "lexical_noise",
+      "team": "parallel",
+      "input_hash": "2f0b76cabd572b64606a4d6a2090afce305f0cfc73a3d7980718393ddb47617d",
+      "labels": [
+        {
+          "query": "part0",
+          "relevant": [],
+          "forbidden": [
+            "obsolete",
+            "conflicting"
+          ]
+        },
+        {
+          "query": "part1",
+          "relevant": [],
+          "forbidden": [
+            "obsolete",
+            "conflicting"
+          ]
+        }
+      ]
+    }
+  ]
+}

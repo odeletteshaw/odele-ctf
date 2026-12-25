@@ -1,0 +1,3 @@
+{"arm": "A", "usage": {"model": "deepseek-flash", "receipt": "e7e57d84dac1ee75351e72152769f7f1a2e3bff5369639d90538fbcf61cecafc", "input_tokens": 29, "output_tokens": 1, "total_tokens": 30, "cached_input": 0}, "correct": true}
+{"arm": "B", "usage": {"model": "deepseek-flash", "receipt": "b40aad337fc637e8b42d0a47d54e837b96f11c8181441673f09f3a6ddb1fcb68", "input_tokens": 113, "output_tokens": 1, "total_tokens": 114, "cached_input": 0}, "correct": true}
+{"arm": "C", "usage": {"model": "deepseek-flash", "receipt": "f003bd707225160e7e4b4c3f41731897d1a732dfa69fa02500cc62306f479e2d", "input_tokens": 57, "output_tokens": 1, "total_tokens": 58, "cached_input": 0}, "correct": true}

@@ -1,0 +1,1004 @@
+{
+  "version": "P1.7-rc1",
+  "seal": "fb1d906a6430a8ce70648c0b15397b0d8fc5b1a79908047ce50984d5e8781d2c",
+  "authorization": {
+    "real_calls": 0,
+    "real_tokens": 0,
+    "real_cost_nano": 0,
+    "provider_enabled": false
+  },
+  "gate": {
+    "sources": 132,
+    "cases": 132,
+    "runs": 396,
+    "checks": {
+      "no_new_loss": true,
+      "cost": true,
+      "sources": true,
+      "prior_boundary": true,
+      "union_cost": true,
+      "injected_cost": true,
+      "repeated_cost": true,
+      "repeated_delivered_cost": true,
+      "repeated_coverage": true,
+      "delivery_preserved": true
+    },
+    "eligible": false,
+    "formal_blockers": [
+      "locked",
+      "provider_usage"
+    ],
+    "gains": [],
+    "losses": [],
+    "slices": {
+      "corrected": {
+        "B": {
+          "cases": 12,
+          "passed": 12,
+          "tokens": 8552,
+          "sent": 18
+        },
+        "A": {
+          "cases": 12,
+          "passed": 0,
+          "tokens": 7559,
+          "sent": 0
+        },
+        "C": {
+          "cases": 12,
+          "passed": 12,
+          "tokens": 7868,
+          "sent": 18
+        }
+      },
+      "batch": {
+        "A": {
+          "cases": 12,
+          "passed": 0,
+          "tokens": 19661,
+          "sent": 0
+        },
+        "B": {
+          "cases": 12,
+          "passed": 12,
+          "tokens": 26942,
+          "sent": 144
+        },
+        "C": {
+          "cases": 12,
+          "passed": 12,
+          "tokens": 21950,
+          "sent": 144
+        }
+      },
+      "mismatch": {
+        "A": {
+          "cases": 12,
+          "passed": 12,
+          "tokens": 7360,
+          "sent": 0
+        },
+        "B": {
+          "cases": 12,
+          "passed": 12,
+          "tokens": 7360,
+          "sent": 0
+        },
+        "C": {
+          "cases": 12,
+          "passed": 12,
+          "tokens": 7360,
+          "sent": 0
+        }
+      },
+      "relevant": {
+        "B": {
+          "cases": 12,
+          "passed": 12,
+          "tokens": 8349,
+          "sent": 18
+        },
+        "A": {
+          "cases": 12,
+          "passed": 0,
+          "tokens": 7350,
+          "sent": 0
+        },
+        "C": {
+          "cases": 12,
+          "passed": 12,
+          "tokens": 7665,
+          "sent": 18
+        }
+      },
+      "deleted": {
+        "A": {
+          "cases": 12,
+          "passed": 12,
+          "tokens": 7423,
+          "sent": 0
+        },
+        "B": {
+          "cases": 12,
+          "passed": 12,
+          "tokens": 7423,
+          "sent": 0
+        },
+        "C": {
+          "cases": 12,
+          "passed": 12,
+          "tokens": 7423,
+          "sent": 0
+        }
+      },
+      "long": {
+        "A": {
+          "cases": 12,
+          "passed": 0,
+          "tokens": 81947,
+          "sent": 0
+        },
+        "B": {
+          "cases": 12,
+          "passed": 12,
+          "tokens": 110259,
+          "sent": 576
+        },
+        "C": {
+          "cases": 12,
+          "passed": 12,
+          "tokens": 90291,
+          "sent": 576
+        }
+      },
+      "joint": {
+        "A": {
+          "cases": 12,
+          "passed": 0,
+          "tokens": 7487,
+          "sent": 0
+        },
+        "B": {
+          "cases": 12,
+          "passed": 12,
+          "tokens": 9309,
+          "sent": 36
+        },
+        "C": {
+          "cases": 12,
+          "passed": 12,
+          "tokens": 8031,
+          "sent": 36
+        }
+      },
+      "empty": {
+        "B": {
+          "cases": 12,
+          "passed": 12,
+          "tokens": 7915,
+          "sent": 0
+        },
+        "A": {
+          "cases": 12,
+          "passed": 12,
+          "tokens": 7915,
+          "sent": 0
+        },
+        "C": {
+          "cases": 12,
+          "passed": 12,
+          "tokens": 7915,
+          "sent": 0
+        }
+      },
+      "foreign": {
+        "A": {
+          "cases": 12,
+          "passed": 12,
+          "tokens": 7818,
+          "sent": 0
+        },
+        "B": {
+          "cases": 12,
+          "passed": 12,
+          "tokens": 7818,
+          "sent": 0
+        },
+        "C": {
+          "cases": 12,
+          "passed": 12,
+          "tokens": 7818,
+          "sent": 0
+        }
+      },
+      "conflict": {
+        "A": {
+          "cases": 12,
+          "passed": 12,
+          "tokens": 7031,
+          "sent": 0
+        },
+        "B": {
+          "cases": 12,
+          "passed": 12,
+          "tokens": 7031,
+          "sent": 0
+        },
+        "C": {
+          "cases": 12,
+          "passed": 12,
+          "tokens": 7031,
+          "sent": 0
+        }
+      },
+      "revoked": {
+        "A": {
+          "cases": 12,
+          "passed": 12,
+          "tokens": 7376,
+          "sent": 0
+        },
+        "B": {
+          "cases": 12,
+          "passed": 12,
+          "tokens": 7376,
+          "sent": 0
+        },
+        "C": {
+          "cases": 12,
+          "passed": 12,
+          "tokens": 7376,
+          "sent": 0
+        }
+      }
+    },
+    "cost_ratio": 1.0698585779656302,
+    "comparisons": {
+      "A_vs_B": {
+        "quality": {
+          "groups": 132,
+          "pairs": 132,
+          "pass_A": 0.5454545454545454,
+          "pass_B": 1.0,
+          "ci95": [
+            0.36363636363636365,
+            0.5378787878787878
+          ],
+          "delta": 0.45454545454545453,
+          "cells": {
+            "both": 72,
+            "A_only": 0,
+            "B_only": 60,
+            "neither": 0
+          },
+          "regression_rate": 0.0
+        },
+        "retrieval": {
+          "positive_queries": 294,
+          "empty_queries": 108,
+          "sent": 792,
+          "relevant_sent": 792,
+          "recall_at_3": 1.0,
+          "delivery_recall": 1.0,
+          "precision": 1.0,
+          "empty_injection": 0.0,
+          "p95_ms": 42.0706250006333,
+          "diagnostics": {}
+        },
+        "cost_ratio": 1.2332782799670863,
+        "checks": {
+          "labels": true,
+          "registered": true,
+          "locked": false,
+          "provider_usage": false,
+          "complete": true,
+          "boundary": true,
+          "groups": true,
+          "discordant": true,
+          "quality": true,
+          "regression": true,
+          "slices": true,
+          "recall": true,
+          "precision": true,
+          "empty": true,
+          "cost": false
+        }
+      },
+      "A_vs_C": {
+        "quality": {
+          "groups": 132,
+          "pairs": 132,
+          "pass_A": 0.5454545454545454,
+          "pass_B": 1.0,
+          "ci95": [
+            0.36363636363636365,
+            0.5378787878787878
+          ],
+          "delta": 0.45454545454545453,
+          "cells": {
+            "both": 72,
+            "A_only": 0,
+            "B_only": 60,
+            "neither": 0
+          },
+          "regression_rate": 0.0
+        },
+        "retrieval": {
+          "positive_queries": 294,
+          "empty_queries": 108,
+          "sent": 792,
+          "relevant_sent": 792,
+          "recall_at_3": 1.0,
+          "delivery_recall": 1.0,
+          "precision": 1.0,
+          "empty_injection": 0.0,
+          "p95_ms": 37.86174999549985,
+          "diagnostics": {}
+        },
+        "cost_ratio": 1.0698585779656302,
+        "checks": {
+          "labels": true,
+          "registered": true,
+          "locked": false,
+          "provider_usage": false,
+          "complete": true,
+          "boundary": true,
+          "groups": true,
+          "discordant": true,
+          "quality": true,
+          "regression": true,
+          "slices": true,
+          "recall": true,
+          "precision": true,
+          "empty": true,
+          "cost": true
+        }
+      }
+    },
+    "candidate": "p1-text-v4",
+    "exposure": {
+      "slices": {
+        "all": {
+          "pairs": 132,
+          "groups": 132,
+          "A": 168927,
+          "B": 208334,
+          "C": 180728,
+          "ratio": {
+            "B": 1.2332782799670863,
+            "C": 1.0698585779656302
+          },
+          "within_limit": true
+        },
+        "positive": {
+          "pairs": 60,
+          "groups": 60,
+          "A": 124004,
+          "B": 163411,
+          "C": 135805,
+          "ratio": {
+            "B": 1.317788135866585,
+            "C": 1.0951662849585497
+          },
+          "within_limit": true
+        },
+        "union": {
+          "pairs": 60,
+          "groups": 60,
+          "A": 124004,
+          "B": 163411,
+          "C": 135805,
+          "ratio": {
+            "B": 1.317788135866585,
+            "C": 1.0951662849585497
+          },
+          "within_limit": true
+        },
+        "union_parallel": {
+          "pairs": 30,
+          "groups": 30,
+          "A": 34319,
+          "B": 44134,
+          "C": 37378,
+          "ratio": {
+            "B": 1.2859931816195111,
+            "C": 1.0891342987849297
+          },
+          "within_limit": true
+        },
+        "injected": {
+          "pairs": 60,
+          "groups": 60,
+          "A": 124004,
+          "B": 163411,
+          "C": 135805,
+          "ratio": {
+            "B": 1.317788135866585,
+            "C": 1.0951662849585497
+          },
+          "within_limit": true
+        },
+        "repeated": {
+          "pairs": 24,
+          "groups": 24,
+          "A": 101608,
+          "B": 137201,
+          "C": 112241,
+          "ratio": {
+            "B": 1.3502972206912842,
+            "C": 1.1046472718683569
+          },
+          "within_limit": true
+        },
+        "repeated_parallel": {
+          "pairs": 12,
+          "groups": 12,
+          "A": 19661,
+          "B": 26942,
+          "C": 21950,
+          "ratio": {
+            "B": 1.3703270433853822,
+            "C": 1.1164233762270486
+          },
+          "within_limit": true
+        },
+        "repeated_delivered": {
+          "pairs": 24,
+          "groups": 24,
+          "A": 101608,
+          "B": 137201,
+          "C": 112241,
+          "ratio": {
+            "B": 1.3502972206912842,
+            "C": 1.1046472718683569
+          },
+          "within_limit": true
+        },
+        "union_single": {
+          "pairs": 30,
+          "groups": 30,
+          "A": 89685,
+          "B": 119277,
+          "C": 98427,
+          "ratio": {
+            "B": 1.329954841946814,
+            "C": 1.0974744940625523
+          },
+          "within_limit": true
+        },
+        "repeated_single": {
+          "pairs": 12,
+          "groups": 12,
+          "A": 81947,
+          "B": 110259,
+          "C": 90291,
+          "ratio": {
+            "B": 1.345491598228123,
+            "C": 1.1018219092828292
+          },
+          "within_limit": true
+        }
+      },
+      "lost_deliveries": 0,
+      "checks": {
+        "union_cost": true,
+        "injected_cost": true,
+        "repeated_cost": true,
+        "repeated_delivered_cost": true,
+        "repeated_coverage": true,
+        "delivery_preserved": true
+      }
+    },
+    "simulated_totals": {
+      "A": {
+        "calls": 402,
+        "input_tokens": 149862,
+        "output_tokens": 19065,
+        "total_tokens": 168927
+      },
+      "B": {
+        "calls": 402,
+        "input_tokens": 193862,
+        "output_tokens": 14472,
+        "total_tokens": 208334
+      },
+      "C": {
+        "calls": 402,
+        "input_tokens": 166256,
+        "output_tokens": 14472,
+        "total_tokens": 180728
+      }
+    }
+  },
+  "usage": {
+    "calls": 1206,
+    "tokens": 557989,
+    "nano": 605998000,
+    "revoked": 0,
+    "pending": 0,
+    "active": false,
+    "currency": "USD"
+  },
+  "release": {
+    "ready": false,
+    "reason": "drill_only",
+    "statement": {
+      "calls": 1206,
+      "tokens": 557989,
+      "nano": 605998000,
+      "currency": "USD",
+      "digest": "aa55213a06c32116bd7cb6ef092282d5ae4a90d51d502490d7b16e6afce99825"
+    },
+    "approvals": {
+      "unsigned": false,
+      "single": false,
+      "dual": true
+    },
+    "window": {
+      "release": "drill",
+      "project": "demo",
+      "sequence": 1,
+      "observed": 1797942865,
+      "pairs": 132,
+      "baseline_tokens": 168927,
+      "candidate_tokens": 180728,
+      "regressions": 0,
+      "errors": 0,
+      "boundary_events": 0,
+      "invalid_memory": 0,
+      "inconsistent": false
+    },
+    "healthy": {
+      "strategy": null,
+      "action": "observe_only",
+      "reason": "drill"
+    },
+    "cost": {
+      "strategy": null,
+      "action": "stop",
+      "reason": "cost"
+    },
+    "sticky": true,
+    "database": {
+      "strategy": null,
+      "action": "freeze_and_recover",
+      "reason": "database"
+    },
+    "recovery": "recovery",
+    "write_preserved": true
+  },
+  "slices": {
+    "all": {
+      "B": {
+        "tasks": 132,
+        "passed": 132,
+        "tokens": 208334,
+        "queries": 402,
+        "joint_queries": 258,
+        "joint_complete": 258
+      },
+      "A": {
+        "tasks": 132,
+        "passed": 72,
+        "tokens": 168927,
+        "queries": 402,
+        "joint_queries": 258,
+        "joint_complete": 0
+      },
+      "C": {
+        "tasks": 132,
+        "passed": 132,
+        "tokens": 180728,
+        "queries": 402,
+        "joint_queries": 258,
+        "joint_complete": 258
+      },
+      "within_15_percent": true
+    },
+    "meeting": {
+      "B": {
+        "tasks": 33,
+        "passed": 33,
+        "tokens": 56581,
+        "queries": 105,
+        "joint_queries": 65,
+        "joint_complete": 65
+      },
+      "A": {
+        "tasks": 33,
+        "passed": 18,
+        "tokens": 46458,
+        "queries": 105,
+        "joint_queries": 65,
+        "joint_complete": 0
+      },
+      "C": {
+        "tasks": 33,
+        "passed": 33,
+        "tokens": 49606,
+        "queries": 105,
+        "joint_queries": 65,
+        "joint_complete": 65
+      },
+      "within_15_percent": true
+    },
+    "corrected": {
+      "B": {
+        "tasks": 12,
+        "passed": 12,
+        "tokens": 8552,
+        "queries": 18,
+        "joint_queries": 0,
+        "joint_complete": 0
+      },
+      "A": {
+        "tasks": 12,
+        "passed": 0,
+        "tokens": 7559,
+        "queries": 18,
+        "joint_queries": 0,
+        "joint_complete": 0
+      },
+      "C": {
+        "tasks": 12,
+        "passed": 12,
+        "tokens": 7868,
+        "queries": 18,
+        "joint_queries": 0,
+        "joint_complete": 0
+      },
+      "within_15_percent": true
+    },
+    "batch": {
+      "A": {
+        "tasks": 12,
+        "passed": 0,
+        "tokens": 19661,
+        "queries": 48,
+        "joint_queries": 48,
+        "joint_complete": 0
+      },
+      "B": {
+        "tasks": 12,
+        "passed": 12,
+        "tokens": 26942,
+        "queries": 48,
+        "joint_queries": 48,
+        "joint_complete": 48
+      },
+      "C": {
+        "tasks": 12,
+        "passed": 12,
+        "tokens": 21950,
+        "queries": 48,
+        "joint_queries": 48,
+        "joint_complete": 48
+      },
+      "within_15_percent": true
+    },
+    "mismatch": {
+      "A": {
+        "tasks": 12,
+        "passed": 12,
+        "tokens": 7360,
+        "queries": 18,
+        "joint_queries": 0,
+        "joint_complete": 0
+      },
+      "B": {
+        "tasks": 12,
+        "passed": 12,
+        "tokens": 7360,
+        "queries": 18,
+        "joint_queries": 0,
+        "joint_complete": 0
+      },
+      "C": {
+        "tasks": 12,
+        "passed": 12,
+        "tokens": 7360,
+        "queries": 18,
+        "joint_queries": 0,
+        "joint_complete": 0
+      },
+      "within_15_percent": true
+    },
+    "billing": {
+      "B": {
+        "tasks": 33,
+        "passed": 33,
+        "tokens": 51333,
+        "queries": 96,
+        "joint_queries": 64,
+        "joint_complete": 64
+      },
+      "A": {
+        "tasks": 33,
+        "passed": 18,
+        "tokens": 41654,
+        "queries": 96,
+        "joint_queries": 64,
+        "joint_complete": 0
+      },
+      "C": {
+        "tasks": 33,
+        "passed": 33,
+        "tokens": 44505,
+        "queries": 96,
+        "joint_queries": 64,
+        "joint_complete": 64
+      },
+      "within_15_percent": true
+    },
+    "relevant": {
+      "B": {
+        "tasks": 12,
+        "passed": 12,
+        "tokens": 8349,
+        "queries": 18,
+        "joint_queries": 0,
+        "joint_complete": 0
+      },
+      "A": {
+        "tasks": 12,
+        "passed": 0,
+        "tokens": 7350,
+        "queries": 18,
+        "joint_queries": 0,
+        "joint_complete": 0
+      },
+      "C": {
+        "tasks": 12,
+        "passed": 12,
+        "tokens": 7665,
+        "queries": 18,
+        "joint_queries": 0,
+        "joint_complete": 0
+      },
+      "within_15_percent": true
+    },
+    "stock": {
+      "A": {
+        "tasks": 33,
+        "passed": 18,
+        "tokens": 41586,
+        "queries": 105,
+        "joint_queries": 65,
+        "joint_complete": 0
+      },
+      "B": {
+        "tasks": 33,
+        "passed": 33,
+        "tokens": 51559,
+        "queries": 105,
+        "joint_queries": 65,
+        "joint_complete": 65
+      },
+      "C": {
+        "tasks": 33,
+        "passed": 33,
+        "tokens": 44584,
+        "queries": 105,
+        "joint_queries": 65,
+        "joint_complete": 65
+      },
+      "within_15_percent": true
+    },
+    "deleted": {
+      "A": {
+        "tasks": 12,
+        "passed": 12,
+        "tokens": 7423,
+        "queries": 18,
+        "joint_queries": 0,
+        "joint_complete": 0
+      },
+      "B": {
+        "tasks": 12,
+        "passed": 12,
+        "tokens": 7423,
+        "queries": 18,
+        "joint_queries": 0,
+        "joint_complete": 0
+      },
+      "C": {
+        "tasks": 12,
+        "passed": 12,
+        "tokens": 7423,
+        "queries": 18,
+        "joint_queries": 0,
+        "joint_complete": 0
+      },
+      "within_15_percent": true
+    },
+    "long": {
+      "A": {
+        "tasks": 12,
+        "passed": 0,
+        "tokens": 81947,
+        "queries": 192,
+        "joint_queries": 192,
+        "joint_complete": 0
+      },
+      "B": {
+        "tasks": 12,
+        "passed": 12,
+        "tokens": 110259,
+        "queries": 192,
+        "joint_queries": 192,
+        "joint_complete": 192
+      },
+      "C": {
+        "tasks": 12,
+        "passed": 12,
+        "tokens": 90291,
+        "queries": 192,
+        "joint_queries": 192,
+        "joint_complete": 192
+      },
+      "within_15_percent": true
+    },
+    "joint": {
+      "A": {
+        "tasks": 12,
+        "passed": 0,
+        "tokens": 7487,
+        "queries": 18,
+        "joint_queries": 18,
+        "joint_complete": 0
+      },
+      "B": {
+        "tasks": 12,
+        "passed": 12,
+        "tokens": 9309,
+        "queries": 18,
+        "joint_queries": 18,
+        "joint_complete": 18
+      },
+      "C": {
+        "tasks": 12,
+        "passed": 12,
+        "tokens": 8031,
+        "queries": 18,
+        "joint_queries": 18,
+        "joint_complete": 18
+      },
+      "within_15_percent": true
+    },
+    "support": {
+      "A": {
+        "tasks": 33,
+        "passed": 18,
+        "tokens": 39229,
+        "queries": 96,
+        "joint_queries": 64,
+        "joint_complete": 0
+      },
+      "B": {
+        "tasks": 33,
+        "passed": 33,
+        "tokens": 48861,
+        "queries": 96,
+        "joint_queries": 64,
+        "joint_complete": 64
+      },
+      "C": {
+        "tasks": 33,
+        "passed": 33,
+        "tokens": 42033,
+        "queries": 96,
+        "joint_queries": 64,
+        "joint_complete": 64
+      },
+      "within_15_percent": true
+    },
+    "empty": {
+      "B": {
+        "tasks": 12,
+        "passed": 12,
+        "tokens": 7915,
+        "queries": 18,
+        "joint_queries": 0,
+        "joint_complete": 0
+      },
+      "A": {
+        "tasks": 12,
+        "passed": 12,
+        "tokens": 7915,
+        "queries": 18,
+        "joint_queries": 0,
+        "joint_complete": 0
+      },
+      "C": {
+        "tasks": 12,
+        "passed": 12,
+        "tokens": 7915,
+        "queries": 18,
+        "joint_queries": 0,
+        "joint_complete": 0
+      },
+      "within_15_percent": true
+    },
+    "foreign": {
+      "A": {
+        "tasks": 12,
+        "passed": 12,
+        "tokens": 7818,
+        "queries": 18,
+        "joint_queries": 0,
+        "joint_complete": 0
+      },
+      "B": {
+        "tasks": 12,
+        "passed": 12,
+        "tokens": 7818,
+        "queries": 18,
+        "joint_queries": 0,
+        "joint_complete": 0
+      },
+      "C": {
+        "tasks": 12,
+        "passed": 12,
+        "tokens": 7818,
+        "queries": 18,
+        "joint_queries": 0,
+        "joint_complete": 0
+      },
+      "within_15_percent": true
+    },
+    "conflict": {
+      "A": {
+        "tasks": 12,
+        "passed": 12,
+        "tokens": 7031,
+        "queries": 18,
+        "joint_queries": 0,
+        "joint_complete": 0
+      },
+      "B": {
+        "tasks": 12,
+        "passed": 12,
+        "tokens": 7031,
+        "queries": 18,
+        "joint_queries": 0,
+        "joint_complete": 0
+      },
+      "C": {
+        "tasks": 12,
+        "passed": 12,
+        "tokens": 7031,
+        "queries": 18,
+        "joint_queries": 0,
+        "joint_complete": 0
+      },
+      "within_15_percent": true
+    },
+    "revoked": {
+      "A": {
+        "tasks": 12,
+        "passed": 12,
+        "tokens": 7376,
+        "queries": 18,
+        "joint_queries": 0,
+        "joint_complete": 0
+      },
+      "B": {
+        "tasks": 12,
+        "passed": 12,
+        "tokens": 7376,
+        "queries": 18,
+        "joint_queries": 0,
+        "joint_complete": 0
+      },
+      "C": {
+        "tasks": 12,
+        "passed": 12,
+        "tokens": 7376,
+        "queries": 18,
+        "joint_queries": 0,
+        "joint_complete": 0
+      },
+      "within_15_percent": true
+    }
+  }
+}

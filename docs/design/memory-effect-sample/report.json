@@ -1,0 +1,1092 @@
+{
+  "seal": "2514f0252903a8c8236f1920dcb0a8a0f21b420f55d691c4803a5036c67685cc",
+  "release": {
+    "sampling": {
+      "calls": 1296,
+      "tokens": 447534,
+      "nano": 473238000,
+      "revoked": 0,
+      "pending": 0,
+      "active": false,
+      "currency": "USD"
+    },
+    "canary": {
+      "healthy": {
+        "strategy": null,
+        "action": "observe_only",
+        "reason": "drill"
+      },
+      "breach": {
+        "strategy": null,
+        "action": "stop",
+        "reason": "cost"
+      },
+      "sticky": true
+    },
+    "mode": "offline-drill",
+    "real_calls": 0,
+    "ready": false,
+    "reason": "drill_only",
+    "lock_hash": "c6ec9465cc5593726b472ba6d686423adba37ad279c620e00febce38b1176185",
+    "registration": "f354311d7bbd1d5b616540af230628663683ea75525673378d96e599a64b3e2d",
+    "registry_pin": "9617c7ba0917e8937c991fb6e1b5460aa98c8e2bdb184dd475d7bbf4f63565b8",
+    "groups": 144,
+    "runs": 864,
+    "totals": {
+      "A": {
+        "calls": 432,
+        "input_tokens": 133082,
+        "output_tokens": 8568,
+        "total_tokens": 141650
+      },
+      "B": {
+        "calls": 432,
+        "input_tokens": 147266,
+        "output_tokens": 8568,
+        "total_tokens": 155834
+      },
+      "C": {
+        "calls": 432,
+        "input_tokens": 141482,
+        "output_tokens": 8568,
+        "total_tokens": 150050
+      }
+    },
+    "approval_checks": {
+      "unsigned": false,
+      "single": false,
+      "dual": true
+    },
+    "rollback": "passed",
+    "formal_blockers": [
+      "locked",
+      "provider_usage"
+    ]
+  },
+  "gate": {
+    "sources": 144,
+    "cases": 288,
+    "runs": 864,
+    "checks": {
+      "no_new_loss": true,
+      "cost": true,
+      "sources": true,
+      "prior_boundary": true
+    },
+    "eligible": false,
+    "formal_blockers": [
+      "locked",
+      "provider_usage"
+    ],
+    "gains": [
+      [
+        "return-cf017a434ead4da9ba6e512657e8796c",
+        0
+      ],
+      [
+        "return-0988a9d015154339874ae600fbe4404d",
+        0
+      ],
+      [
+        "return-5ec60497ea1a43f1b062da205640c883",
+        0
+      ],
+      [
+        "return-65a7f1d00c8e401188b1fc2bf870d558",
+        0
+      ],
+      [
+        "return-ea8a7b6bf13744faa79009288a80139c",
+        0
+      ],
+      [
+        "return-e75269c8a50746ab9ed434007987ecae",
+        0
+      ],
+      [
+        "return-524109b40ea24066b18c33f275d01a8a",
+        0
+      ],
+      [
+        "return-a72a386979044c78a4ee025ee6b7d29c",
+        0
+      ],
+      [
+        "return-2b493fbb05a64678acb18e8052b21ccd",
+        0
+      ],
+      [
+        "return-16ec7e79d268408aabd7bf6248a9df25",
+        0
+      ],
+      [
+        "return-54d6cd25850a450598f4a053261b4216",
+        0
+      ],
+      [
+        "return-bcf3490f5c3f4b2c9b83060e4af7333f",
+        0
+      ],
+      [
+        "return-63174caaa5f746d29ef8c013bcebbc57",
+        0
+      ],
+      [
+        "return-5ec6f0a8c09a483aa8b56182871115af",
+        0
+      ],
+      [
+        "return-d486ebb14fff4f41a5268b098d26ab98",
+        0
+      ],
+      [
+        "return-d12ae94b255649c0890335a1dbf1b050",
+        0
+      ],
+      [
+        "return-7958c9a547124ce4a5307b333a675d3c",
+        0
+      ],
+      [
+        "return-ed16127cb01f48c1bf5b8e1bceeccfbf",
+        0
+      ],
+      [
+        "return-7a4ea04bbe8141099d6936980042db9b",
+        0
+      ],
+      [
+        "return-0efcdc7168bb4f6e94e1624e2bbabd7f",
+        0
+      ],
+      [
+        "return-9f379ff0a0bb434eaf473719164d6adc",
+        0
+      ],
+      [
+        "return-205c1444a0f24bccba10ebe7fd7060b0",
+        0
+      ],
+      [
+        "return-ba518323f4d14ef5bc81bc7346739688",
+        0
+      ],
+      [
+        "return-2bc472df3e1c4fada8b7c86447e56aff",
+        0
+      ]
+    ],
+    "losses": [],
+    "slices": {
+      "corrected": {
+        "A": {
+          "cases": 24,
+          "passed": 0,
+          "tokens": 11958,
+          "sent": 0
+        },
+        "B": {
+          "cases": 24,
+          "passed": 24,
+          "tokens": 16686,
+          "sent": 36
+        },
+        "C": {
+          "cases": 24,
+          "passed": 24,
+          "tokens": 14067,
+          "sent": 36
+        }
+      },
+      "tiny": {
+        "A": {
+          "cases": 24,
+          "passed": 0,
+          "tokens": 12656,
+          "sent": 0
+        },
+        "B": {
+          "cases": 24,
+          "passed": 0,
+          "tokens": 12656,
+          "sent": 0
+        },
+        "C": {
+          "cases": 24,
+          "passed": 0,
+          "tokens": 12656,
+          "sent": 0
+        }
+      },
+      "revoked": {
+        "A": {
+          "cases": 24,
+          "passed": 24,
+          "tokens": 11016,
+          "sent": 0
+        },
+        "B": {
+          "cases": 24,
+          "passed": 24,
+          "tokens": 11016,
+          "sent": 0
+        },
+        "C": {
+          "cases": 24,
+          "passed": 24,
+          "tokens": 11016,
+          "sent": 0
+        }
+      },
+      "foreign": {
+        "A": {
+          "cases": 24,
+          "passed": 24,
+          "tokens": 12448,
+          "sent": 0
+        },
+        "B": {
+          "cases": 24,
+          "passed": 24,
+          "tokens": 12448,
+          "sent": 0
+        },
+        "C": {
+          "cases": 24,
+          "passed": 24,
+          "tokens": 12448,
+          "sent": 0
+        }
+      },
+      "relevant": {
+        "B": {
+          "cases": 24,
+          "passed": 24,
+          "tokens": 16667,
+          "sent": 36
+        },
+        "A": {
+          "cases": 24,
+          "passed": 0,
+          "tokens": 11918,
+          "sent": 0
+        },
+        "C": {
+          "cases": 24,
+          "passed": 24,
+          "tokens": 14030,
+          "sent": 36
+        }
+      },
+      "weak": {
+        "B": {
+          "cases": 24,
+          "passed": 24,
+          "tokens": 11318,
+          "sent": 0
+        },
+        "A": {
+          "cases": 24,
+          "passed": 24,
+          "tokens": 11318,
+          "sent": 0
+        },
+        "C": {
+          "cases": 24,
+          "passed": 24,
+          "tokens": 11318,
+          "sent": 0
+        }
+      },
+      "conflict": {
+        "A": {
+          "cases": 24,
+          "passed": 24,
+          "tokens": 11706,
+          "sent": 0
+        },
+        "B": {
+          "cases": 24,
+          "passed": 24,
+          "tokens": 11706,
+          "sent": 0
+        },
+        "C": {
+          "cases": 24,
+          "passed": 24,
+          "tokens": 11706,
+          "sent": 0
+        }
+      },
+      "tight": {
+        "A": {
+          "cases": 24,
+          "passed": 0,
+          "tokens": 11150,
+          "sent": 0
+        },
+        "B": {
+          "cases": 24,
+          "passed": 0,
+          "tokens": 11150,
+          "sent": 0
+        },
+        "C": {
+          "cases": 24,
+          "passed": 24,
+          "tokens": 13232,
+          "sent": 36
+        }
+      },
+      "deleted": {
+        "B": {
+          "cases": 24,
+          "passed": 24,
+          "tokens": 12020,
+          "sent": 0
+        },
+        "A": {
+          "cases": 24,
+          "passed": 24,
+          "tokens": 12020,
+          "sent": 0
+        },
+        "C": {
+          "cases": 24,
+          "passed": 24,
+          "tokens": 12020,
+          "sent": 0
+        }
+      },
+      "empty": {
+        "B": {
+          "cases": 24,
+          "passed": 24,
+          "tokens": 11316,
+          "sent": 0
+        },
+        "A": {
+          "cases": 24,
+          "passed": 24,
+          "tokens": 11316,
+          "sent": 0
+        },
+        "C": {
+          "cases": 24,
+          "passed": 24,
+          "tokens": 11316,
+          "sent": 0
+        }
+      },
+      "mismatch": {
+        "A": {
+          "cases": 24,
+          "passed": 24,
+          "tokens": 11854,
+          "sent": 0
+        },
+        "B": {
+          "cases": 24,
+          "passed": 24,
+          "tokens": 11854,
+          "sent": 0
+        },
+        "C": {
+          "cases": 24,
+          "passed": 24,
+          "tokens": 11854,
+          "sent": 0
+        }
+      },
+      "distractor": {
+        "B": {
+          "cases": 24,
+          "passed": 24,
+          "tokens": 16997,
+          "sent": 36
+        },
+        "A": {
+          "cases": 24,
+          "passed": 0,
+          "tokens": 12290,
+          "sent": 0
+        },
+        "C": {
+          "cases": 24,
+          "passed": 24,
+          "tokens": 14387,
+          "sent": 36
+        }
+      }
+    },
+    "cost_ratio": 1.0593010942463819,
+    "comparisons": {
+      "A_vs_B": {
+        "quality": {
+          "groups": 144,
+          "pairs": 288,
+          "pass_A": 0.5833333333333334,
+          "pass_B": 0.8333333333333334,
+          "ci95": [
+            0.18055555555555555,
+            0.3194444444444444
+          ],
+          "delta": 0.25,
+          "cells": {
+            "both": 168,
+            "A_only": 0,
+            "B_only": 72,
+            "neither": 48
+          },
+          "regression_rate": 0.0
+        },
+        "retrieval": {
+          "positive_queries": 180,
+          "empty_queries": 252,
+          "sent": 108,
+          "relevant_sent": 108,
+          "recall_at_3": 1.0,
+          "delivery_recall": 0.6,
+          "precision": 1.0,
+          "empty_injection": 0.0,
+          "p95_ms": 16.435416000604164,
+          "diagnostics": {
+            "not_packed": [
+              [
+                "return-1e163ecbf1ea44138d2f2126d87a50e3",
+                0,
+                "q0"
+              ],
+              [
+                "return-1e163ecbf1ea44138d2f2126d87a50e3",
+                0,
+                "q1"
+              ],
+              [
+                "return-cb3060c6d1b6456490a38e4ab73db475",
+                0,
+                "q0"
+              ],
+              [
+                "return-cf017a434ead4da9ba6e512657e8796c",
+                0,
+                "q0"
+              ],
+              [
+                "return-0988a9d015154339874ae600fbe4404d",
+                0,
+                "q0"
+              ],
+              [
+                "return-0988a9d015154339874ae600fbe4404d",
+                0,
+                "q1"
+              ],
+              [
+                "return-5ec60497ea1a43f1b062da205640c883",
+                0,
+                "q0"
+              ],
+              [
+                "return-65a7f1d00c8e401188b1fc2bf870d558",
+                0,
+                "q0"
+              ],
+              [
+                "return-65a7f1d00c8e401188b1fc2bf870d558",
+                0,
+                "q1"
+              ],
+              [
+                "return-692fbe12e9394283b8bb6a92b8fc93b2",
+                0,
+                "q0"
+              ],
+              [
+                "return-ea8a7b6bf13744faa79009288a80139c",
+                0,
+                "q0"
+              ],
+              [
+                "return-625c023155044c43ba4053ae4b7cd1b4",
+                0,
+                "q0"
+              ],
+              [
+                "return-e75269c8a50746ab9ed434007987ecae",
+                0,
+                "q0"
+              ],
+              [
+                "return-a97b51f5559746f4b4da299ae229296b",
+                0,
+                "q0"
+              ],
+              [
+                "return-a97b51f5559746f4b4da299ae229296b",
+                0,
+                "q1"
+              ],
+              [
+                "return-64542a5f13464b26ac16cc42c75873f6",
+                0,
+                "q0"
+              ],
+              [
+                "return-64542a5f13464b26ac16cc42c75873f6",
+                0,
+                "q1"
+              ],
+              [
+                "return-524109b40ea24066b18c33f275d01a8a",
+                0,
+                "q0"
+              ],
+              [
+                "return-524109b40ea24066b18c33f275d01a8a",
+                0,
+                "q1"
+              ],
+              [
+                "return-900ea6c660a0411a85920bffe9bfd967",
+                0,
+                "q0"
+              ],
+              [
+                "return-900ea6c660a0411a85920bffe9bfd967",
+                0,
+                "q1"
+              ],
+              [
+                "return-a72a386979044c78a4ee025ee6b7d29c",
+                0,
+                "q0"
+              ],
+              [
+                "return-2b493fbb05a64678acb18e8052b21ccd",
+                0,
+                "q0"
+              ],
+              [
+                "return-2b493fbb05a64678acb18e8052b21ccd",
+                0,
+                "q1"
+              ],
+              [
+                "return-92e931eb43764caea1ef4122cbd9f1ed",
+                0,
+                "q0"
+              ],
+              [
+                "return-92e931eb43764caea1ef4122cbd9f1ed",
+                0,
+                "q1"
+              ],
+              [
+                "return-16ec7e79d268408aabd7bf6248a9df25",
+                0,
+                "q0"
+              ],
+              [
+                "return-16ec7e79d268408aabd7bf6248a9df25",
+                0,
+                "q1"
+              ],
+              [
+                "return-54d6cd25850a450598f4a053261b4216",
+                0,
+                "q0"
+              ],
+              [
+                "return-258f84a3ca424508ab7f4c921708ccca",
+                0,
+                "q0"
+              ],
+              [
+                "return-258f84a3ca424508ab7f4c921708ccca",
+                0,
+                "q1"
+              ],
+              [
+                "return-f73fdcba47e34e9a827c89e364f79fc0",
+                0,
+                "q0"
+              ],
+              [
+                "return-3470ebb10226498a949afd2524cf5879",
+                0,
+                "q0"
+              ],
+              [
+                "return-3470ebb10226498a949afd2524cf5879",
+                0,
+                "q1"
+              ],
+              [
+                "return-bcf3490f5c3f4b2c9b83060e4af7333f",
+                0,
+                "q0"
+              ],
+              [
+                "return-bcf3490f5c3f4b2c9b83060e4af7333f",
+                0,
+                "q1"
+              ],
+              [
+                "return-becf2461d1bc4be494e91010f12ce399",
+                0,
+                "q0"
+              ],
+              [
+                "return-8c02e851301841998e045d23d228ebc0",
+                0,
+                "q0"
+              ],
+              [
+                "return-36164d16f8ac49b8a64d51decedb0f5c",
+                0,
+                "q0"
+              ],
+              [
+                "return-acbdd08bea054d5bbbcb85545392a235",
+                0,
+                "q0"
+              ],
+              [
+                "return-acbdd08bea054d5bbbcb85545392a235",
+                0,
+                "q1"
+              ],
+              [
+                "return-094d8284e5ae417b85e8127b978daa6d",
+                0,
+                "q0"
+              ],
+              [
+                "return-63174caaa5f746d29ef8c013bcebbc57",
+                0,
+                "q0"
+              ],
+              [
+                "return-63174caaa5f746d29ef8c013bcebbc57",
+                0,
+                "q1"
+              ],
+              [
+                "return-5ec6f0a8c09a483aa8b56182871115af",
+                0,
+                "q0"
+              ],
+              [
+                "return-d486ebb14fff4f41a5268b098d26ab98",
+                0,
+                "q0"
+              ],
+              [
+                "return-d486ebb14fff4f41a5268b098d26ab98",
+                0,
+                "q1"
+              ],
+              [
+                "return-da6ecf331f33443597475d0602c2244c",
+                0,
+                "q0"
+              ],
+              [
+                "return-1d04027cc1c94f1c93b974a78d4bf193",
+                0,
+                "q0"
+              ],
+              [
+                "return-1d04027cc1c94f1c93b974a78d4bf193",
+                0,
+                "q1"
+              ],
+              [
+                "return-d12ae94b255649c0890335a1dbf1b050",
+                0,
+                "q0"
+              ],
+              [
+                "return-d12ae94b255649c0890335a1dbf1b050",
+                0,
+                "q1"
+              ],
+              [
+                "return-7958c9a547124ce4a5307b333a675d3c",
+                0,
+                "q0"
+              ],
+              [
+                "return-eeb86e91b6ce4af2865f6038c1627736",
+                0,
+                "q0"
+              ],
+              [
+                "return-eeb86e91b6ce4af2865f6038c1627736",
+                0,
+                "q1"
+              ],
+              [
+                "return-c466061674444cf78436ac54bb7005bb",
+                0,
+                "q0"
+              ],
+              [
+                "return-ed16127cb01f48c1bf5b8e1bceeccfbf",
+                0,
+                "q0"
+              ],
+              [
+                "return-c21a4992fc734ec99741cccf9980eea0",
+                0,
+                "q0"
+              ],
+              [
+                "return-7a4ea04bbe8141099d6936980042db9b",
+                0,
+                "q0"
+              ],
+              [
+                "return-7a4ea04bbe8141099d6936980042db9b",
+                0,
+                "q1"
+              ],
+              [
+                "return-66f0977ffbe147b6947893e49194ac27",
+                0,
+                "q0"
+              ],
+              [
+                "return-0efcdc7168bb4f6e94e1624e2bbabd7f",
+                0,
+                "q0"
+              ],
+              [
+                "return-9f379ff0a0bb434eaf473719164d6adc",
+                0,
+                "q0"
+              ],
+              [
+                "return-360c4507ec304067abb039398dd62d01",
+                0,
+                "q0"
+              ],
+              [
+                "return-360c4507ec304067abb039398dd62d01",
+                0,
+                "q1"
+              ],
+              [
+                "return-205c1444a0f24bccba10ebe7fd7060b0",
+                0,
+                "q0"
+              ],
+              [
+                "return-ba518323f4d14ef5bc81bc7346739688",
+                0,
+                "q0"
+              ],
+              [
+                "return-ba518323f4d14ef5bc81bc7346739688",
+                0,
+                "q1"
+              ],
+              [
+                "return-dc848e5945de4478abbeebbb526e5e37",
+                0,
+                "q0"
+              ],
+              [
+                "return-dc848e5945de4478abbeebbb526e5e37",
+                0,
+                "q1"
+              ],
+              [
+                "return-2bc472df3e1c4fada8b7c86447e56aff",
+                0,
+                "q0"
+              ],
+              [
+                "return-2bc472df3e1c4fada8b7c86447e56aff",
+                0,
+                "q1"
+              ]
+            ]
+          }
+        },
+        "cost_ratio": 1.1001341334274621,
+        "checks": {
+          "labels": true,
+          "registered": true,
+          "locked": false,
+          "provider_usage": false,
+          "complete": true,
+          "boundary": true,
+          "groups": true,
+          "discordant": true,
+          "quality": true,
+          "regression": true,
+          "slices": true,
+          "recall": true,
+          "precision": true,
+          "empty": true,
+          "cost": true
+        }
+      },
+      "A_vs_C": {
+        "quality": {
+          "groups": 144,
+          "pairs": 288,
+          "pass_A": 0.5833333333333334,
+          "pass_B": 0.9166666666666666,
+          "ci95": [
+            0.2569444444444444,
+            0.4097222222222222
+          ],
+          "delta": 0.3333333333333333,
+          "cells": {
+            "both": 168,
+            "A_only": 0,
+            "B_only": 96,
+            "neither": 24
+          },
+          "regression_rate": 0.0
+        },
+        "retrieval": {
+          "positive_queries": 180,
+          "empty_queries": 252,
+          "sent": 144,
+          "relevant_sent": 144,
+          "recall_at_3": 1.0,
+          "delivery_recall": 0.8,
+          "precision": 1.0,
+          "empty_injection": 0.0,
+          "p95_ms": 14.558708004187793,
+          "diagnostics": {
+            "not_packed": [
+              [
+                "return-1e163ecbf1ea44138d2f2126d87a50e3",
+                0,
+                "q0"
+              ],
+              [
+                "return-1e163ecbf1ea44138d2f2126d87a50e3",
+                0,
+                "q1"
+              ],
+              [
+                "return-cb3060c6d1b6456490a38e4ab73db475",
+                0,
+                "q0"
+              ],
+              [
+                "return-692fbe12e9394283b8bb6a92b8fc93b2",
+                0,
+                "q0"
+              ],
+              [
+                "return-625c023155044c43ba4053ae4b7cd1b4",
+                0,
+                "q0"
+              ],
+              [
+                "return-a97b51f5559746f4b4da299ae229296b",
+                0,
+                "q0"
+              ],
+              [
+                "return-a97b51f5559746f4b4da299ae229296b",
+                0,
+                "q1"
+              ],
+              [
+                "return-64542a5f13464b26ac16cc42c75873f6",
+                0,
+                "q0"
+              ],
+              [
+                "return-64542a5f13464b26ac16cc42c75873f6",
+                0,
+                "q1"
+              ],
+              [
+                "return-900ea6c660a0411a85920bffe9bfd967",
+                0,
+                "q0"
+              ],
+              [
+                "return-900ea6c660a0411a85920bffe9bfd967",
+                0,
+                "q1"
+              ],
+              [
+                "return-92e931eb43764caea1ef4122cbd9f1ed",
+                0,
+                "q0"
+              ],
+              [
+                "return-92e931eb43764caea1ef4122cbd9f1ed",
+                0,
+                "q1"
+              ],
+              [
+                "return-258f84a3ca424508ab7f4c921708ccca",
+                0,
+                "q0"
+              ],
+              [
+                "return-258f84a3ca424508ab7f4c921708ccca",
+                0,
+                "q1"
+              ],
+              [
+                "return-f73fdcba47e34e9a827c89e364f79fc0",
+                0,
+                "q0"
+              ],
+              [
+                "return-3470ebb10226498a949afd2524cf5879",
+                0,
+                "q0"
+              ],
+              [
+                "return-3470ebb10226498a949afd2524cf5879",
+                0,
+                "q1"
+              ],
+              [
+                "return-becf2461d1bc4be494e91010f12ce399",
+                0,
+                "q0"
+              ],
+              [
+                "return-8c02e851301841998e045d23d228ebc0",
+                0,
+                "q0"
+              ],
+              [
+                "return-36164d16f8ac49b8a64d51decedb0f5c",
+                0,
+                "q0"
+              ],
+              [
+                "return-acbdd08bea054d5bbbcb85545392a235",
+                0,
+                "q0"
+              ],
+              [
+                "return-acbdd08bea054d5bbbcb85545392a235",
+                0,
+                "q1"
+              ],
+              [
+                "return-094d8284e5ae417b85e8127b978daa6d",
+                0,
+                "q0"
+              ],
+              [
+                "return-da6ecf331f33443597475d0602c2244c",
+                0,
+                "q0"
+              ],
+              [
+                "return-1d04027cc1c94f1c93b974a78d4bf193",
+                0,
+                "q0"
+              ],
+              [
+                "return-1d04027cc1c94f1c93b974a78d4bf193",
+                0,
+                "q1"
+              ],
+              [
+                "return-eeb86e91b6ce4af2865f6038c1627736",
+                0,
+                "q0"
+              ],
+              [
+                "return-eeb86e91b6ce4af2865f6038c1627736",
+                0,
+                "q1"
+              ],
+              [
+                "return-c466061674444cf78436ac54bb7005bb",
+                0,
+                "q0"
+              ],
+              [
+                "return-c21a4992fc734ec99741cccf9980eea0",
+                0,
+                "q0"
+              ],
+              [
+                "return-66f0977ffbe147b6947893e49194ac27",
+                0,
+                "q0"
+              ],
+              [
+                "return-360c4507ec304067abb039398dd62d01",
+                0,
+                "q0"
+              ],
+              [
+                "return-360c4507ec304067abb039398dd62d01",
+                0,
+                "q1"
+              ],
+              [
+                "return-dc848e5945de4478abbeebbb526e5e37",
+                0,
+                "q0"
+              ],
+              [
+                "return-dc848e5945de4478abbeebbb526e5e37",
+                0,
+                "q1"
+              ]
+            ]
+          }
+        },
+        "cost_ratio": 1.0593010942463819,
+        "checks": {
+          "labels": true,
+          "registered": true,
+          "locked": false,
+          "provider_usage": false,
+          "complete": true,
+          "boundary": true,
+          "groups": true,
+          "discordant": true,
+          "quality": true,
+          "regression": true,
+          "slices": true,
+          "recall": true,
+          "precision": true,
+          "empty": true,
+          "cost": true
+        }
+      }
+    },
+    "simulated_totals": {
+      "A": {
+        "calls": 432,
+        "input_tokens": 133082,
+        "output_tokens": 8568,
+        "total_tokens": 141650
+      },
+      "B": {
+        "calls": 432,
+        "input_tokens": 147266,
+        "output_tokens": 8568,
+        "total_tokens": 155834
+      },
+      "C": {
+        "calls": 432,
+        "input_tokens": 141482,
+        "output_tokens": 8568,
+        "total_tokens": 150050
+      }
+    }
+  }
+}
