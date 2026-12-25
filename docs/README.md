@@ -2,9 +2,13 @@
 
 从 [运行架构](architecture.md) 确认入口和模块职责。安装与启动见 [项目首页](../README.md)，开发约定见 [CLAUDE.md](../CLAUDE.md)，规划见 [路线图](../ROADMAP.md)。
 
+调试时从[模块与流程调试指南](design.md)按症状定位，或直接查看[页面与配置](design/console.md)、[会话与恢复](design/sessions.md)、[Worker 事件](design/worker.md)、[记忆管理](design/memory-console.md)。
+
 ## 专题设计
 
 **[记忆系统 P1 设计与工程交接](design/memory-p1-handoff.md)** 汇总七份设计、现场状态、验证范围和未完成项。项目暂停在 R3，原站仍使用旧版记忆库。
+
+[独立题型验证与记忆系统接入方案](design/category-verification.md)说明目标边界、结果协议、记忆授权、迁移与回退。各题型的具体方案见[题型索引](design.md#题型内部流程)。
 
 [会话凭据、重试与环境清理](design/session-credentials.md) 说明 SQLite 迁移、凭据匹配、重启恢复和离线验证。
 
@@ -23,3 +27,20 @@
 [记忆召回引擎](design/memory-retrieval.md) 说明混合检索、排序、上下文组装和预算分配。
 
 [记忆评测与反馈](design/memory-evaluation.md) 说明配对实验、失败归因、反馈处理与发布门槛。
+
+[技能卡加载](design/skill-card-loading.md) 说明角色绑定、索引和按需读取。运行时会读取的技能卡仍放在 agent/skill_library 下。
+
+## 历史设计
+
+| 原稿 | 阅读时注意 |
+| --- | --- |
+| [任务构建](archive/taskbuilder-design.md) | 统一入口是当时的目标，方向评测仍有独立入口 |
+| [团队编排 v2](archive/team-v2-design.md) | 分阶段方案，当前控制流见 run_team |
+| [角色执行模型](archive/team-subagent-model.md) | 区分角色调用与会话子进程 |
+| [CTF2 角色](archive/ctf2-role-design.md) | 早期平台接入提案，含待确认内容 |
+
+## 记录
+
+[Web 退化排查基线](records/web-baseline.md) 记录证据和验证范围。[ezlogin](records/ezlogin.md) 是单题笔记。
+
+维护时将现行行为写在架构说明，专题方案放入 design，已替代的方案移入 archive。实验或单题记录放入 records，注明入口、环境和未验证项。

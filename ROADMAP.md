@@ -1,5 +1,7 @@
 # odele-ctf 路线图
 
+[文档索引](docs/README.md) · [当前架构](docs/architecture.md)。以下为历史规划，勾选状态未逐项复核。
+
 CTF 各大类(方向)与其下的具体子方向,标注**现状**和**所需工具**。设计原则见
 [CLAUDE.md](CLAUDE.md):靶题 hermetic(虚拟化,不碰真实系统),工具是"能力"不是"解法"。
 

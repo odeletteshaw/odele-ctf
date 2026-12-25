@@ -1,5 +1,7 @@
 # ezlogin 笔记（未解出，待题解）
 
+> 单题记录，结论仅适用于记录当时的环境。 [返回文档索引](../README.md)
+
 目标：`http://4640351189e00439709f099a.http-ctf2.dasctf.com:80`（dasctf，per-player 实例，可能已过期）。
 
 ## 题目结构（已确认）
@@ -25,7 +27,7 @@ if($url) {
 
 ## gopher 编码坑
 
-通用技术（载荷预编码 + 双重编码）已提炼到 [agent/knowledge/techniques/web/gopher-ssrf.md](../agent/knowledge/techniques/web/gopher-ssrf.md)，这里不重复。这道题专属的就一句：SSRF 点是 `POST /y0u_nev3r_gue5s_1t.php` 的 `url` 参数，用 gopher 打 `127.0.0.1:80` 的内网 Apache。
+通用技术（载荷预编码 + 双重编码）已提炼到 [agent/knowledge/techniques/web/gopher-ssrf.md](../../agent/knowledge/techniques/web/gopher-ssrf.md)，这里不重复。这道题专属的就一句：SSRF 点是 `POST /y0u_nev3r_gue5s_1t.php` 的 `url` 参数，用 gopher 打 `127.0.0.1:80` 的内网 Apache。
 
 ## 已通过的部分
 

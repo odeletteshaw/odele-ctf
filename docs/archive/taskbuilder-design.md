@@ -1,5 +1,7 @@
 # taskbuilder 任务创建流程设计（v2：统一模型）
 
+> 历史设计稿，保留当时的决策背景。 [返回文档索引](../README.md)
+
 ## 1. 目标
 
 把 `_benchmark` / `_custom` 两套分派收敛成**一套**：本地 benchmark 题和平台 custom 题走同一个 `build_task`，只是「known_flag 有无」和「目标形态」不同。

@@ -1,8 +1,10 @@
 # 技能卡加载顺序设计
 
+> 专题设计，运行入口见架构说明。 [返回文档索引](../README.md)
+
 本文描述技能库（`agent/skill_library/`）当前如何决定「哪张卡、在什么时候、以什么形态」被注入
-到 agent 的上下文里。实现见 [`agent/skills.py`](../agent/skills.py) 与
-[`agent/team.py`](../agent/team.py)。
+到 agent 的上下文里。实现见 [`agent/skills.py`](../../agent/skills.py) 与
+[`agent/team.py`](../../agent/team.py)。
 
 ## 1. 一张卡的三根轴
 
