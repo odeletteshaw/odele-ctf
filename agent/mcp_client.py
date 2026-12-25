@@ -14,9 +14,10 @@ import json
 import threading
 from typing import Any
 
-import httpx
 from mcp import ClientSession
-from mcp.client.streamable_http import streamable_http_client
+from mcp.client.session import CONNECTION_CLOSED
+from mcp.shared.exceptions import MCPError as SDKError
+from mcp.client.streamable_http import create_mcp_http_client, streamable_http_client
 
 MCP_URL = "https://ctf2.dasctf.com/api/ai/v1/mcp"
 
@@ -31,33 +32,42 @@ class McpError(Exception):
         self.extra = extra or {}
 
 
-class McpClient:
+class _Connection:
     def __init__(self, token: str):
         self._token = token
         self._loop = asyncio.new_event_loop()
-        self._session: ClientSession | None = None
-        self._http: httpx.AsyncClient | None = None
-        self._ctx = None
+        self._stop = asyncio.Event()
         self._ready = threading.Event()
+        self._failure = None
         self._thread = threading.Thread(target=self._run_loop, daemon=True)
         self._thread.start()
         if not self._ready.wait(timeout=60):
+            self.close()
             raise RuntimeError("MCP 连接超时（60s 未就绪）")
+        if self._failure is not None:
+            raise RuntimeError("MCP 初始化失败") from self._failure
 
-    # ---- background event loop ---------------------------------------------
-    def _run_loop(self) -> None:
-        asyncio.set_event_loop(self._loop)
-        self._loop.run_until_complete(self._connect())
-        self._loop.run_forever()
+    def _run_loop(self):
+        try:
+            with asyncio.Runner(loop_factory=lambda: self._loop) as runner:
+                runner.run(self._serve())
+        except Exception as exc:
+            self._failure = exc
+        finally:
+            self._ready.set()
 
-    async def _connect(self) -> None:
-        self._http = httpx.AsyncClient(headers={"Authorization": f"Bearer {self._token}"})
-        self._ctx = streamable_http_client(MCP_URL, http_client=self._http)
-        read, write = await self._ctx.__aenter__()
-        self._session = ClientSession(read, write)
-        await self._session.__aenter__()  # 启动 session 的 dispatcher（否则 send_request 报 "before run"）
-        await self._session.initialize()
-        self._ready.set()
+    async def _serve(self):
+        # AnyIO cancel scopes must exit in the task that entered them.
+        headers = {"Authorization": f"Bearer {self._token}"}
+        async with (
+            create_mcp_http_client(headers=headers) as http,
+            streamable_http_client(MCP_URL, http_client=http) as (read, write, *_),
+            ClientSession(read, write) as session,
+        ):
+            self._session = session
+            await session.initialize()
+            self._ready.set()
+            await self._stop.wait()
 
     # ---- sync interface -----------------------------------------------------
     def call(self, tool: str, args: dict[str, Any] | None = None) -> dict:
@@ -106,23 +116,57 @@ class McpClient:
         return {}
 
     def close(self) -> None:
-        def _close() -> None:
-            if self._ctx is not None:
-                self._loop.create_task(self._ctx.__aexit__(None, None, None))
-            self._loop.stop()
-
-        if self._loop.is_running():
-            self._loop.call_soon_threadsafe(_close)
+        try:
+            self._loop.call_soon_threadsafe(self._stop.set)
+        except RuntimeError:
+            if not self._loop.is_closed():
+                raise
 
 
-_clients: dict[str, "McpClient"] = {}
+class McpClient:
+    def __init__(self, token: str):
+        self._token = token
+        self._lock = threading.Lock()
+        self._connection = None
+
+    def _request(self, operation, retry):
+        for attempt in range(2):
+            with self._lock:
+                if self._connection is None or not self._connection._loop.is_running():
+                    self._connection = _Connection(self._token)
+                conn = self._connection
+            try:
+                return operation(conn)
+            except SDKError as exc:
+                if exc.code != CONNECTION_CLOSED:
+                    raise
+                with self._lock:
+                    if self._connection is conn:
+                        self._connection = None
+                        conn.close()
+                if attempt or not retry:
+                    raise
+
+    def call(self, tool: str, args: dict[str, Any] | None = None) -> dict:
+        # A lost response does not mean a mutation failed.
+        return self._request(lambda conn: conn.call(tool, args), retry=tool == "ctf2_agent_whoami")
+
+    def list_tools(self) -> list[dict]:
+        return self._request(lambda conn: conn.list_tools(), retry=True)
+
+    def close(self):
+        with self._lock:
+            if self._connection is not None:
+                self._connection.close()
+                self._connection = None
 
 
-def get_client(token: str) -> "McpClient":
-    """Reuse one persistent MCP session per token (connecting is a few seconds; the
-    controller creates PlatformClient objects frequently, so don't reconnect each time)."""
-    client = _clients.get(token)
-    if client is None:
-        client = McpClient(token)
-        _clients[token] = client
-    return client
+_clients: dict[str, McpClient] = {}
+_clients_lock = threading.Lock()
+
+
+def get_client(token: str) -> McpClient:
+    with _clients_lock:
+        if token not in _clients:
+            _clients[token] = McpClient(token)
+        return _clients[token]
