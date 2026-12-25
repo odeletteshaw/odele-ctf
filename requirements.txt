@@ -5,8 +5,8 @@ pwntools==4.15.1
 sympy==1.14.0
 z3-solver==4.13.0.0
 Pillow==13.0.0
-fpylll==0.6.4
-cysignals==1.12.6
+fpylll==0.6.4; sys_platform != "win32"
+cysignals==1.12.6; sys_platform != "win32"
 numpy==2.5.4
 scipy==1.18.1
 sentence-transformers==6.3.0

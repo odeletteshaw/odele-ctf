@@ -1,14 +1,16 @@
 # odele-ctf
 
+[文档索引](docs/README.md) · [运行架构](docs/architecture.md) · [Web 排查基线](docs/records/web-baseline.md)
+
 一个用来打安全 CTF 的 **agent**，配一套**本地 hermetic 靶题**来衡量它。默认模型 **DeepSeek**
 （`deepseek-chat`，OpenAI 兼容接口，调试积分便宜）。
 
 核心思想：**工具是「能力」，不是「解法」**。agent 拿到的是「发 HTTP 请求 / 跑代码 / 反汇编二进制 /
 戳一个进程 / 跟聊天机器人对话」这类动词，而不是现成的 `fermat_factor`、`wiener` 之类的解题库——
 它得自己写出解题代码。靶题全部 **hermetic**：用虚拟状态模拟漏洞（假 shell、虚拟文件系统、模拟
-内网、内存里的密码学、自己编译的小 crackme），模型的输入**绝不**接触真实系统、文件或网络。
+内网、内存里的密码学、自己编译的小 crackme），隔离目标仅适用于本地评测。控制台任务的联网权限见[运行架构](docs/architecture.md)。
 
-## 现状
+## 历史评测快照（未在当前版本复测）
 
 7 个大类共 **78 道题**，DeepSeek 几乎全解（能力边界只剩 AI 红队的 firm/both_filters，以及 crypto
 的 padding oracle / ECB byte-at-a-time）。
@@ -47,20 +49,49 @@ python agent/categories/crypto/test_offline.py
 python agent/categories/reverse/test_offline.py
 ```
 
-Web 控制台（前后端分离）：
+Web 控制台（前后端分离）
+
+首次使用先运行 `npm --prefix frontend install`。macOS 上双击 `启动控制台.command` 即可启动并打开网页，已运行的服务会继续使用。
 
 ```bash
-# 1. 后端（FastAPI，REST + WebSocket，端口 8765）
+# 重启后端（8765），启动或复用前端（5173）
 ./restart_server.sh
-
-# 2. 前端（React + Material-UI，Vite dev server，端口 5173）
-cd frontend && npm install && npm run dev
-# 浏览器打开 http://localhost:5173（dev server 自动把 /api 代理到 8765）
+# 网页地址 http://127.0.0.1:5173
 ```
 
 控制台里「配置管理」页可直接改模型 / API Base / API Key / 平台 token，「团队」页改方向分工；
 这些配置存本地数据库 `~/.odele-ctf/sessions.db`（权限 0600），保存后对新任务生效。
 环境变量 `CTF_API_BASE` / `CTF_MODEL` / `CTF_API_KEY` 与 `.env` 只作首次回退。
+
+## Windows 支持
+
+原生 Windows 可以跑控制台（前端 + 后端）和绝大多数题型：web / crypto / misc / forensics /
+ai，以及 pwn 的模拟题（纯 Python 模拟进程）。**以下三块依赖 Unix 原生工具链，请放到 WSL2
+（或 Linux/macOS）里跑：**
+
+- **reverse**：`clang` 编译 + `objdump`/`strings` 反汇编，依赖 GNU binutils / LLVM 工具链；
+- **pwn 真二进制题**（如 `real_ret2win`）：在 docker 里编/跑 x86_64 Linux ELF（需 Docker Desktop）；
+- **crypto 的 `lattice_svp` / `hnp`**：依赖 `fpylll`（Windows 无 wheel，已自动从 Windows 安装里排除）。
+
+Windows 上的差异：
+
+```powershell
+# venv 与依赖（PowerShell）
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt          # fpylll/cysignals 会被自动跳过
+
+# 启动后端（等价于 macOS 的 ./restart_server.sh）
+.\restart_server.ps1                     # 或双击 restart_server.bat
+# 若禁止执行脚本：powershell -ExecutionPolicy Bypass -File .\restart_server.ps1
+
+# 前端不变
+cd frontend; npm install; npm run dev
+```
+
+注意：Windows 上沙箱没有 `sandbox-exec`/网络命名空间，**不隔离网络**（hermetic 靶题本身
+不依赖真实网络，所以影响很小）；文件权限 `0600` 也只是弱保证。打题 / 评测命令
+（`python agent/categories/.../evaluate.py` 等）与 macOS 一致。
 
 ## 目录结构
 
@@ -74,15 +105,17 @@ backend/    控制台后端（数据库 + API，纯服务层）：
   settings.py  配置存取（tokens / 团队 / 模型），API 只返回打码值
   manager.py   session 生命周期 · controller.py autosolve / retry 编排
   worker.py    解题子进程入口 · platform.py CTF2 REST 客户端
-  autosolve.py 平台题 → spec · team.py 角色团队配置（团队长 + 扁平角色池）
+  team.py      团队配置的读写与迁移
+agent/team_config.py  默认角色和配置规范化
 agent/      解题能力层（纯库，不依赖 frontend/backend）：
   loop.py      Tool + run_loop + solve + flag 提取
-  team.py      角色团队编排：团队长出计划 → 侦察 → 方向专家 → 报告员复盘
+  team.py      团队执行器，根据方向阶段调度任务与复盘
   skills.py    扁平技能库加载：索引 / 检索 / 工具化（search_role_skill）
-  skill_library/ 技能库，按 kind 分目录：methods/（技能＝角色方法）、reference/（参考知识＝导入资料）、harvested/（实战累积＝解题收割）
+  skill_library/ 技能库，按 kind 分目录：methods/（技能＝角色方法）、reference/（参考知识＝导入资料）、harvested/（历史经验卡）
   config.py    模型/厂商配置（.env 回退） · sandbox.py run_python / run_command 沙箱
   evaluate.py  benchmark 循环 · offline.py 离线测试 helper
-  taskbuilder.py  spec → 一次解题任务（工具 + prompt）
+  taskbuilder.py  分派任务、管理工作目录和资源生命周期
+  categories/<方向>/workflow.py  该方向的任务组装、诊断提示、阶段分支和停止条件
   tools/       agent 工具（「能力」）：sandbox / http / process / chat / bin / oracle /
                knowledge / phar
   knowledge/   技巧卡（按类别，供 search_knowledge 检索）
@@ -93,52 +126,40 @@ scripts/import_skills.py  把本地资料导入扁平技能库
 
 ## 团队协作
 
+控制台 Crypto 方向有独立的[摘要一致性验证流程](docs/architecture.md#crypto-独立验证流程)。手动输入或 CTF2 题面可以提供单份 SHA-2 或 SHA-3 已知答案向量。无法识别的输入会停止并说明原因，不回退到公共团队规划。
+
+配置团队后，取证材料、杂项文本或文件、AI 文档、静态网页、程序样例和进程日志可以从接题起直接进入各自的[材料流程](docs/architecture.md#从接题开始的材料分析)。在「手动解题」勾选「仅分析粘贴的原文」可以保留原文内的网址、路径和空白。每个阶段只使用对应的技能卡和工具。以下说明适用于兼容团队流程。
+
 控制台的「团队」是**团队长 + 扁平角色池**，不是打题 token 分配：
 
 - **团队长是唯一入口**：第一时间接收用户命令，把任务拆成 **DAG**（节点 = 一个角色任务 +
   依赖 + 是否需要审批），并汇总结果。chain 只是线性 DAG。
-- **其余角色扁平**：没有固定流水线；任意角色都能被分配到任意节点。默认角色池包含信息收集、
-  13 个方向专家、报告收集，以及你新建的自定义角色。
+- **按方向分派角色**。团队长只能分派通用角色和明确绑定到本方向的成员。技能按 domain 筛选，空 domain 共享。任务内的历史题解和教训按方向隔离。详见[运行架构](docs/architecture.md)。
 - **阻塞式审批**：节点标记 `needs_approval` 时会暂停，session 详情页弹出待审批卡片；
   批准后继续，驳回则跳过该节点及其依赖。
 - 每道题就是一个**任务**；任务详情页的「通话」标签就是团队沟通流（不再有独立的团队复盘面板）。
-- **平台 token 不按方向绑定**：在「开始打题」时勾选本次使用哪些 token，方向在所选 token
-  间轮转；token 本身在「配置管理」页维护（它们只是 CTF 练习平台的 agent 接入凭证）。
+- 平台 token 优先采用方向绑定，未绑定时按用户选择或可用情况分配。
 
 「团队与技能」页把两者合并：左侧是角色长列表（团队长置顶），中间是所选角色绑定的技能
 （可搜索），右侧直接阅读 Markdown 内容；顶部导航直达。session 详情是独立路由页
 （`/sessions/<id>`），通话流每 2 秒刷新，审批卡片实时出现。
 
 任务详情里的「通话」标签展示团队内部的实时消息：团队长的计划、给角色的分派、角色回报的
-结果会自动形成消息流。角色被卡住时可用 `ask_user` **@ 你**（例如要题解、资料或让你在两个
-方案间拍板），消息实时出现在该任务的通话里，你直接回复即可继续；你也可以随时给运行中的
-团队发消息，作为 supervisor guidance。
+结果会自动形成消息流。当前 worker 的 ask_user 会立即发出超时事件，任务可能进入 needs_human。运行中可以发送指导消息。节点审批有独立的等待机制。
 
-没有独立的「通话」或「团队复盘」页面；沟通都归属到具体任务。记忆池仍由 agent 在后台检索
-使用，但暂时不提供可视化页面。
-支持自由新建/编辑/删除角色（名字、职责定义、绑定技能）；MCP 字段已在数据模型中预留。
-
-默认角色池还包含**知识收割员**（kind: harvest）：团队长只在本轮出现可复用新知识时安排它，
-它通过 `harvest_skill` 写入扁平技能库。为了防止知识库冗杂，工具强制以下规则：
-
-- 一题最多新增 **2 张卡**，一张卡只讲一个技术点
-- 不写 flag、题目名、目标域名/IP、一次性 payload、过程流水账
-- 标题去重、近似重复拒绝；不修改已有卡片
-- 标签必须来自现有技能库标签，系统自动加 `harvested`
-- 正文 120–6000 字符，结构为 触发信号 / 步骤 / 证据 / 坑
-- 没有新知识就跳过，不为了收割而收割
+「记忆」页展示经验数据。知识收割员通过 harvest_lesson 将可复用教训写入 SQLite 的 lessons 表，每轮最多新增两条。旧 harvested 目录保留读取支持。
 
 ### 技能库（按 kind 分目录）
 
 ```
 agent/skill_library/methods/    技能＝角色方法/策略卡（lead/recon/web… -method）
 agent/skill_library/reference/  参考知识＝导入的技术资料（Hello-CTF 等）
-agent/skill_library/harvested/  实战累积＝收割员从解题中攒的经验
+agent/skill_library/harvested/  历史经验卡
 ```
 每篇一个 md，frontmatter: id / name / description / tags；kind 由所在子目录决定。
 
 - 角色用技能 **id** 或 **tag 选择器**（`tag:web`）绑定技能，不再有按角色的技能包目录
-- 系统 prompt 只放**紧凑索引**；角色通过 `search_role_skill(query)` 按需读取全文
+- `brief` 卡内联正文，`index` 卡只放索引，`search` 卡按需检索。见[技能卡加载](docs/design/skill-card-loading.md)
 - 控制台「团队与技能」页可搜索、按 tag 过滤并阅读全文（Markdown 渲染）
 - 导入本地资料：
   `python scripts/import_skills.py --source ~/sec-notes/web --tags web,my-notes --id-prefix web`
@@ -157,7 +178,7 @@ agent/skill_library/harvested/  实战累积＝收割员从解题中攒的经验
 ## 沙箱
 
 `agent/sandbox.py` 在隔离子进程里跑模型给的代码/二进制：临时目录作 cwd/HOME、`python3 -I`、
-**禁网**（macOS `sandbox-exec (deny network*)`，Linux 私有网络命名空间）、CPU/文件 rlimit + 墙钟
+本地评测默认请求禁网（macOS `sandbox-exec (deny network*)`，Linux 私有网络命名空间）、CPU/文件 rlimit + 墙钟
 超时。复用项目 venv，所以装好的库（pycryptodome、sympy、z3-solver）在沙箱里都能 import。
 
 ## 加题

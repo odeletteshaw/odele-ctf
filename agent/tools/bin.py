@@ -1,6 +1,7 @@
 """The reverse category's agent capabilities: disassemble a binary and run it sandboxed."""
 
 import subprocess
+import sys
 from pathlib import Path
 
 from agent.loop import Tool
@@ -72,7 +73,7 @@ def _triage(binary: Path) -> str:
     script = Path(__file__).resolve().parent / "triage.py"
     try:
         proc = subprocess.run(
-            ["python3", "-I", str(script), str(binary)],
+            [sys.executable, "-I", str(script), str(binary)],
             capture_output=True, text=True, timeout=60,
         )
     except Exception as error:
