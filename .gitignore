@@ -9,3 +9,6 @@ __pycache__/
 .pwn-runs/
 .uploads/
 .task-runs/
+
+# Local pwntools caches
+/.cache/.pwntools-cache-*/
