@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   Box, Paper, Typography, TextField, Button, Stack, Chip, List, ListItemButton,
-  Tabs, Tab, Tooltip, IconButton, MenuItem,
+  Tabs, Tab, Tooltip, IconButton, MenuItem, Checkbox, FormControlLabel,
 } from '@mui/material'
 import PlayArrowIcon from '@mui/icons-material/PlayArrow'
 import StopIcon from '@mui/icons-material/Stop'
@@ -19,7 +19,12 @@ import {
 import SessionPage from './SessionPage.jsx'
 
 const DIRECTIONS = ['web', 'pwn', 'crypto', 'misc', 'reverse', 'others']
-const DIR_LABELS = { web: 'web', pwn: 'pwn', crypto: 'crypto', misc: 'misc', reverse: 'reverse', others: '其它' }
+const MATERIALS = {
+  crypto: 'SHA-2 或 SHA-3 的 JSON 测试向量',
+  web: '静态网页内容', misc: '文字或表格', forensics: '取证材料',
+  ai: '对话文档', reverse: '输入输出样例', pwn: '进程日志',
+}
+const DIR_LABELS = { forensics: '取证', ai: 'AI 文档', web: 'web', pwn: 'pwn', crypto: 'crypto', misc: 'misc', reverse: 'reverse', others: '其它' }
 const ALL = '__all__'
 
 const STATUS = {
@@ -45,6 +50,7 @@ export default function PlayPage() {
   const [statusFilter, setStatusFilter] = useState('all')
   const [selectedId, setSelectedId] = useState(null)
   const [manualText, setManualText] = useState('')
+  const [textOnly, setTextOnly] = useState(false)
   const [tokenStatuses, setTokenStatuses] = useState([])
   const [selectedToken, setSelectedToken] = useState(null)
   const [dirTokens, setDirTokens] = useState({})
@@ -146,11 +152,12 @@ export default function PlayPage() {
 
   // 手动解题：一段话里提取 URL + 附件绝对路径，方向用左侧选中的
   const doManual = async () => {
-    const text = manualText.trim()
-    if (!text) { alert('请把 url 和附件绝对路径写成一段话'); return }
-    const urls = text.match(/https?:\/\/[^\s"'<>]+/g) || []
-    const paths = text.match(/(?:\/(?:Users|home|root)\/|~\/)[^\s"'<>]+/g) || []
-    if (!urls.length && !paths.length) {
+    const literal = (textOnly && MATERIALS[dir]) || (dir === 'crypto' && manualText.trim().startsWith('{'))
+    const text = literal ? manualText : manualText.trim()
+    if (!text.trim()) { alert('请先输入题目或材料'); return }
+    const urls = literal ? [] : text.match(/https?:\/\/[^\s"'<>]+/g) || []
+    const paths = literal ? [] : text.match(/(?:\/(?:Users|home|root)\/|~\/)[^\s"'<>]+/g) || []
+    if (!MATERIALS[dir] && !urls.length && !paths.length) {
       alert('没识别到 URL 或附件绝对路径（URL 以 http(s):// 开头，附件以 /Users/ 或 ~/ 开头）')
       return
     }
@@ -189,10 +196,14 @@ export default function PlayPage() {
             </Typography>
             <Typography variant="caption" color="text.secondary">{sessions.length} 题</Typography>
           </ListItemButton>
-          {DIRECTIONS.map((d) => {
-            const n = sessions.filter((s) => s.category === d && !s.manual).length
+          {[...DIRECTIONS, 'forensics', 'ai'].map((d) => {
+            const manual = !DIRECTIONS.includes(d) || tab === 'manual'
+            const n = sessions.filter((s) => s.category === d && Boolean(s.manual) === manual).length
             return (
-              <ListItemButton key={d} selected={d === dir} onClick={() => setDir(d)}
+              <ListItemButton key={d} selected={d === dir} onClick={() => {
+                setDir(d)
+                if (!DIRECTIONS.includes(d)) setTab('manual')
+              }}
                 sx={{ borderRadius: 1, mb: 0.25, flexDirection: 'column', alignItems: 'stretch', px: 1.5, py: 0.5 }}>
                 <Typography variant="body2" sx={{ fontWeight: d === dir ? 700 : 400 }}>
                   {DIR_LABELS[d] || d}
@@ -209,7 +220,7 @@ export default function PlayPage() {
         {dir !== ALL && (
           <Tabs value={tab} onChange={(e, v) => setTab(v)} variant="fullWidth"
             sx={{ borderBottom: '1px solid', borderColor: 'divider' }}>
-            <Tab label="CTF 打题" value="auto" />
+            <Tab label="CTF 打题" value="auto" disabled={!DIRECTIONS.includes(dir)} />
             <Tab label="手动解题" value="manual" />
           </Tabs>
         )}
@@ -272,10 +283,16 @@ export default function PlayPage() {
           ) : (
             <Stack direction="column" spacing={1}>
               <Typography variant="caption" color="text.secondary">
-                把 URL 和附件绝对路径写成一段话（如「靶机 http://1.2.3.4:8080，附件在 /Users/me/a.zip」），方向是左侧选中的 {DIR_LABELS[dir] || dir}。
+                {MATERIALS[dir] ? `可粘贴${MATERIALS[dir]}，或提供本地附件绝对路径。` : '请输入 URL 或本地附件绝对路径。'}
               </Typography>
+              {MATERIALS[dir] && <FormControlLabel
+                control={<Checkbox size="small" checked={textOnly} onChange={e => setTextOnly(e.target.checked)} />}
+                label="仅分析粘贴的原文，不识别其中的网址或文件路径" />}
+              {dir === 'crypto' && <Typography variant="caption" color="text.secondary">
+                仅核对 algorithm、message 和 expected_hex。可选 encoding 为 utf-8、hex 或 base64。不会提交 Flag。
+              </Typography>}
               <TextField fullWidth size="small" multiline minRows={3}
-                placeholder={'http://1.2.3.4:8080  附件 /Users/me/flag.zip\n题目描述……'}
+                placeholder={MATERIALS[dir] && textOnly ? '粘贴原文，保留空格和换行' : '题目描述或附件路径'}
                 value={manualText} onChange={(e) => setManualText(e.target.value)} />
               <Button fullWidth variant="contained" size="small" startIcon={<SendIcon />} onClick={doManual}>
                 开始解题
