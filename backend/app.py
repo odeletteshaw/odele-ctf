@@ -23,6 +23,9 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
 from backend.controller import Controller
+from backend.memory.api import memory_router
+from backend.memory.report_console import report_router
+from backend.memory.contracts import ConflictError
 from backend.manager import Manager, Session
 from backend.settings import apply_model_settings, settings
 from backend.session_tokens import MissingSessionToken
@@ -63,6 +66,11 @@ async def missing_session_token(request, exc):
     return JSONResponse({"error": str(exc)}, status_code=409)
 
 
+@app.exception_handler(ConflictError)
+async def memory_conflict(request, exc):
+    return JSONResponse({"error": "会话忙、检查点不一致或归档受阻，请刷新后核对运行状态"}, status_code=409)
+
+
 def _fmt_time(ts: float | None) -> str | None:
     if not ts:
         return None
@@ -80,6 +88,7 @@ def session_to_dict(s: Session) -> dict:
         # Manual-solve tasks carry an explicit marker set by manual_solve; the console
         # files them on the 手动解题 page, apart from autosolve/platform sessions.
         "manual": bool((s.spec or {}).get("manual")),
+        "memory_task": (s.spec or {}).get("kind")=="memory-task",
         "created_at": _fmt_time(s.created_at),
         "created_ts": s.created_at or 0,
         "updated_at": _fmt_time(s.updated_at),
@@ -137,9 +146,12 @@ def get_session(session_id: int, reviews: bool = False):
     s = controller.get_session(session_id)
     if s is None:
         return JSONResponse({"error": "not found"}, status_code=404)
-    detail = session_detail_to_dict(s)
-    if reviews:
-        detail["reviews"] = s.state.get("reviews", [])
+    with manager._persistence:
+        detail = session_detail_to_dict(s)
+        detail["progress"] = manager.session_progress(s,history=reviews)
+        detail["isolated_retry"] = manager.memory_mode=="p1" and s.category!="preference-review"
+        if reviews:
+            detail["reviews"] = s.state.get("reviews", [])
     return detail
 
 
@@ -203,12 +215,22 @@ def set_writeup(session_id: int, body: dict):
     return {"ok": True, "chars": len(text)}
 
 
+def expected_checkpoint(body):
+    if not body or "checkpoint" not in body:
+        return None
+    cp = body["checkpoint"]
+    if (not isinstance(cp,dict) or not isinstance(cp.get("run_id"),str)
+            or type(cp.get("version")) is not int or cp["version"]<1):
+        raise ConflictError("invalid checkpoint")
+    return cp["run_id"],cp["version"]
+
+
 @app.post("/api/sessions/{session_id}/guidance")
 def send_guidance(session_id: int, body: dict):
     text = str(body.get("text") or "")
     if not text.strip():
         return JSONResponse({"error": "text is required"}, status_code=400)
-    if not controller.guidance_session(session_id, text):
+    if not controller.guidance_session(session_id, text, expected=expected_checkpoint(body)):
         return JSONResponse({"error": "session not found"}, status_code=404)
     return {"ok": True}
 
@@ -234,8 +256,8 @@ def approve_session(session_id: int, body: dict):
 
 
 @app.post("/api/sessions/{session_id}/retry")
-def retry_session(session_id: int):
-    ok = controller.retry_session(session_id)
+def retry_session(session_id: int, body: dict | None = None):
+    ok = controller.retry_session(session_id, expected=expected_checkpoint(body))
     if not ok:
         return JSONResponse({"error": "not found"}, status_code=404)
     return {"ok": True}
@@ -479,16 +501,8 @@ def team_packs():
             "stages": stages(), "domains": domains(), "phases": phases()}
 
 
-@app.get("/api/memory/lessons")
-def memory_lessons():
-    from agent.memory import list_lessons
-    return {"lessons": list_lessons()}
-
-
-@app.delete("/api/memory/lessons/{lesson_id}")
-def memory_delete_lesson(lesson_id: int):
-    from agent.memory import delete_lesson
-    return {"ok": delete_lesson(lesson_id)}
+app.include_router(memory_router(manager))
+app.include_router(report_router(controller))
 
 
 @app.post("/api/team/roles")

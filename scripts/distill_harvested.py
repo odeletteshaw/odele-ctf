@@ -20,6 +20,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from agent import skills  # noqa: E402
 from agent.loop import complete  # noqa: E402
+from backend.db import DEFAULT_PATH  # noqa: E402
+from backend.memory.switch import legacy_enabled  # noqa: E402
 from agent.memory import add_lesson  # noqa: E402
 
 PROMPT = (
@@ -46,6 +48,8 @@ def _parse_json(text: str) -> dict | None:
 
 
 def main() -> None:
+    if not legacy_enabled(DEFAULT_PATH):
+        raise SystemExit("Legacy import disabled for this database")
     dry = "--dry-run" in sys.argv
     delete = "--delete" in sys.argv
     done = added = merged = skipped = 0

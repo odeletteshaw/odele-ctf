@@ -1,15 +1,17 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import {
   Paper, Typography, Box, Stack, Chip, Button, IconButton, Tooltip, Alert,
-  Tabs, Tab, Divider, TextField, Avatar,
+  Tabs, Tab, Divider, TextField, Avatar, LinearProgress,
 } from '@mui/material'
 import ArrowBackIcon from '@mui/icons-material/ArrowBack'
 import SendIcon from '@mui/icons-material/Send'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
-import { getSession, approveSession, sendGuidance, sendReply } from '../api.js'
+import { getSession, approveSession, sendGuidance, sendReply, retrySession } from '../api.js'
 import FlowGraph from '../components/FlowGraph.jsx'
+
+const ReportDetail = lazy(() => import('./ReportPage.jsx').then(m => ({ default:m.ReportDetail })))
 
 const STATUS = {
   running: { label: '进行中', color: 'warning' },
@@ -17,6 +19,8 @@ const STATUS = {
   solved: { label: '已解', color: 'success' },
   failed: { label: '失败', color: 'error' },
   error: { label: '错误', color: 'error' },
+  completed: { label: '已完成', color: 'success' },
+  interrupted: { label: '已中断', color: 'warning' },
   cancelled: { label: '已停止', color: 'warning' },
   needs_human: { label: '待人工', color: 'warning' },
   idle: { label: '待命', color: 'default' },
@@ -97,11 +101,41 @@ function MessageBubble({ m, onReply }) {
   )
 }
 
+const modes = { new: '首次运行', retry: '从头重试', resume: '继续' }
+const stepLabels = { pending: '待处理', started: '处理中', confirmed: '已确认', review: '待核对' }
+
+function ProgressPanel({ data }) {
+  const count = data.steps.filter(p => p.status === 'confirmed').length
+  const review = data.steps.filter(p => p.status === 'review').length
+  return (
+    <Box sx={{ mt: 1.5 }}>
+      <Stack direction="row" alignItems="center" flexWrap="wrap" gap={1}>
+        <Typography variant="body2" fontWeight={600}>{modes[data.mode]} · 已确认 {count}/{data.steps.length}</Typography>
+        {review > 0 && <Chip size="small" color="warning" label={review + ' 项待核对'} />}
+        <Typography variant="caption" color="text.secondary">
+          检查点 v{data.version} · {new Date(data.saved_ms).toLocaleString()}
+          {data.parent_version && ' · 继承自 v' + data.parent_version}
+        </Typography>
+      </Stack>
+      <LinearProgress aria-label="已确认进度" variant="determinate" value={100 * count / data.steps.length} sx={{ my: 1 }} />
+      <Box component="details">
+        <Box component="summary" sx={{ cursor: 'pointer', fontSize: 13 }}>步骤与恢复范围</Box>
+        <Stack direction="row" gap={1} flexWrap="wrap" sx={{ my: 1, maxHeight: 120, overflow: 'auto' }}>
+          {data.steps.map(p => <Chip key={p.key} size="small" variant="outlined"
+            label={(p.key === 'session' ? '整轮会话' : p.key) + ' · ' + stepLabels[p.status]} />)}
+        </Stack>
+        <Typography variant="caption">继续仅保留有效确认。未确认步骤需核对，旧对话只供查阅。从头重试清空进度与补充输入。</Typography>
+      </Box>
+    </Box>
+  )
+}
+
 export default function SessionPage({ id: propId, embedded = false }) {
   const params = useParams()
   const id = propId ?? params.id
   const navigate = useNavigate()
   const [session, setSession] = useState(null)
+  const [starting, setStarting] = useState(false)
   const [error, setError] = useState('')
   const [tab, setTab] = useState(0)
   const [text, setText] = useState('')
@@ -147,6 +181,17 @@ export default function SessionPage({ id: propId, embedded = false }) {
     } catch (e) { setError(e.message) }
   }
 
+  const restart = async () => {
+    if (starting || !window.confirm('归档本轮原文并从头重试？新一轮不继承已确认进度、复盘或补充输入。')) return
+    setStarting(true)
+    try {
+      await retrySession(id, session.progress)
+      setText('')
+      await refresh()
+    } catch (e) { setError(e.message) }
+    finally { setStarting(false) }
+  }
+
   const send = async () => {
     if (!session || !text.trim()) return
     try {
@@ -154,7 +199,7 @@ export default function SessionPage({ id: propId, embedded = false }) {
       // ask_user）；否则一律走 guidance——已结束的会话会用它重跑（带上用户给的题解）。
       const live = session.status === 'running' || session.status === 'preparing'
       if (live && pendingMention) await sendReply(id, text.trim())
-      else await sendGuidance(id, text.trim())
+      else await sendGuidance(id, text.trim(), session.progress)
       setText('')
       refresh()
     } catch (e) { setError(e.message) }
@@ -179,6 +224,10 @@ export default function SessionPage({ id: propId, embedded = false }) {
     )
   }
 
+  if (session.memory_task) return <Suspense fallback="正在加载报告…">
+    <ReportDetail key={id} id={id} refresh={refresh} Progress={ProgressPanel} checkpoint={session.progress} />
+  </Suspense>
+
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, height: embedded ? '100%' : 'calc(100vh - 112px)', minHeight: embedded ? 0 : 560 }}>
       <Paper sx={{ p: 2 }}>
@@ -201,6 +250,12 @@ export default function SessionPage({ id: propId, embedded = false }) {
         <Typography variant="body1" sx={{ mt: 1, fontFamily: 'Menlo,monospace', color: 'success.main' }}>
           FLAG {session.flag || '—'}
         </Typography>
+        {session.progress && <ProgressPanel data={session.progress} />}
+        {session.isolated_retry && !session.is_running && session.status !== 'preparing' &&
+          <Stack direction="row" alignItems="center" gap={1}>
+            <Button size="small" disabled={starting} onClick={restart}>从头重试</Button>
+            {!session.progress && <Typography variant="caption">无可信检查点，仅归档旧记录</Typography>}
+          </Stack>}
         {session.verification && (
           <Alert severity={session.verification === 'match' ? 'success' : session.verification === 'error' ? 'error' : 'warning'} sx={{ mt: 1.5 }}>
             {session.verification_summary}。仅核对给定向量，未提交 Flag。
@@ -294,6 +349,11 @@ export default function SessionPage({ id: propId, embedded = false }) {
               <Typography color="text.secondary" variant="body2">
                 复盘仅供查看。重试或继续解题后，上一轮记录会保存在这里。
               </Typography>
+              {session.progress?.archives?.map(a => (
+                <Typography variant="body2" key={a.run_id}>
+                  {new Date(a.archived_ms).toLocaleString()} · {modes[a.mode]} · 原文已归档 {a.events} 条
+                </Typography>
+              ))}
               {session.reviews?.length === 0 && <Typography>暂无历史轮次</Typography>}
               {session.reviews?.map((run, i) => (
                 <Box component="details" key={i} sx={{ borderBottom: 1, borderColor: 'divider', pb: 1 }}>
@@ -326,11 +386,11 @@ export default function SessionPage({ id: propId, embedded = false }) {
                   ? `回复 @${pendingMention.from}…`
                   : session.is_running
                     ? '给团队发消息（supervisor guidance）…'
-                    : '补充题解 / 提示，带这条信息继续解题（会重跑）…'} />
+                    : session.isolated_retry ? '输入本轮补充说明，旧复盘不进入新请求' : '补充题解 / 提示，带这条信息继续解题（会重跑）…'} />
               <Button variant="contained" endIcon={<SendIcon />} onClick={send}
-                disabled={!text.trim()}
+                disabled={starting || !text.trim()}
                 sx={{ whiteSpace: 'nowrap', flexShrink: 0 }}>
-                {session.is_running || pendingMention ? '发送' : '继续解题'}
+                {session.is_running || pendingMention ? '发送' : session.isolated_retry ? '继续执行' : '继续解题'}
               </Button>
             </Stack>
           </>

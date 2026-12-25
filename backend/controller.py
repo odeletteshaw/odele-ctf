@@ -11,6 +11,7 @@ import time
 from typing import Any, Callable
 
 from backend.manager import Manager, Session
+from backend.memory.contracts import ConflictError
 from backend.platform import PlatformClient, list_tokens
 from backend.settings import mask_secret, settings
 from backend.team import load_team
@@ -102,7 +103,8 @@ class Controller:
         self._listeners: list[Callable[[], None]] = []
         self._target_gone_retries: dict[int, int] = {}
         self._quota_cache: dict[int, tuple[float, dict[str, Any]]] = {}
-        self._cleanup_stale_envs()
+        if manager.memory_mode in ("legacy","p1"):
+            self._cleanup_stale_envs()
 
     # ---- change notification ---------------------------------------------
     def on_change(self, cb: Callable[[], None]) -> None:
@@ -211,6 +213,7 @@ class Controller:
         """Start autosolve. 不同方向可同时打题：只在已有的 running 槽上叠加新方向，
         不重置现有槽。用户传 token_indices 时严格使用选中的 token（忙则报错，不自动回退
         到 0-2）；不传时自动选一个空闲 token。"""
+        self.manager.require_tasks()
         tokens = list_tokens()
         if not tokens:
             return "没有 token（在配置页添加 CTF2 agent token）"
@@ -374,13 +377,16 @@ class Controller:
         self._bump()
         return True
 
-    def guidance_session(self, session_id: int, text: str) -> bool:
+    def guidance_session(self, session_id: int, text: str, *, expected=None) -> bool:
+        self.manager.require_tasks()
         session = self.get_session(session_id)
         if session is None:
             return False
         text = text.strip()
         if not text:
             return False
+        if expected is not None and expected[0]!=session.state.get("session_run"):
+            raise ConflictError("stale session")
         if session.is_running():
             # Live run: inject as supervisor guidance the worker will pick up.
             session.send_guidance(text)
@@ -396,6 +402,12 @@ class Controller:
         # a writeup/hint, keep going" — re-launch the solve with the user's info appended as
         # context so the team replans from it (and still reproduces the flag with its tools).
         spec = dict(session.spec or {})
+        if self.manager.memory_mode=="p1":
+            self.manager.start_attempt(session,spec,"resume",text=text,expected=expected)
+            self._bump()
+            return True
+        if session.state.get("session_run"):
+            return False
         prior = str(spec.get("context") or "")
         spec["context"] = (prior + "\n\n" if prior else "") + f"[用户补充] {text}"
         spec.setdefault("team", load_team())
@@ -415,6 +427,7 @@ class Controller:
         return True
 
     def reply_session(self, session_id: int, text: str) -> bool:
+        self.manager.require_tasks()
         session = self.get_session(session_id)
         if session is None:
             return False
@@ -433,6 +446,7 @@ class Controller:
 
     def approve_session(self, session_id: int, node: str, approved: bool) -> bool:
         """Resolve a DAG-node approval request from the console."""
+        self.manager.require_tasks()
         session = self.get_session(session_id)
         if session is None:
             return False
@@ -448,16 +462,15 @@ class Controller:
 
     def batch_delete(self) -> int:
         doomed = [s for s in self.manager.sessions if s.state["status"] in FAILED_STATUSES]
-        self.manager.check_deletable(doomed)
-        for s in doomed:
-            self.manager.delete(s)
+        self.manager.delete_many(doomed)
         if doomed:
             self._bump()
         return len(doomed)
 
-    def retry_session(self, session_id: int) -> bool:
+    def retry_session(self, session_id: int, *, expected=None) -> bool:
+        self.manager.require_tasks()
         s = self.get_session(session_id)
-        if not s:
+        if not s or s.category=="preference-review":
             return False
         spec = s.spec or {}
         new_spec = dict(spec)
@@ -469,6 +482,12 @@ class Controller:
             new_spec["challenge_id"] = cid
             new_spec["ground_id"] = gid
         # 重试带上一轮复盘：解题经验 + 失败原因 + 用户给过的全部题解，避免重走死路。
+        if self.manager.memory_mode=="p1":
+            self.manager.start_attempt(s,new_spec,"retry",expected=expected)
+            self._bump()
+            return True
+        if s.state.get("session_run"):
+            return False
         recap = _retry_recap(s)
         if recap:
             new_spec["prior_attempts"] = recap
@@ -487,7 +506,26 @@ class Controller:
         self._bump()
         return True
 
+    def run_memory_task(self, plan, *, title="普通任务", session_id=None, action="new",
+                        reset=(), expected=None, request_id=None) -> Session:
+        """Synchronous trusted host entry. No model or access policy from HTTP or stored specs."""
+        self.manager.require_tasks()
+        from backend.memory.session_tasks import SPEC
+        try:
+            if action=="new":
+                if session_id is not None or expected is not None or reset:
+                    raise ConflictError("unexpected prior run")
+                return self.manager.new_session(dict(SPEC),title,"ordinary",plan=plan,request_id=request_id)
+            session = self.get_session(session_id)
+            if not session or action not in ("resume","retry") or expected is None:
+                raise ConflictError("expected a specific session checkpoint")
+            self.manager.start_attempt(session,SPEC,action,plan=plan,reset=reset,expected=expected,request_id=request_id)
+            return session
+        finally:
+            self._bump()
+
     def manual_solve(self, spec: dict, title: str) -> int:
+        self.manager.require_tasks()
         spec = dict(spec)
         spec["manual"] = True  # explicit marker: filed under the 手动解题 page
         spec.setdefault("team", load_team())
@@ -553,6 +591,9 @@ class Controller:
     # ---- driving loop (call periodically) ---------------------------------
     def step(self) -> None:
         try:
+            if self.manager.enforce_stop():
+                self._auto_slots.clear()
+                return
             self.manager.drain_all()
             self._check_target_gone()
             self._autosolve_step()

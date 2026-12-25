@@ -61,6 +61,12 @@ def mode(db: sqlite3.Connection, *, requested=None) -> str:
     return "recovery" if state == "recovery" or requested == "recovery" else "p1"
 
 
+def require_dispatch(db):
+    from .contracts import ConflictError
+    if mode(db)!="p1":
+        raise ConflictError("task dispatch suspended")
+
+
 def legacy_enabled(path: Path) -> bool:
     if not path.exists():
         return os.environ.get("ODELE_MEMORY_MODE", "auto") in ("auto", "legacy")

@@ -12,20 +12,39 @@ from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from agent.loop import flag_candidates, generate_writeup, solve  # noqa: E402
-from agent.local_benchmarks import local_runner  # noqa: E402
 from backend.session_tokens import token_ref  # noqa: E402
 from backend.worker_events import WorkerChannel  # noqa: E402
-import agent.config as agent_config  # noqa: E402
+
+
+# Keep ordinary provider configuration out of isolated no-tool processes.
+def solve(*args, **kwargs):
+    from agent.loop import solve as run
+    return run(*args, **kwargs)
+
+
+def generate_writeup(*args, **kwargs):
+    from agent.loop import generate_writeup as generate
+    return generate(*args, **kwargs)
+
+
+def local_runner(spec):
+    from agent.local_benchmarks import local_runner as select
+    return select(spec)
 
 
 def worker_main(spec: dict[str, Any], events_q: Any, guidance_q: Any,
-                approvals_q: Any = None, replies_q: Any = None, *, preference_review=None) -> None:
+                approvals_q: Any = None, replies_q: Any = None, *, preference_review=None, tool_free=None) -> None:
+    if tool_free is not None:
+        if spec or preference_review is not None:
+            raise ValueError("tool-free worker cannot carry other task options")
+        from backend.memory.task_worker import worker as run_tasks
+        return run_tasks(*tool_free)
     if preference_review is not None:
         if spec:
             raise ValueError("review cannot carry task options")
         from backend.memory.review_worker import worker
         return worker(*preference_review)
+    import agent.config as agent_config
     channel = WorkerChannel(events_q, guidance_q, approvals_q, replies_q)
     resources = ExitStack()
     try:
@@ -45,6 +64,7 @@ def worker_main(spec: dict[str, Any], events_q: Any, guidance_q: Any,
 
 
 def _run_session(spec: dict[str, Any], channel: WorkerChannel, resources: ExitStack) -> None:
+    from agent.loop import flag_candidates
     # Real targets may not use flag{...}; honor a custom prefix.
     pattern = None
     if spec.get("kind") == "custom" and not spec.get("ctf2_token"):

@@ -28,6 +28,8 @@ const STATUS = {
   solved: { label: '已解', color: 'success' },
   failed: { label: '失败', color: 'error' },
   error: { label: '错误', color: 'error' },
+  completed: { label: '已完成', color: 'success' },
+  interrupted: { label: '已中断', color: 'warning' },
   cancelled: { label: '已停止', color: 'warning' },
   needs_human: { label: '待人工', color: 'warning' },
 }
@@ -329,7 +331,7 @@ export default function PlayPage() {
                   <Stack direction="row" spacing={0.25} className="rowActions" sx={{ opacity: 0, transition: 'opacity .15s' }}>
                     {s.is_running
                       ? <Tooltip title="停止"><IconButton size="small" color="error" onClick={act(() => stopSession(s.id).then(refresh))}><StopIcon fontSize="small" /></IconButton></Tooltip>
-                      : FAILED.includes(s.status) && <Tooltip title="重试"><IconButton size="small" onClick={act(() => retrySession(s.id).then(refresh))}><ReplayIcon fontSize="small" /></IconButton></Tooltip>}
+                      : !s.memory_task && FAILED.includes(s.status) && <Tooltip title="重试"><IconButton size="small" onClick={act(() => retrySession(s.id).then(refresh))}><ReplayIcon fontSize="small" /></IconButton></Tooltip>}
                     <Tooltip title="删除"><IconButton size="small" color="error" onClick={act(() => deleteSession(s.id).then(refresh))}><DeleteIcon fontSize="small" /></IconButton></Tooltip>
                   </Stack>
                 </Stack>

@@ -7,9 +7,15 @@ loaded at startup; transcripts are loaded lazily on selection and saved incremen
 so a long history no longer forces an 8 MB JSON file to be read and rewritten on every
 change."""
 
+from copy import copy
 import itertools
+from contextlib import ExitStack
+from backend.memory.host import exclusive
 import json
 import multiprocessing as mp
+import queue
+import sqlite3
+import threading
 import sys
 import time
 from pathlib import Path
@@ -17,6 +23,12 @@ from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+from backend.memory.contracts import ConflictError
+from backend.memory import lifecycle
+from backend.memory.runtime import RunService
+from backend.memory.transaction import Store
+from backend.memory.session_cleanup import closed_runs, erase
+from backend.memory.switch import active_count, mode, project_id
 from backend import db  # noqa: E402
 from backend.session_tokens import TokenPool
 from backend.worker import worker_main  # noqa: E402
@@ -61,10 +73,7 @@ class Session:
         self.category = category
         self.title = title
         self.folder = folder
-        self.events: Any = _CTX.Queue()
-        self._guidance: Any = _CTX.Queue()
-        self._approvals: Any = _CTX.Queue()
-        self._replies: Any = _CTX.Queue()
+        self._init_channels()
         self._proc: Any = None  # created in start()
         self.started_at: float | None = None
         self.created_at: float | None = time.time()
@@ -72,6 +81,7 @@ class Session:
         self.transcript: list[dict[str, Any]] = []
         self._loaded = True  # transcript is fully in memory (False for restored sessions)
         self._stale_env = False  # set when restored mid-run: may hold an un-cleaned container
+        self.task_answers: dict[str,str] = {}  # delivery only, never restored or used as history
         self.state: dict[str, Any] = fresh_state()
         if inherit is not None:
             # A continued session carries the previous attempt's findings forward so the
@@ -85,6 +95,14 @@ class Session:
                 note += f": {preview}{' …' if len(paths) > 6 else ''}"
             self.transcript.append({"type": "note", "text": note})
 
+    def _init_channels(self):
+        # The memory task Worker uses its own pipe. These queues stay in the host.
+        channel = queue.SimpleQueue if self.spec.get("kind")=="memory-task" else _CTX.Queue
+        self.events = channel()
+        self._guidance = channel()
+        self._approvals = channel()
+        self._replies = channel()
+
     @staticmethod
     def platform_credentials(spec: dict) -> dict:
         if "ctf2_token_ref" not in spec and "token_refs" not in spec:
@@ -94,6 +112,8 @@ class Session:
         return TokenPool(settings.tokens()).for_worker(spec)
 
     def start(self, *, credentials: dict | None = None) -> None:
+        if self.category=="preference-review" or self.spec.get("kind")=="memory-task":
+            raise ConflictError("use the trusted host entry")
         worker_spec = db.session_spec(self.spec)
         if credentials is None:
             credentials = self.platform_credentials(worker_spec)
@@ -118,6 +138,9 @@ class Session:
 
     def stop(self) -> None:
         """Interrupt the running solve by terminating its subprocess."""
+        if getattr(self,"_host_stop",None) is not None:
+            self._host_stop.set()
+            return
         if self._proc and self._proc.is_alive():
             self._proc.terminate()
             self._proc.join(timeout=3)
@@ -133,7 +156,7 @@ class Session:
     def reset(self, spec: dict[str, Any]) -> None:
         """Reuse this session (keeping its id) for a fresh attempt with a new spec."""
         # Display-only history stays in session state, outside the worker spec.
-        history = self.state.get("reviews", [])
+        history = list(self.state.get("reviews", []))
         history.append({
             "status": self.state["status"],
             "error": self.state.get("error"),
@@ -142,14 +165,12 @@ class Session:
             "summaries": self.state.get("review_summaries", []),
         })
         self.spec = db.session_spec(spec)
-        self.events = _CTX.Queue()
-        self._guidance = _CTX.Queue()
-        self._approvals = _CTX.Queue()
-        self._replies = _CTX.Queue()
+        self._init_channels()
         self._proc = None
         self.started_at = None
         self.transcript = []
         self._loaded = True
+        self.task_answers = {}
         self.state = fresh_state()
         self.state["reviews"] = history
 
@@ -303,6 +324,7 @@ class Session:
         s.created_at = created_at
         s.updated_at = updated_at if updated_at is not None else created_at
         s.transcript = []
+        s.task_answers = {}
         s._loaded = False  # transcript loads lazily on selection
         s._stale_env = False
         # Restored sessions are never running; merge the stored state over the defaults
@@ -319,7 +341,8 @@ class Session:
                     notes.append(msg["text"])
             s.state["review_inputs"] = notes
         s.state.setdefault("review_summaries", [r for r in (s.state["roles"] or []) if r.get("summary")])
-        if s.state.get("status") in ("running", "preparing"):
+        if (s.state.get("status") in ("running", "preparing")
+                or (s.state.get("session_run") and not s.state.get("done"))):
             s.state["status"] = "cancelled"
             s.state["done"] = True
             s._stale_env = True  # 上次运行遗留：可能有未清理的容器环境
@@ -331,19 +354,54 @@ class Manager:
 
     def __init__(self, path: str | Path | None = None) -> None:
         self.path = Path(path) if path else db.DEFAULT_PATH
-        self._db = db.connect(self.path)
+        self._persistence = threading.RLock()
+        self._resources = ExitStack()
         try:
+            self._resources.enter_context(exclusive(self.path))
+            self._db = db.connect(self.path)
+            self._resources.callback(self._db.close)
+            self.memory_mode = mode(self._db)
+            self.memory_project = project_id()
+            if self.memory_mode=="p1":
+                from backend.memory.disputes import reconcile_existing
+                reconcile_existing(Store(self.path),self.memory_project)
             self.sessions: list[Session] = []
             self.folders: list[str] = []
             self.active: Session | None = None
             self._last_save = 0.0  # throttle live transcript persistence
             self._load()
         except BaseException:
-            self._db.close()
+            self._resources.close()
             raise
 
     def close(self) -> None:
-        self._db.close()
+        with self._persistence:
+            if any(getattr(s,"_host_stop",None) is not None for s in self.sessions):
+                raise ConflictError("cannot release host during dispatch")
+            for session in self.sessions:
+                if session._proc is not None and session.is_running() and session._proc.is_alive() is True:
+                    session.stop()
+            self._resources.close()
+
+    def require_tasks(self):
+        with self._persistence:
+            if self.memory_mode not in ("legacy","p1") or mode(self._db)!=self.memory_mode:
+                raise ConflictError("task dispatch suspended")
+
+    def enforce_stop(self):
+        try:
+            self.require_tasks()
+            return False
+        except ConflictError:
+            with self._persistence:
+                changed = False
+                for session in self.sessions:
+                    if session.is_running():
+                        session.stop()
+                        changed |= session.state["done"]
+                if changed:
+                    self.save()
+            return True
 
     def _load(self) -> None:
         self.folders = [r[0] for r in self._db.execute("SELECT name FROM folders")]
@@ -351,16 +409,36 @@ class Manager:
             "SELECT id, category, title, folder, status, flag, spec, state, created_at, updated_at "
             "FROM sessions ORDER BY id"
         ).fetchall()
+        repaired = False
         for row in rows:
             try:
-                self.sessions.append(Session.from_row(row))
+                session = Session.from_row(row)
             except Exception:
                 continue
+            rid = session.state.get("session_run")
+            if rid and (self.memory_mode=="recovery" or
+                        (session.spec.get("kind")=="memory-task" and self.memory_mode=="p1")):
+                # This single-host Manager owns recovery after the prior host has exited.
+                status = self._task_status(session,rid)
+                if status=="running":
+                    RunService(Store(self.path),self.memory_project).recover_orphans(lifecycle.write(),(rid,))
+                    status = self._task_status(session,rid)
+                if row[4]!=status or session.state["status"]!=status or not session.state["done"]:
+                    session.state.update(status=status,done=True)
+                    repaired = True
+            self.sessions.append(session)
         if self.sessions:
             Session._ids = itertools.count(max(s.id for s in self.sessions) + 1)
         # 恢复自 running 的 session 状态已改为 cancelled，立即持久化，避免重启后数据库仍显示 running
-        if any(getattr(s, "_stale_env", False) for s in self.sessions):
+        if repaired or any(getattr(s, "_stale_env", False) for s in self.sessions):
             self.save()
+
+    def _task_status(self,session,rid):
+        row = self._db.execute("""SELECT status FROM runs WHERE session_id=? AND project_id=?
+            AND run_id=?""",(session.id,self.memory_project,rid)).fetchone()
+        if not row:
+            raise ConflictError("missing or foreign task run")
+        return row[0]
 
     def load_transcript(self, session: Session) -> list[dict[str, Any]]:
         """Load a restored session's transcript from the DB on first selection."""
@@ -375,17 +453,34 @@ class Manager:
         return session.transcript
 
     def save(self) -> None:
+        with self._persistence, self._db:
+            self._save()
+
+    def _save(self) -> None:
         """Persist sessions and folders incrementally (upsert, no full-file rewrite)."""
         for s in self.sessions:
+            run_id = s.state.get("session_run")
+            if (run_id and self.memory_mode=="p1" and s.state.get("done")
+                    and self._db.execute("SELECT 1 FROM runs WHERE run_id=? AND status='running'",
+                                         (run_id,)).fetchone()):
+                prev = self._db.row_factory
+                self._db.row_factory = sqlite3.Row
+                try:
+                    lifecycle.close(self._db,self.memory_project,s.id,run_id,s.state)
+                finally:
+                    self._db.row_factory = prev
             if s._loaded:
                 # save() is only reached on real changes (drain throttle / finalize /
                 # explicit actions), so "now" is the session's last update time.
                 s.updated_at = time.time()
                 self._db.execute(
-                    "INSERT OR REPLACE INTO sessions "
+                    "INSERT INTO sessions "
                     "(id, category, title, folder, status, flag, spec, state, transcript, "
                     " created_at, updated_at) "
-                    "VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+                    "VALUES (?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET "
+                    "category=excluded.category,title=excluded.title,folder=excluded.folder,"
+                    "status=excluded.status,flag=excluded.flag,spec=excluded.spec,state=excluded.state,"
+                    "transcript=excluded.transcript,updated_at=excluded.updated_at",
                     (s.id, s.category, s.title, s.folder,
                      s.state.get("status"), s.state.get("flag"),
                      json.dumps(db.session_spec(s.spec), ensure_ascii=False),
@@ -408,7 +503,6 @@ class Manager:
         self._db.executemany(
             "INSERT OR IGNORE INTO folders (name) VALUES (?)", [(f,) for f in self.folders]
         )
-        self._db.commit()
 
     def new_folder(self, name: str) -> bool:
         name = name.strip()
@@ -422,21 +516,69 @@ class Manager:
         """Delete a folder and all its sessions."""
         if name not in self.folders:
             return
-        self.folders.remove(name)
         doomed = [s for s in self.sessions if s.folder == name]
-        for s in doomed:
-            if s.is_running():
-                s.stop()
-            if s in self.sessions:
-                self.sessions.remove(s)
-            if self.active is s:
-                self.active = None
-            self._db.execute("DELETE FROM sessions WHERE id=?", (s.id,))
+        self.delete_many(doomed, folder=name)
+
+    def new_preference_review(self, title, folder=None):
+        if mode(self._db)!="p1":
+            raise ConflictError("memory unavailable")
+        session = Session({},title,"preference-review",folder=folder)
+        self.sessions.append(session)
+        self.active = session
         self.save()
+        return session
+
+    def review_preferences(self, session, keys, transport, **options):
+        """Trusted, synchronous review entry. No arbitrary session spec enters this worker."""
+        self.require_tasks()
+        from backend.memory.review_worker import run_review
+        with self._persistence:
+            if (session not in self.sessions or session.category!="preference-review" or session.is_running()
+                    or getattr(session,"_host_stop",None) is not None or mode(self._db)!="p1"):
+                raise ConflictError("review session unavailable")
+            session._host_stop = _CTX.Event()
+            session.state.update(status="running",done=False)
+        try:
+            self.save()
+            run = run_review(self.path,self.memory_project,session.id,keys,transport,
+                             cancelled=session._host_stop,**options)
+        except BaseException:
+            session.state.update(status="cancelled",done=True)
+            raise
+        else:
+            session.state.update(status="completed",done=True)
+            return run
+        finally:
+            session._host_stop = None
+            self.save()
 
     def new_session(self, spec: dict[str, Any], title: str, category: str,
-                    folder: str | None = None, inherit: Session | None = None) -> Session:
+                    folder: str | None = None, inherit: Session | None = None, *, plan=None, request_id=None) -> Session:
+        self.require_tasks()
+        if plan is not None:
+            from backend.memory.session_tasks import SPEC
+            if (spec!=SPEC or inherit is not None or category=="preference-review"
+                    or self.memory_mode!="p1" or mode(self._db)!="p1"):
+                raise ConflictError("expected a tool-free session")
+            session = Session(spec,title,category,folder=folder)
+            session.state["status"] = "preparing"
+            run = self.start_attempt(session,spec,"new",plan=plan,request_id=request_id,_create=True)
+            with self._persistence:
+                for current in self.sessions:
+                    if current.state.get("session_run")==run:
+                        return current
+                raise ConflictError("task superseded or removed")
+        if request_id is not None or spec.get("kind")=="memory-task":
+            raise ConflictError("missing host plan")
         session = Session(spec, title, category, folder=folder, inherit=inherit)
+        if self.memory_mode=="p1":
+            with self._persistence:
+                self.sessions.append(session)
+                self.active = session
+                session.state["status"] = "preparing"
+                self.save()
+                self.start_attempt(session,spec,"new")
+            return session
         session.start()
         self.sessions.append(session)
         self.active = session
@@ -447,6 +589,7 @@ class Manager:
                             folder: str | None = None) -> Session:
         """Create a placeholder session that is visible but not yet solving; its spec can be
         filled in and started later with start_solve()."""
+        self.require_tasks()
         session = Session(spec, title, category, folder=folder)
         session.state["status"] = "preparing"
         self.sessions.append(session)
@@ -454,13 +597,196 @@ class Manager:
         self.save()
         return session
 
-    def start_pending_session(self, session: Session, spec: dict[str, Any]) -> None:
+    def start_pending_session(self, session: Session, spec: dict[str, Any], *, plan=None, request_id=None) -> None:
+        self.require_tasks()
+        if plan is not None or request_id is not None:
+            self.start_attempt(session,spec,"new",plan=plan,request_id=request_id)
+            return
         """Give a placeholder session its real spec and start solving it."""
         clean = db.session_spec(spec)
         credentials = session.platform_credentials(clean)
+        if self.memory_mode=="p1":
+            self.start_attempt(session,clean,"new",credentials=credentials)
+            return
         session.spec = clean
         session.start(credentials=credentials)
         self.save()
+
+    def task_output(self, session, key):
+        """Return an attributed fragment from a completed task, never from display history."""
+        from backend.memory.inputs import _confirmed
+        with self._persistence:
+            rid = session.state.get("session_run")
+            result = getattr(session,"_delivered",None)
+            if (session not in self.sessions or mode(self._db)!="p1" or not result
+                    or result[0]!=rid or key not in result[1] or self._task_status(session,rid)!="completed"):
+                raise ConflictError("original response unavailable")
+            service = RunService(Store(self.path),self.memory_project)
+            ref = service.history_ref(lifecycle.write(),rid,key)
+            return _confirmed(self.memory_project,result[1][key],ref)
+
+    def session_progress(self, session, *, history=False):
+        with self._persistence:
+            rid = session.state.get("session_run")
+            if not rid or session not in self.sessions or self.memory_mode not in ("p1","recovery"):
+                return None
+            return lifecycle.progress(self.path,self.memory_project,session.id,rid,history)
+
+    def checkpoint_step(self, session, run_id, version, key, action, artifact_ref=None, *, product=None):
+        """Only the trusted host may confirm a verified step or reconcile uncertain work."""
+        with self._persistence:
+            if (self.memory_mode!="p1" or session not in self.sessions
+                    or session.spec.get("kind")=="memory-task"
+                    or not run_id or session.state.get("session_run")!=run_id
+                    or not session.is_running()):
+                raise ConflictError("inactive session attempt")
+            service = RunService(Store(self.path),self.memory_project)
+            return service.advance(lifecycle.write(),run_id,version,key,action,artifact_ref,product=product)
+
+    def start_attempt(self, session, spec, action, *, credentials=None, text=None,
+                      steps=None, expected=None, plan=None, reset=(), request_id=None, _create=False):
+        """Only trusted Python callers supply a plan. Never resolve one from session JSON."""
+        self.require_tasks()
+        if plan is None:
+            if request_id is not None or _create or reset or session.spec.get("kind")=="memory-task" or spec.get("kind")=="memory-task":
+                raise ConflictError("missing host plan")
+            return self._prepare_attempt(session,spec,action,credentials=credentials,text=text,
+                                         steps=steps,expected=expected)
+        from backend.memory.session_tasks import SPEC
+        with self._persistence:
+            if (session.spec!=SPEC or spec!=SPEC or credentials is not None or text is not None
+                    or steps is not None or mode(self._db)!="p1" or self.memory_mode!="p1"
+                    or (_create and (action!="new" or session in self.sessions))
+                    or (not _create and session not in self.sessions)
+                    or (action=="new" and expected is not None)):
+                raise ConflictError("invalid task session")
+            service = RunService(Store(self.path),self.memory_project)
+            manifest = plan.steps(self.memory_project)
+            reset = tuple(reset)
+            launch = lifecycle.Launch.task(self.memory_project,request_id,session,action,
+                                           manifest,expected,reset,_create,plan.report_json)
+            prior = launch.lookup(service.store,self.memory_project)
+            if prior:
+                if not _create and session.state.get("session_run")!=prior:
+                    raise ConflictError("task superseded")
+                return prior
+            if session.is_running() or getattr(session,"_host_stop",None) is not None:
+                raise ConflictError("task already running")
+            uncertain = set()
+            if action=="resume":
+                parent = session.state.get("session_run")
+                if not parent:
+                    raise ConflictError("missing task history")
+                version,state = service.snapshot(lifecycle.write(),parent)
+                if tuple(p.step for p in state.progress)!=manifest:
+                    raise ConflictError("changed task plan requires retry")
+                uncertain = {p.step.key for p in state.resume(manifest,()).progress if p.status=="review"}
+                if expected is None:
+                    expected = (parent,version)
+            if set(reset)!=uncertain or len(reset)!=len(uncertain):
+                raise ConflictError("reconcile all uncertain nodes")
+            cancel = threading.Event()
+            rid = self._prepare_attempt(session,spec,action,steps=manifest,expected=expected,launch=launch)
+            if _create:
+                self.sessions.append(session)
+                self.active = session
+            session.task_answers = {}
+            session._delivered = None
+            session._host_stop = cancel
+            session.state.update(status="running",done=False)
+        try:
+            self.save()
+            version,answers = plan.execute(service,rid,reset,cancel)
+            with self._persistence:
+                if cancel.is_set() or mode(self._db)!="p1":
+                    raise ConflictError("task cancelled")
+                try:
+                    service.finish(lifecycle.write(),rid,version,"completed")
+                except Exception:
+                    # Lost acknowledgment after COMMIT. Never repeat the close or model calls.
+                    if self._task_status(session,rid)!="completed":
+                        raise
+                session._delivered = (rid,dict(answers))
+                session.task_answers = answers
+                session.state.update(status="completed",done=True,replies=len(answers))
+                return rid
+        except BaseException:
+            with self._persistence:
+                if self._task_status(session,rid)=="running":
+                    service.recover_orphans(lifecycle.write(),(rid,))
+                session.state.update(status=self._task_status(session,rid),done=True)
+            raise
+        finally:
+            with self._persistence:
+                session._host_stop = None
+                self.save()
+
+    def _prepare_attempt(self, session, spec, action, *, credentials=None, text=None,
+                         steps=None, expected=None, launch=None):
+        """Trusted host only. No archived text or artifact payload enters the worker."""
+        with self._persistence:
+            if (self.memory_mode!="p1" or (session not in self.sessions and not (launch and launch.create))
+                    or session.category=="preference-review" or session.is_running()
+                    or (session._proc and session._proc.is_alive())):
+                raise ConflictError("session unavailable")
+            if action!="new" and session.state["status"]=="preparing":
+                raise ConflictError("session is preparing")
+            if action=="new" and session.state["status"]!="preparing":
+                raise ConflictError("expected a pending session")
+            clean = db.session_spec(spec)
+            clean.pop("prior_attempts",None)
+            if action!="new":
+                if "base_context" in session.state:
+                    if session.state["base_context"] is None:
+                        clean.pop("context",None)
+                    else:
+                        clean["context"] = session.state["base_context"]
+                else:
+                    clean = lifecycle.original(clean)
+            base_context = clean.get("context")
+            if credentials is None and not launch:
+                credentials = session.platform_credentials(clean)
+            if text and action=="resume":
+                clean["context"] = (str(clean.get("context") or "")+"\n\n[用户补充] "+text).strip()
+            self.load_transcript(session)
+            if session._proc:
+                session.drain()
+            if action!="new" and expected is not None:
+                if not session.state.get("session_run") or expected[0]!=session.state["session_run"]:
+                    raise ConflictError("session changed")
+            new = copy(session)
+            if action=="new":
+                new.spec = clean
+                new.state = dict(session.state)
+            else:
+                new.reset(clean)
+                if text and action=="resume":
+                    new.record_input(text)
+                    new.state["messages"].append({"from":"你","to":"团队","kind":"user",
+                                                  "node":None,"text":text})
+            new.state["base_context"] = base_context
+            try:
+                rid = lifecycle.transition(self.path,self.memory_project,session,new,action,steps,expected,launch=launch)
+            except (sqlite3.Error,TimeoutError,KeyError,ValueError) as exc:
+                rid = launch.lookup(Store(self.path),self.memory_project) if launch else None
+                if not rid or self._task_status(session,rid)!="running":
+                    raise ConflictError("checkpoint or archive unavailable") from exc
+                new.state.update(session_run=rid,status="preparing",done=False)
+            session.__dict__.update(vars(new))
+            session._stale_env = False
+            if launch:
+                return rid
+            try:
+                self.require_tasks()
+                session.start(credentials=credentials)
+            except BaseException:
+                if session._proc is not None and session._proc.pid is None:
+                    session._proc = None
+                session.state.update(status="error",done=True,error="启动失败，已保留上一轮归档")
+                self.save()
+                raise
+            self.save()
+            return rid
 
     def rename(self, session: Session, title: str) -> None:
         title = title.strip()
@@ -479,16 +805,39 @@ class Manager:
                 session.stop()
         self.save()
 
-    def delete(self, session: Session) -> None:
-        """Remove a session and its subprocess; stops it first if still running."""
-        if session.is_running():
-            session.stop()
-        if session in self.sessions:
+    def check_deletable(self, sessions) -> None:
+        for session in sessions:
+            if session not in self.sessions or getattr(session,"_host_stop",None) is not None:
+                raise ConflictError("session missing or busy")
+            closed_runs(self._db,self.memory_project,session.id)
+
+    def delete_many(self, sessions, *, folder=None) -> None:
+        with self._persistence:
+            self._delete_many(tuple(dict.fromkeys(sessions)),folder)
+
+    def _delete_many(self, sessions, folder):
+        self.check_deletable(sessions)
+        for session in sessions:
+            if session.is_running():
+                session.stop()
+        try:
+            with self._db:
+                self._db.execute("BEGIN IMMEDIATE")
+                for session in sessions:
+                    erase(self._db,self.memory_project,session.id)
+                if folder is not None:
+                    self._db.execute("DELETE FROM folders WHERE name=?",(folder,))
+        except sqlite3.IntegrityError as exc:
+            raise ConflictError("session cleanup blocked") from exc
+        for session in sessions:
             self.sessions.remove(session)
-        if self.active is session:
-            self.active = None
-        self._db.execute("DELETE FROM sessions WHERE id=?", (session.id,))
-        self.save()
+            if self.active is session:
+                self.active = None
+        if folder is not None:
+            self.folders.remove(folder)
+
+    def delete(self, session: Session) -> None:
+        self.delete_many((session,))
 
     def add_failed(self, challenge_id: str, direction: str | None = None) -> None:
         """Persist a challenge the agent failed to solve so autosolve skips it next time."""
@@ -528,6 +877,8 @@ class Manager:
     def add_memory(self, category: str, title: str, content: str,
                    source: str = "solve") -> None:
         """Append a retrievable memory (a solved challenge's writeup, a failure note, ...)."""
+        if self.memory_mode != "legacy":
+            raise RuntimeError("legacy archive disabled")
         self._db.execute(
             "INSERT INTO memories (category, title, content, source, created_at) "
             "VALUES (?,?,?,?,?)",
@@ -542,7 +893,7 @@ class Manager:
             return
         writeup = (session.state.get("writeup") or "").strip()
         title = (session.title or "").strip()
-        if writeup or title:
+        if self.memory_mode == "legacy" and (writeup or title):
             content = f"题目: {title}\n方向: {session.category}\n\n{writeup}".strip()
             try:
                 self.add_memory(session.category, title, content, "solve")
@@ -552,7 +903,14 @@ class Manager:
         if cid:
             self.remove_failed(cid)
 
+    def memory_count(self) -> int:
+        if self.memory_mode == "p1":
+            return active_count(self._db, self.memory_project)
+        return self._db.execute("SELECT count(*) FROM memories").fetchone()[0] if self.memory_mode == "legacy" else 0
+
     def list_memories(self, limit: int = 200) -> list[dict[str, Any]]:
+        if self.memory_mode != "legacy":
+            return []
         rows = self._db.execute(
             "SELECT id, category, title, content, source, created_at "
             "FROM memories ORDER BY id DESC LIMIT ?", (limit,)
@@ -560,6 +918,8 @@ class Manager:
         return [_memory_row(r) for r in rows]
 
     def search_memories(self, query: str, limit: int = 5) -> list[dict[str, Any]]:
+        if self.memory_mode != "legacy":
+            return []
         q = query.lower().strip()
         if not q:
             return []
@@ -571,12 +931,21 @@ class Manager:
         return [_memory_row(r) for r in rows]
 
     def drain_all(self) -> None:
+        with self._persistence:
+            self._drain_all()
+
+    def _drain_all(self) -> None:
         dirty = False
         finalized = False
         for session in self.sessions:
             was_done = session.state["done"]
             if session.drain():
                 dirty = True
+            if (session.state.get("session_run") and not session.state["done"]
+                    and session._proc and session._proc.exitcode is not None):
+                session.drain()
+                if not session.state["done"]:
+                    session.state.update(status="cancelled",done=True,error="进程中断，未确认进度待核对")
             if not was_done and session.state["done"]:
                 dirty = True
                 finalized = True
