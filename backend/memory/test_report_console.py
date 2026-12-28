@@ -42,7 +42,8 @@ def crash(team,memory):
     # Worker is stopped by the host first. Lose the host before it can reconcile.
     with patch.object(console,"make_plan",interrupted),patch.object(console,"LocalReport",Recording), \
          patch.object(RunService,"recover_orphans",side_effect=lambda *a:os._exit(43)):
-        TestClient(app).post(URL,json=op(source=source(team,memory)))
+        with TestClient(app) as client:  # `with` runs the lifespan (registers routers)
+            client.post(URL,json=op(source=source(team,memory)))
 
 
 class ReportTest(unittest.TestCase):

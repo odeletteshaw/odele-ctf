@@ -461,6 +461,10 @@ def _run_node(
         # A reporter writes the final writeup; it neither probes the target nor recalls.
         # A failed reporter asks the user for a writeup/hint instead of inventing one.
         node_tools = ([skill_tool] if skill_tool else []) + [ask_tool]
+    elif member.get("kind") == "harvest" and memory is not None:
+        # P1 harvest just proposes candidates; the skill search tool only makes the model
+        # loop checking the library instead of calling propose_lesson.
+        node_tools = [ask_tool]
     elif member.get("kind") in ("explorer", "harvest"):
         # Exploration and lesson capture have no target tools.
         node_tools = ([skill_tool] if skill_tool else []) + legacy_recall + [ask_tool]
@@ -511,11 +515,13 @@ def _run_node(
                 }, "required": ["signal", "action"]},
                 _propose, flag_source=False))
             role_system += (
-                "\n\n[知识收割规则] 只把可复用、此前未覆盖的技术沉淀成一条紧凑教训，宁缺毋滥："
-                "一题最多 2 条新教训；不写 flag/题目名/目标域名/IP/一次性 payload/具体内存地址或偏移/"
-                "gadget 或 fd 号——可复用指不依赖本道题的形状，只写方法层面的规律。"
-                "调用 propose_lesson 提交候选，等待人工审核。"
-                "教训三字段：signal（触发信号，一句话）/ action（可复用做法）/ pitfall（坑，可空）。"
+                "\n\n[知识收割规则] 把本次解题中可复用的方法、判断信号和坑沉淀成教训，"
+                "调用 propose_lesson 提交候选等待人工审核。常见技术（SQL 注入、认证绕过、编码还原等）"
+                "同样值得写——它们会反复出现，正是记忆系统的价值所在，不要因为「常见」就跳过。"
+                "尤其写「本次反复失败后才走通的坑」：参数位置、判断信号、易错点。"
+                "一题最多 2 条；不写 flag/题目名/目标域名/IP/一次性 payload/具体内存地址或偏移/gadget 或 fd 号。"
+                "避免出现「密码/口令/密钥/令牌/凭据/答案/原始响应」等敏感词——用「登录字段/校验条件/凭据」等替代表述。"
+                "三字段：signal（触发信号，一句话）/ action（可复用做法）/ pitfall（坑，可空）。"
             )
         else:
             node_tools.append(harvest_lesson_tool(scope=category))
@@ -561,7 +567,9 @@ def _run_node(
         role_system += (
             "\n\n[你的技能索引] 需要细节时调用 search_role_skill(query)：\n" + skill_index
         )
-    role_system += _json_instruction(member.get("kind"))
+    # P1 收割角色改用 propose_lesson 工具提交候选，不再输出 cards JSON；其它角色保持结构化输出。
+    if not (member.get("kind") == "harvest" and memory is not None):
+        role_system += _json_instruction(member.get("kind"))
     role_user = (
         f"用户命令 / 题目：\n{user}\n\n"
         f"团队计划：\n{plan_summary or '(无)'}\n\n"
@@ -1829,13 +1837,13 @@ def run_team(
                  else "先 recall_lesson 检索已有教训，已有覆盖就跳过并说明")
         if has_flag() or user_hints:
             harvest_task = (
-                "从本次执行记录中提炼可复用的解题教训写入记忆系统（如混淆/编码还原手法、"
-                "协议细节、方向判断信号）。" + dedup + "；"
-                "不写 flag、题目名、目标地址、具体内存地址/偏移/gadget/一次性 payload——可复用指"
-                "不依赖本道题的这些形状，只写方法层面的规律。每条教训写成 signal/action/pitfall "
-                "三字段的紧凑要点，不要长篇步骤或证据。本次反复失败后才走通的细节（解码语义、"
-                "参数位置、易错点）正是最值得沉淀的「坑」，没有覆盖时应写，不要因为「看起来是"
-                "通用能力」就跳过。"
+                "从本次执行记录中提炼可复用的解题教训写入记忆系统。注意：SQL 注入、认证绕过、"
+                "编码还原这类「常见」技术同样值得沉淀——它们会反复出现，正是记忆的价值，"
+                "不要因为常见就跳过。重点写「本次是怎么判断出攻击点的」（判断信号）和"
+                "「反复失败后才走通的坑」（参数位置、易错点）。" + dedup + "；"
+                "每条教训写成 signal/action/pitfall 三字段的紧凑要点，不要长篇步骤。至少提交一条；"
+                "确实没有可沉淀的技术才明确说明理由跳过。"
+                "不写 flag、题目名、目标地址、具体内存地址/偏移/gadget/一次性 payload。"
             )
         else:
             harvest_task = (

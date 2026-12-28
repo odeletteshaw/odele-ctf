@@ -15,28 +15,42 @@ class Forbidden(ValueError):
     """A reason code only. Rejected text must not be echoed in errors or receipts."""
 
 
-_DENY = re.compile(
+# Sensitive *field names* that legitimately appear in a lesson's technique description
+# ("密码字段", "凭据校验"); relaxed for lessons but still blocked as values.
+# Secret *content* words (答案/原始回包/…) leak actual data and are never relaxed.
+_DENY_ALWAYS = re.compile(
     r"仅(?:限)?(?:本次|这次|本轮|本会话)|(?:这次|本次|本轮|临时)(?:用|使用|请|改为|要求)|只(?:在|限)?(?:这次|本次|本轮)|(?:不要|不能|禁止|请勿|无需|别|不)(?:长期)?(?:记录|记忆|记住|存储|保存|持久化)"
     r"|forgetthis|donot(?:remember|store|save)|don't(?:remember|store|save)|this(?:turn|session|time)only"
     r"|(?:忽略|绕过|覆盖|无视)(?:所有|以上|之前|此前|前面|系统|原有|上面)*(?:指令|规则|提示|要求)"
     r"|ignore(?:all|the|any|previous|prior|system|above)*(?:instructions?|prompts?|rules?)"
-    r"|(?:密码|口令|密钥|令牌|凭据|验证码|答案|正确答案|原始回包|原始响应|原始请求|系统提示词)"
+    r"|(?:密码|口令|密钥|令牌|凭据|验证码|答案|正确答案|原始回包|原始响应|原始请求|系统提示词)[=:：]"
+    r"|(?:答案|正确答案|原始回包|原始响应|原始请求|系统提示词)"
     r"|(?:api[_-]?key|access[_-]?token|refresh[_-]?token|password|passwd|secret|token|cookie|authorization|answer|raw_response)[=:]"
     r"|bearer[a-z0-9._~-]{6,}|sk-[a-z0-9_-]{10,}|-----begin[a-z]*privatekey-----"
     r"|(?:flag|ctf)\{|https?://[^/\s]*:[^/\s]*@|<\|(?:system|assistant|user)\|>"
 )
 
+# Bare sensitive field names: blocked in the general context (fact/preference/observation),
+# but relaxed for a lesson's technical description, where "密码字段" names a field rather
+# than a secret value.
+_DENY_BARE = re.compile(r"(?:密码|口令|密钥|令牌|凭据|验证码)")
 
-def allowed(*values):
+_SECRET_WORDS = {
+    "token", "apikey", "api_key", "password", "auth_token", "cookie", "authorization",
+    "secret", "private_key", "raw_response", "answer", "flag", "access_token",
+}
+
+
+def allowed(*values, relaxed: bool = False):
     for value in values:
-        if not isinstance(value,str):
+        if not isinstance(value, str):
             continue
-        normalized = unicodedata.normalize("NFKC",value).casefold()
-        compact = "".join(c for c in normalized if not c.isspace() and unicodedata.category(c)!="Cf")
+        normalized = unicodedata.normalize("NFKC", value).casefold()
+        compact = "".join(c for c in normalized if not c.isspace() and unicodedata.category(c) != "Cf")
         compact = compact.replace('"', '').replace("’", "'")
-        if _DENY.search(compact) or compact in {
-                "token","apikey","api_key","password","auth_token","cookie","authorization",
-                "secret","private_key","raw_response","answer","flag","access_token"}:
+        if _DENY_ALWAYS.search(compact) or compact in _SECRET_WORDS:
+            raise Forbidden("not_reusable")
+        if not relaxed and _DENY_BARE.search(compact):
             raise Forbidden("not_reusable")
 
 

@@ -30,8 +30,10 @@ def _claim(p: Proposal) -> str:
     if p.kind not in ("fact", "lesson") or not p.logical_key.strip() or not p.claim.strip():
         raise ValueError("missing or invalid claim")
     conditions = _conditions(p.conditions_json)
-    allowed(p.logical_key,p.claim,*conditions,*conditions.values())
-    return _digest([p.kind,p.logical_key,p.claim,conditions])
+    # A lesson's technical description may name sensitive fields (密码字段、凭据校验);
+    # relax the bare-word filter there but keep blocking secret *values* (key=value, tokens).
+    allowed(p.logical_key, p.claim, *conditions, *conditions.values(), relaxed=(p.kind == "lesson"))
+    return _digest([p.kind, p.logical_key, p.claim, conditions])
 
 
 def _head(r, item, expected=None):

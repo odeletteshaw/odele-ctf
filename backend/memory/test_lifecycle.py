@@ -216,32 +216,34 @@ class LifecycleTest(unittest.TestCase):
         code = """
 from unittest.mock import patch
 from fastapi.testclient import TestClient
-from backend.app import app, manager
+import backend.app as _ba
+_ba._init_console()
+app, manager = _ba.app, _ba.manager
 from backend.manager import Session
 from backend.memory.test_lifecycle import mock_launch
-client=TestClient(app)
-with patch.object(Session,"start",mock_launch):
-    s=manager.new_session({"context":"base"},"demo","misc")
-    url=f"/api/sessions/{s.id}"
-    s.transcript.append({"text":"archive-private"})
-    s.state.update(done=True,status="failed")
-    manager.save()
-    first=client.get(url).json()
-    cp=first["progress"]
-    assert first["isolated_retry"] and cp["steps"][0]["status"]=="review"
-    assert "archive-private" not in str(first)
-    body={"checkpoint":{"run_id":cp["run_id"],"version":cp["version"]}}
-    assert client.post(url+"/guidance",json=dict(body,text="new")).status_code==200
-    second=client.get(url+"?reviews=true").json()
-    assert second["progress"]["mode"]=="resume" and second["progress"]["archives"][0]["events"]==1
-    assert "archive-private" not in str(second)
-    s.state.update(status="failed",done=True)
-    manager.save()
-    assert client.post(url+"/retry",json=body).status_code==409
-    cp=second["progress"]
-    assert client.post(url+"/retry",json={"checkpoint":{"run_id":cp["run_id"],"version":cp["version"]}}).status_code==200
-    assert s.spec=={"context":"base"}
-    assert client.get(url).json()["progress"]["mode"]=="retry"
+with TestClient(app) as client:
+    with patch.object(Session,"start",mock_launch):
+        s=manager.new_session({"context":"base"},"demo","misc")
+        url=f"/api/sessions/{s.id}"
+        s.transcript.append({"text":"archive-private"})
+        s.state.update(done=True,status="failed")
+        manager.save()
+        first=client.get(url).json()
+        cp=first["progress"]
+        assert first["isolated_retry"] and cp["steps"][0]["status"]=="review"
+        assert "archive-private" not in str(first)
+        body={"checkpoint":{"run_id":cp["run_id"],"version":cp["version"]}}
+        assert client.post(url+"/guidance",json=dict(body,text="new")).status_code==200
+        second=client.get(url+"?reviews=true").json()
+        assert second["progress"]["mode"]=="resume" and second["progress"]["archives"][0]["events"]==1
+        assert "archive-private" not in str(second)
+        s.state.update(status="failed",done=True)
+        manager.save()
+        assert client.post(url+"/retry",json=body).status_code==409
+        cp=second["progress"]
+        assert client.post(url+"/retry",json={"checkpoint":{"run_id":cp["run_id"],"version":cp["version"]}}).status_code==200
+        assert s.spec=={"context":"base"}
+        assert client.get(url).json()["progress"]["mode"]=="retry"
 """
         result = subprocess.run([sys.executable,"-c",code],cwd=Path(__file__).resolve().parents[2],
                                 env=dict(os.environ,ODELE_DB=str(self.path)),capture_output=True,text=True,timeout=25)

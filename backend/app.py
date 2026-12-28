@@ -12,7 +12,6 @@ Run:  python -m backend.app        (or: uvicorn backend.app:app --reload)
 import asyncio
 import atexit
 import json
-import multiprocessing
 import shutil
 import threading
 from contextlib import asynccontextmanager
@@ -33,10 +32,10 @@ from backend.session_tokens import MissingSessionToken
 from backend.team import load_team, save_team
 
 # `python -m backend.app` + multiprocessing `spawn` re-imports this module inside every
-# worker child (as `backend.app`, __name__ != "__main__") and would re-run the Manager's
-# single-host DB lock. Initialize lazily: here for `python -m backend.app`, and in the
-# lifespan for `uvicorn backend.app:app`. A worker child never serves, so it never calls
-# `_init_console` and `manager` stays None.
+# worker child (as `backend.app`, __name__ != "__main__"), which would re-run the Manager's
+# single-host DB lock and crash the worker. Initialize lazily: here for the `-m` entry, and
+# in the lifespan for `uvicorn backend.app:app`. A worker child never serves, so it never
+# calls `_init_console` and `manager` stays None.
 manager: Manager | None = None
 controller: Controller | None = None
 

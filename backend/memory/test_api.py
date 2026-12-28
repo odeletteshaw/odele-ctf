@@ -200,7 +200,9 @@ class ConsoleTest(unittest.TestCase):
         import subprocess
         import sys
         code = """
-from backend.app import manager, app
+import backend.app as _ba
+_ba._init_console()
+manager, app = _ba.manager, _ba.app
 from backend.memory.contracts import Start, ConflictError
 from backend.memory.api import Operation
 from backend.memory.runtime import RunService
@@ -223,15 +225,15 @@ service=RunService(Store(manager.path),'local')
 run=service.start(Operation(operation_id='start').write(),Start('local',session.id,'input'),
                   (Step('one','v1'),),goal_ref='g')
 manager.save()
-client=TestClient(app)
-assert client.post(f'/api/sessions/{session.id}/delete').status_code==409
-assert session in manager.sessions
-signal=dict(operation_id='feedback',run_id=run,target_kind='run',target_id=run,kind='missing')
-first=client.post('/api/memory/feedback',json=signal)
-assert first.status_code==200,first.text
-assert first.json()==client.post('/api/memory/feedback',json=signal).json()
-assert manager.memory_count()==1
-assert manager._db.execute('PRAGMA foreign_key_check').fetchall()==[]
+with TestClient(app) as client:
+    assert client.post(f'/api/sessions/{session.id}/delete').status_code==409
+    assert session in manager.sessions
+    signal=dict(operation_id='feedback',run_id=run,target_kind='run',target_id=run,kind='missing')
+    first=client.post('/api/memory/feedback',json=signal)
+    assert first.status_code==200,first.text
+    assert first.json()==client.post('/api/memory/feedback',json=signal).json()
+    assert manager.memory_count()==1
+    assert manager._db.execute('PRAGMA foreign_key_check').fetchall()==[]
 manager._db.close()
 """
         self.publish()

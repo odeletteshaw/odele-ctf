@@ -254,6 +254,7 @@ import asyncio
 import threading
 from unittest.mock import patch
 from backend import app
+app._init_console()
 
 async def check():
     for _ in range(2):
