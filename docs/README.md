@@ -8,6 +8,8 @@
 
 **[记忆系统续做计划 R3→R6](design/memory-r3-r6.md)** 从 R3 继续的解冻计划、阶段拆解与 R3 单 Agent 最小闭环分步。
 
+**[生产库切换到 P1 操作手册](design/memory-cutover-runbook.md)** 真实控制台从 legacy 切到 P1 的迁移、对账、切换、回退清单（R6 发布范畴，需单独拍板）。
+
 **[记忆系统 P1 设计与工程交接](design/memory-p1-handoff.md)** 汇总七份设计、现场状态、验证范围和未完成项。项目暂停在 R3，原站仍使用旧版记忆库。
 
 [独立题型验证与记忆系统接入方案](design/category-verification.md)说明目标边界、结果协议、记忆授权、迁移与回退。各题型的具体方案见[题型索引](design.md#题型内部流程)。
