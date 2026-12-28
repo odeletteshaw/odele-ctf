@@ -10,10 +10,10 @@ if is_demo; then
   open "$url"
   exit 0
 fi
-echo "正在构建本机模拟报告控制台…"
+echo "Building the local demo report console..."
 ui="$PWD/frontend/node_modules/.cache/report-demo"
 (cd frontend && npm run build -- --outDir "$ui")
-echo "仅本机模拟，关闭此终端将停止服务并清空本次数据。"
+echo "Local demo only; closing this terminal stops the service and clears this session's data."
 echo "$url"
 (
   for i in {1..30}; do

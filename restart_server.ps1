@@ -1,10 +1,10 @@
-# restart_server.ps1 — 重启 odele-ctf Web 控制台（Windows 版）
-# 杀掉监听 8765 的旧后端进程，再拉起一个；日志写 $env:TEMP\odele-server.log
-# 若 PowerShell 禁止执行脚本，运行：powershell -ExecutionPolicy Bypass -File .\restart_server.ps1
+# restart_server.ps1 — restart the odele-ctf web console (Windows)
+# Kill the old backend process listening on 8765, then start a new one; log to $env:TEMP\odele-server.log
+# If PowerShell blocks script execution, run: powershell -ExecutionPolicy Bypass -File .\restart_server.ps1
 $ErrorActionPreference = "Continue"
 Set-Location $PSScriptRoot
 
-# 用端口占用找 PID（比按进程名匹配可靠），逐个杀掉
+# Find the PID by port ownership (more reliable than matching by process name), and kill each
 Get-NetTCPConnection -LocalPort 8765 -State Listen -ErrorAction SilentlyContinue |
     Select-Object -ExpandProperty OwningProcess -Unique |
     ForEach-Object {
@@ -21,5 +21,5 @@ $proc = Start-Process -FilePath $python -ArgumentList "-m", "backend.app" `
     -RedirectStandardOutput $log -RedirectStandardError $log `
     -WindowStyle Hidden -PassThru
 
-Write-Host "Web 控制台已启动：http://127.0.0.1:8765"
-Write-Host ("pid: {0}    日志: {1}" -f $proc.Id, $log)
+Write-Host "Web console started: http://127.0.0.1:8765"
+Write-Host ("pid: {0}    log: {1}" -f $proc.Id, $log)

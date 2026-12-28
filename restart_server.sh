@@ -1,5 +1,5 @@
 #!/bin/bash
-# 默认重启后端，--start 复用已有后端。前端由 Vite 热更新。
+# By default restart the backend; --start reuses an existing backend. The frontend is hot-reloaded by Vite.
 set -e
 cd "$(dirname "$0")"
 export PATH="$PATH:/usr/local/bin:/opt/homebrew/bin"
@@ -16,29 +16,29 @@ wait_ready() {
     kill -0 "$2" 2>/dev/null || break
     sleep 0.25
   done
-  fail "服务未就绪，请查看 $3"
+  fail "Service not ready, see $3"
 }
 
-[ -x .venv/bin/python ] || fail "缺少 .venv/bin/python"
-command -v node >/dev/null || fail "请先安装 Node.js"
-[ -x frontend/node_modules/.bin/vite ] || fail "请先运行 npm --prefix frontend install"
+[ -x .venv/bin/python ] || fail "Missing .venv/bin/python"
+command -v node >/dev/null || fail "Please install Node.js first"
+[ -x frontend/node_modules/.bin/vite ] || fail "Please run npm --prefix frontend install first"
 
 front=$(listener 5173)
 if [ -n "$front" ]; then
   in_dir "$front" "$PWD/frontend" && fetch "$url/" | grep -q '<title>Odele</title>' ||
-    fail "5173 端口已被占用，无法确认是本项目的前端"
+    fail "Port 5173 is in use and does not appear to be this project's frontend"
 fi
 back=$(listener 8765)
 if [ -n "$back" ]; then
   in_dir "$back" "$PWD" && ps -p "$back" -o command= | grep -Eq ' -m backend[.]app$' ||
-    fail "8765 端口已被其他服务占用"
+    fail "Port 8765 is already in use by another service"
   if [ "${1:-}" != --start ]; then
     kill "$back"
     for _ in {1..40}; do
       kill -0 "$back" 2>/dev/null || break
       sleep 0.25
     done
-    kill -0 "$back" 2>/dev/null && fail "旧后端尚未退出，请稍后重试"
+    kill -0 "$back" 2>/dev/null && fail "Old backend has not exited yet, please try again later"
     back=
   fi
 fi
@@ -52,8 +52,8 @@ if [ -z "$front" ]; then
   front=$!
 fi
 wait_ready "$url/" "$front" /tmp/odele-frontend.log
-fetch "$url/api/status" >/dev/null || fail "前端无法连接后端，请查看 /tmp/odele-frontend.log"
-echo "Web 控制台已就绪 $url"
+fetch "$url/api/status" >/dev/null || fail "Frontend cannot reach backend, see /tmp/odele-frontend.log"
+echo "Web console ready at $url"
 if [ "$(uname)" = Darwin ]; then
-  open "$url" || echo "请手动打开 $url"
+  open "$url" || echo "Please open $url manually"
 fi
