@@ -177,6 +177,16 @@ helper（`challenges/_common.py`）、评测框架（`agent/`）。
   + `agent/categories/forensics/workspace.py`,见 `large_blob`),不再需要把大附件 base64 塞进 prompt。
 - 本 harness 会缓冲后台/管道命令的 stdout；要看实时进度，让脚本把结果写进文件再读那个文件。
 
+## 启动脚本
+
+启动/重启控制台的脚本一律用**英文文件名**（脚本内的提示/注释也是英文，不用中文），避免
+跨平台与 git 的文件名麻烦：
+
+- `start-console.command` — macOS 双击启动控制台；内部调用 `restart_server.sh --start`（复用已运行的服务）。
+- `start-report-demo.command` — macOS 双击启动本机模拟报告控制台（构建 demo 前端后跑 `scripts.memory_report_demo`）。
+- `restart_server.sh` — macOS/Linux 重启后端（8765），前端（5173）未起则用 Vite 拉起。
+- `restart_server.bat` / `restart_server.ps1` — Windows 版：只重启后端（8765）。
+
 ## 密钥与配置
 
 模型 / API Base / API Key / 平台 token / 团队分工都存本地数据库
