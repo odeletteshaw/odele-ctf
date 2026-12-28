@@ -75,6 +75,11 @@ class Session:
         self.folder = folder
         self._init_channels()
         self._proc: Any = None  # created in start()
+        self._solve_wave = None  # (store, project) for a single-agent solve, else None
+        self._team_wave = None  # (store, project, team, category) for a team solve
+        self._memory_server = None  # P1 solve wave, sealed once the worker finishes
+        self._memory_grants = None
+        self._memory_version = None  # last checkpoint version advanced by the host
         self.started_at: float | None = None
         self.created_at: float | None = time.time()
         self.updated_at: float | None = self.created_at
@@ -127,14 +132,49 @@ class Session:
 
             direction = worker_spec.get("category") or self.category
             worker_spec["llm_api_key"] = settings.llm_key_for_direction(direction)
+        # Open the P1 memory wave only for a real solve (the manager marks it via
+        # _solve_wave/_team_wave). Test/lifecycle paths mock start(), so they never
+        # reach here.
+        solve_memory = None
+        worker_peer = None
+        if self.state.get("session_run"):
+            if self._solve_wave is not None:
+                from backend.memory.solve import open_solve_wave, SOLVE_FIELDS
+                store, project = self._solve_wave
+                server, peer, grants = open_solve_wave(
+                    store, project, self.state["session_run"], propose=True, fields=SOLVE_FIELDS)
+            elif self._team_wave is not None:
+                from backend.memory.solve import SOLVE_FIELDS
+                from backend.memory.team_wave import open_team_wave
+                store, project, team, category = self._team_wave
+                server, peer, grants = open_team_wave(
+                    store, project, self.state["session_run"], team, category,
+                    propose=True, fields=SOLVE_FIELDS)
+            else:
+                server = peer = grants = None
+            if server is not None:
+                self._memory_server = server
+                self._memory_grants = grants
+                worker_peer = peer
+                solve_memory = (peer, grants)
         self._proc = _CTX.Process(
             target=worker_main,
-            args=(worker_spec, self.events, self._guidance, self._approvals, self._replies),
+            args=(worker_spec, self.events, self._guidance, self._approvals, self._replies,
+                  solve_memory),
             daemon=True,
         )
         self.started_at = time.time()
         self.state["status"] = "running"
-        self._proc.start()
+        try:
+            self._proc.start()
+        except BaseException:
+            if self._memory_server is not None:
+                self._memory_server.close()
+                self._memory_server = self._memory_grants = None
+            raise
+        if worker_peer is not None:
+            # The child owns a duplicated fd now; drop the parent's copy.
+            worker_peer.close()
 
     def stop(self) -> None:
         """Interrupt the running solve by terminating its subprocess."""
@@ -148,6 +188,31 @@ class Session:
                 self._proc.kill()
         self.state["status"] = "cancelled"
         self.state["done"] = True
+
+    def seal_memory(self, store, project) -> None:
+        """Seal the P1 memory wave once the worker finished (idempotent)."""
+        if self._memory_server is None:
+            return
+        server, grants = self._memory_server, self._memory_grants
+        self._memory_server = self._memory_grants = None
+        run_id = self.state.get("session_run")
+        if not run_id:
+            server.close()
+            return
+        try:
+            if len(grants) > 1:
+                # Multi-node team wave: publish staged proposals and mark attempts
+                # completed, then close the server (no metering -> no commit_wave/
+                # publish_results). Proposals become candidates via consolidate_proposals
+                # at lifecycle close.
+                from backend.memory.team_wave import seal_team_wave
+                seal_team_wave(store, project, run_id, server)
+                return
+            from backend.memory.solve import seal_solve_wave
+            seal_solve_wave(store, project, run_id, server, grants,
+                            solved=self.state.get("status") == "solved")
+        except Exception as error:  # seal_solve_wave already closed the server
+            print(f"[memory] seal failed: {error}", flush=True)
 
     def record_input(self, text: str) -> None:
         """Keep original user entries independently of the rolling chat window."""
@@ -167,6 +232,11 @@ class Session:
         self.spec = db.session_spec(spec)
         self._init_channels()
         self._proc = None
+        self._solve_wave = None
+        self._team_wave = None
+        self._memory_server = None
+        self._memory_grants = None
+        self._memory_version = None
         self.started_at = None
         self.transcript = []
         self._loaded = True
@@ -259,6 +329,10 @@ class Session:
                 self.state["error"] = event["error"]
         elif kind == "writeup":
             self.state["writeup"] = event.get("text", "")
+        elif kind == "step":
+            # Fine-grained solve progress: the manager advances the matching P1 step.
+            self.state.setdefault("pending_steps", []).append(
+                (event.get("key"), event.get("artifact") or ""))
         elif kind == "role":
             roles = self.state.setdefault("roles", [])
             roles.append({
@@ -320,6 +394,11 @@ class Session:
         s._approvals = None
         s._replies = None
         s._proc = None
+        s._solve_wave = None
+        s._team_wave = None
+        s._memory_server = None
+        s._memory_grants = None
+        s._memory_version = None
         s.started_at = None
         s.created_at = created_at
         s.updated_at = updated_at if updated_at is not None else created_at
@@ -643,6 +722,60 @@ class Manager:
             service = RunService(Store(self.path),self.memory_project)
             return service.advance(lifecycle.write(),run_id,version,key,action,artifact_ref,product=product)
 
+    def _confirm_steps(self, session) -> None:
+        """Advance the P1 steps the worker just reported (begin then confirm each)."""
+        pending = session.state.pop("pending_steps", [])
+        rid = session.state.get("session_run")
+        if not pending or not rid or self.memory_mode != "p1":
+            return
+        service = RunService(Store(self.path), self.memory_project)
+        version = session._memory_version
+        if version is None:
+            version, _ = service.snapshot(lifecycle.write(), rid)
+        for key, artifact in pending:
+            try:
+                version = service.advance(lifecycle.write(), rid, version, key, "begin")
+                version = service.advance(lifecycle.write(), rid, version, key,
+                                          "confirm", artifact or key)
+            except Exception as error:
+                print(f"[memory] step advance failed ({key}): {error}", flush=True)
+                return
+        session._memory_version = version
+
+    def _attest_proposals(self, session) -> None:
+        """Attest the harvest's published proposals into pending candidates.
+
+        A node ``propose`` event is an unverified model claim (per the P1 invariant
+        ``test_published_proposal_requires_host_product``), so it never auto-converts to a
+        candidate. The host attests it here — declaring its source/group — to make it a
+        reviewable candidate, the solve path's analogue of the tool-free host product.
+        """
+        rid = session.state.get("session_run")
+        # The harvest runs for a solved run, a user-hinted run (needs_human) and a hard
+        # failure ("死路" lessons) alike; only a killed/crashed worker has no proposals.
+        if (self.memory_mode != "p1" or not rid
+                or session.state.get("status") not in ("solved", "failed", "needs_human")):
+            return
+        from backend.memory.contracts import Proposal
+        from backend.memory.longterm import LongTerm
+        store = Store(self.path)
+        with store.read(self.memory_project, lifecycle.write()) as r:
+            rows = [row[0] for row in r.runs.db.execute(
+                "SELECT sanitized_json FROM memory_events WHERE run_id=? AND kind='propose' "
+                "AND publish_seq IS NOT NULL", (rid,)).fetchall()]
+        if not rows:
+            return
+        longterm = LongTerm(store, self.memory_project)
+        for raw in rows:
+            proposal = Proposal(**json.loads(raw))
+            bound = Proposal(proposal.kind, proposal.logical_key, proposal.claim,
+                             proposal.conditions_json, ())
+            try:
+                longterm.propose_verified(lifecycle.write(), bound,
+                                          group=f"run:{rid}", source=f"harvest:{session.id}")
+            except Exception as error:
+                print(f"[memory] attest failed: {error}", flush=True)
+
     def start_attempt(self, session, spec, action, *, credentials=None, text=None,
                       steps=None, expected=None, plan=None, reset=(), request_id=None, _create=False):
         """Only trusted Python callers supply a plan. Never resolve one from session JSON."""
@@ -765,8 +898,31 @@ class Manager:
                     new.state["messages"].append({"from":"你","to":"团队","kind":"user",
                                                   "node":None,"text":text})
             new.state["base_context"] = base_context
+            # Determine the run manifest and which memory wave to open:
+            #   - team/ctf2 -> one step per active role kind + a multi-node team wave.
+            #   - single-agent solve (new, a real challenge reference) -> SOLVE_STEPS + wave.
+            #   - lifecycle tests (empty/custom specs) -> DEFAULT or their own steps, no wave.
+            # resume/retry reuse the parent manifest via transition (steps stays None).
+            is_team = bool(clean.get("team") or clean.get("ctf2_token"))
+            solve_spec = bool(clean.get("name") or clean.get("targets") or clean.get("urls")
+                              or clean.get("description")) and not is_team
+            manifest = steps
+            team_wave = None
+            solve_wave = False
+            if launch is None and steps is None:
+                if is_team:
+                    from backend.memory.team_wave import team_steps
+                    category = clean.get("category") or session.category
+                    roles = team_steps(clean.get("team") or [], category)
+                    if roles:
+                        manifest = roles
+                        team_wave = (clean.get("team") or [], category)
+                elif solve_spec:
+                    if action == "new":
+                        manifest = lifecycle.SOLVE_STEPS
+                    solve_wave = True
             try:
-                rid = lifecycle.transition(self.path,self.memory_project,session,new,action,steps,expected,launch=launch)
+                rid = lifecycle.transition(self.path,self.memory_project,session,new,action,manifest,expected,launch=launch)
             except (sqlite3.Error,TimeoutError,KeyError,ValueError) as exc:
                 rid = launch.lookup(Store(self.path),self.memory_project) if launch else None
                 if not rid or self._task_status(session,rid)!="running":
@@ -776,6 +932,10 @@ class Manager:
             session._stale_env = False
             if launch:
                 return rid
+            # The real Session.start opens the wave only when it actually spawns a worker
+            # (tests mock start(), so they never do).
+            session._solve_wave = (Store(self.path), self.memory_project) if solve_wave else None
+            session._team_wave = (Store(self.path), self.memory_project, *team_wave) if team_wave else None
             try:
                 self.require_tasks()
                 session.start(credentials=credentials)
@@ -937,6 +1097,7 @@ class Manager:
     def _drain_all(self) -> None:
         dirty = False
         finalized = False
+        finalized_sessions = []
         for session in self.sessions:
             was_done = session.state["done"]
             if session.drain():
@@ -949,6 +1110,12 @@ class Manager:
             if not was_done and session.state["done"]:
                 dirty = True
                 finalized = True
+                finalized_sessions.append(session)
+                # Seal the P1 solve wave FIRST (its retrieval views are frozen at the
+                # open-wave snapshot, so publishing observations must precede any step
+                # advance), THEN advance the reported steps, THEN lifecycle.close.
+                session.seal_memory(Store(self.path), self.memory_project)
+                self._confirm_steps(session)
                 # 解出的题：题解进记忆池、failed 黑名单条目清掉（下次取题不再误跳）。
                 self._remember(session)
         # Persist the finalized transcript/status immediately; persist live progress on a
@@ -957,3 +1124,7 @@ class Manager:
         if finalized or (dirty and now - self._last_save >= 2.0):
             self.save()
             self._last_save = now
+        # Attest the harvest's proposals AFTER lifecycle.close (the proposals are
+        # published and the run is final).
+        for session in finalized_sessions:
+            self._attest_proposals(session)

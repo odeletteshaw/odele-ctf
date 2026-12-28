@@ -103,6 +103,7 @@ function MessageBubble({ m, onReply }) {
 
 const modes = { new: '首次运行', retry: '从头重试', resume: '继续' }
 const stepLabels = { pending: '待处理', started: '处理中', confirmed: '已确认', review: '待核对' }
+const stepNames = { session: '整轮会话', solve: '解题', report: '题解' }
 
 function ProgressPanel({ data }) {
   const count = data.steps.filter(p => p.status === 'confirmed').length
@@ -122,7 +123,7 @@ function ProgressPanel({ data }) {
         <Box component="summary" sx={{ cursor: 'pointer', fontSize: 13 }}>步骤与恢复范围</Box>
         <Stack direction="row" gap={1} flexWrap="wrap" sx={{ my: 1, maxHeight: 120, overflow: 'auto' }}>
           {data.steps.map(p => <Chip key={p.key} size="small" variant="outlined"
-            label={(p.key === 'session' ? '整轮会话' : p.key) + ' · ' + stepLabels[p.status]} />)}
+            label={(stepNames[p.key] || p.key) + ' · ' + stepLabels[p.status]} />)}
         </Stack>
         <Typography variant="caption">继续仅保留有效确认。未确认步骤需核对，旧对话只供查阅。从头重试清空进度与补充输入。</Typography>
       </Box>

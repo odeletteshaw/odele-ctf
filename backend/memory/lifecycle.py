@@ -17,6 +17,10 @@ from .working import Progress, Step, WorkingState
 
 GOAL = "ordinary-session-v1"
 DEFAULT = (Step("session","1"),)
+# Fine-grained single-agent solve steps (R4): the solve loop, then the writeup. Each is
+# confirmed by the host as the worker reports it, so an interrupted session can re-do only
+# the unfinished step instead of the whole run.
+SOLVE_STEPS = (Step("solve","1"), Step("report","1",("solve",)))
 
 
 def write():

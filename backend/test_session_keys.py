@@ -164,7 +164,7 @@ class SessionKeys(TestCase):
     def test_worker_consumes_secret_before_task_dispatch(self):
         seen = []
 
-        def capture(spec, *_):
+        def capture(spec, *_, **__):
             seen.append((spec, config.current_provider().api_key))
 
         with patch("backend.worker._run_session", side_effect=capture):

@@ -444,12 +444,16 @@ def _run_node(
     ask_user: Callable[[dict], str] | None = None,
     should_stop: Callable[[], bool] | None = None,
     ctf2_token: str | None = None,
+    memory=None,
 ) -> SolveResult:
     entries = resolve(member.get("skills"), category=category)
     skill_index = index(entries)
     skill_tool = role_skill_tool(entries)
     ask_tool = _ask_user_tool(ask_user, member, node)
     recall = recall_tool(scope=category)
+    # In P1 mode the legacy recall_lesson is disabled; the SolveMemory adapter recalls
+    # automatically, so drop the legacy tool to avoid confusing the model.
+    legacy_recall = [] if memory is not None else [recall]
     if member.get("kind") == "ctf2":
         # ctf2 角色只用 MCP 工具 + run_python 操作平台，不碰解题工具。
         node_tools = (ctf2_tools(ctf2_token) if ctf2_token else []) + [python_tool(), ask_tool]
@@ -459,10 +463,10 @@ def _run_node(
         node_tools = ([skill_tool] if skill_tool else []) + [ask_tool]
     elif member.get("kind") in ("explorer", "harvest"):
         # Exploration and lesson capture have no target tools.
-        node_tools = ([skill_tool] if skill_tool else []) + [recall] + [ask_tool]
+        node_tools = ([skill_tool] if skill_tool else []) + legacy_recall + [ask_tool]
     else:
         # recon / expert: target tools + skill library + accumulated memory.
-        node_tools = list(tools) + ([skill_tool] if skill_tool else []) + [recall] + [ask_tool]
+        node_tools = list(tools) + ([skill_tool] if skill_tool else []) + legacy_recall + [ask_tool]
 
     role_system = (
         f"{system}\n\n[团队协作] 你是 {member.get('name') or member.get('id')}。"
@@ -477,14 +481,51 @@ def _run_node(
     if playbook_text:
         role_system += "\n\n[你的技能剧本] 严格按剧本工作，需要细节时调用 search_role_skill：\n" + playbook_text
     if member.get("kind") == "harvest":
-        node_tools.append(harvest_lesson_tool(scope=category))
-        role_system += (
-            "\n\n[知识收割规则] 只把可复用、此前未覆盖的技术沉淀成一条紧凑教训，宁缺毋滥："
-            "一题最多 2 条新教训；不写 flag/题目名/目标域名/IP/一次性 payload/具体内存地址或偏移/"
-            "gadget 或 fd 号——可复用指不依赖本道题的形状，只写方法层面的规律；"
-            "先 recall_lesson 检索已有教训，已有覆盖就跳过并说明。"
-            "教训三字段：signal（触发信号，一句话）/ action（可复用做法）/ pitfall（坑，可空）。"
-        )
+        if memory is not None:
+            # P1 team wave: propose candidates through the role's SolveMemory instead of
+            # writing the legacy lessons table. Sources are the role's sanitized
+            # observations recorded during the run.
+            def _propose(args):
+                signal = str(args.get("signal") or "").strip()
+                action = str(args.get("action") or "").strip()
+                pitfall = str(args.get("pitfall") or "").strip()
+                if not signal or not action:
+                    return "Error: signal and action are required."
+                claim = action + (f"\n坑：{pitfall}" if pitfall else "")
+                try:
+                    # A proposal needs a non-empty observation source; the proposal action
+                    # itself is the sanitized evidence (host attestation re-declares the
+                    # source anyway). Observe first so a first-call propose never fails.
+                    src = memory.observe("tool", {"name": "propose_lesson", "out_len": len(claim)})
+                    eid = memory.propose("lesson", signal, claim, source_refs=(src,))
+                    return f"已提交候选（{eid[:8]}…），等待审核。"
+                except Exception as error:
+                    return f"Error: {error}"
+            node_tools.append(Tool(
+                "propose_lesson",
+                "提交一条可复用教训作为候选（signal/action/pitfall 三字段），等待人工审核。",
+                {"type": "object", "properties": {
+                    "signal": {"type": "string", "description": "触发信号，一句话"},
+                    "action": {"type": "string", "description": "可复用做法"},
+                    "pitfall": {"type": "string", "description": "坑/易错点，可空"},
+                }, "required": ["signal", "action"]},
+                _propose, flag_source=False))
+            role_system += (
+                "\n\n[知识收割规则] 只把可复用、此前未覆盖的技术沉淀成一条紧凑教训，宁缺毋滥："
+                "一题最多 2 条新教训；不写 flag/题目名/目标域名/IP/一次性 payload/具体内存地址或偏移/"
+                "gadget 或 fd 号——可复用指不依赖本道题的形状，只写方法层面的规律。"
+                "调用 propose_lesson 提交候选，等待人工审核。"
+                "教训三字段：signal（触发信号，一句话）/ action（可复用做法）/ pitfall（坑，可空）。"
+            )
+        else:
+            node_tools.append(harvest_lesson_tool(scope=category))
+            role_system += (
+                "\n\n[知识收割规则] 只把可复用、此前未覆盖的技术沉淀成一条紧凑教训，宁缺毋滥："
+                "一题最多 2 条新教训；不写 flag/题目名/目标域名/IP/一次性 payload/具体内存地址或偏移/"
+                "gadget 或 fd 号——可复用指不依赖本道题的形状，只写方法层面的规律；"
+                "先 recall_lesson 检索已有教训，已有覆盖就跳过并说明。"
+                "教训三字段：signal（触发信号，一句话）/ action（可复用做法）/ pitfall（坑，可空）。"
+            )
     if member.get("kind") == "recon":
         role_system += (
             "\n\n[侦察边界] 只整理事实和证据，区分已确认、已排除和未验证事项，交给当前方向专家。"
@@ -540,6 +581,7 @@ def _run_node(
             chat, node_tools, role_system, role_user, min(max_turns, 20),
             on_event=on_event, guidance=guidance, flag_pattern=flag_pattern,
             persist=False, diagnostic=diagnostic, should_stop=_deadline_stop,
+            memory=memory,
         )
     timed_out = time.time() > deadline
     # Only an unambiguous single flag marks the node solved. A recon-style fact sheet
@@ -583,6 +625,7 @@ def run_team_legacy(
     ctf2_token: str | None = None,
     challenge_ctx: dict | None = None,
     alt_tokens: list[str] | None = None,
+    memory=None,
 ) -> TeamOutcome:
     from agent.taskbuilder import workflow_for
     verifier = getattr(workflow_for(category), "verify_session", None)
@@ -853,6 +896,7 @@ def run_team_legacy(
                 model=model, max_turns=max_turns, on_event=node_sink,
                 guidance=guidance, flag_pattern=flag_pattern, diagnostic=diagnostic,
                 ask_user=ask_user, should_stop=should_stop, ctf2_token=ctf2_token,
+                memory=(memory.get(member["id"]) if memory else None),
             )
             with lock:
                 total_calls += node_result.tool_calls
@@ -1111,6 +1155,17 @@ def run_team_legacy(
         result = SolveResult(result.flag, result.final_text, total_calls)
     if not report:
         report = outputs.get("report") or (list(outputs.values())[-1] if outputs else "")
+    if memory:
+        # Report the completed role kinds so the host can confirm their P1 steps. Only
+        # nodes that actually ran (in `outputs`) count; the dynamic DAG may skip roles.
+        kinds = []
+        for nid in outputs:
+            member = by_id.get(node_meta.get(nid, {}).get("role"))
+            if member is not None and member.get("kind") not in kinds:
+                kinds.append(member.get("kind"))
+        for kind in kinds:
+            raw_emit({"type": "step", "key": kind, "artifact": kind})
+
     return TeamOutcome(result=result, report=report, timeline=timeline, plan=summary,
                        recon="\n\n".join(outputs.values()), flags=ordered_flags)
 
@@ -1175,6 +1230,7 @@ def run_team(
     attachment_count: int = 0,
     intake=None,
     platform_task=None,
+    memory=None,
 ) -> TeamOutcome:
     from agent.taskbuilder import workflow_for
 
@@ -1538,6 +1594,7 @@ def run_team(
                 model=model, max_turns=max_turns, on_event=node_sink,
                 guidance=guidance, flag_pattern=flag_pattern, diagnostic=diagnostic,
                 ask_user=ask_user, should_stop=should_stop, ctf2_token=ctf2_token,
+                memory=(memory.get(member["id"]) if memory else None),
             )
             with lock:
                 total_calls += node_result.tool_calls
@@ -1765,10 +1822,15 @@ def run_team(
     # 收割不仅在解出/用户给过题解时跑：硬失败的「死路 + 为什么是死路」同样值得沉淀，
     # 否则失败从零记忆、下次原样踩坑；harvest_lesson 自带去重合并 + 每轮 ≤2 条限额。
     if harvester is not None and not stopped.is_set() and not skipped:
+        # P1 team: the harvest role proposes candidates via propose_lesson; legacy keeps
+        # the recall_lesson + harvest_lesson flow.
+        dedup = ("调用 propose_lesson 提交候选（signal/action/pitfall 三字段），"
+                 "由人工审核后生效" if memory
+                 else "先 recall_lesson 检索已有教训，已有覆盖就跳过并说明")
         if has_flag() or user_hints:
             harvest_task = (
                 "从本次执行记录中提炼可复用的解题教训写入记忆系统（如混淆/编码还原手法、"
-                "协议细节、方向判断信号）。先 recall_lesson 检索已有教训，已有覆盖就跳过并说明；"
+                "协议细节、方向判断信号）。" + dedup + "；"
                 "不写 flag、题目名、目标地址、具体内存地址/偏移/gadget/一次性 payload——可复用指"
                 "不依赖本道题的这些形状，只写方法层面的规律。每条教训写成 signal/action/pitfall "
                 "三字段的紧凑要点，不要长篇步骤或证据。本次反复失败后才走通的细节（解码语义、"
@@ -1780,8 +1842,7 @@ def run_team(
                 "本次未拿到 flag（硬失败）。只把「这次走错了哪条路、为什么是死路」沉淀成"
                 "signal/pitfall 教训，而且必须是方法层面的死路规律，写明证据。不写本道题的"
                 "具体地址、偏移、gadget、fd 号、路径、一次性 payload——这些是单道题的形状，"
-                "不可复用到别的题。先 recall_lesson 检索，已有覆盖或提炼不出可复用教训就明确"
-                "跳过，宁缺毋滥；不写 flag、题目名、目标地址。"
+                "不可复用到别的题。" + dedup + "，宁缺毋滥；不写 flag、题目名、目标地址。"
             )
         execute([{"id": "harvest", "role": harvester["id"],
                   "task": harvest_task, "depends_on": [], "needs_approval": False}])
@@ -1810,5 +1871,16 @@ def run_team(
         result = SolveResult(result.flag, result.final_text, total_calls)
     if not report:
         report = outputs.get("report") or (list(outputs.values())[-1] if outputs else "")
+    if memory:
+        # Report the completed role kinds so the host can confirm their P1 steps. Only
+        # nodes that actually ran (in `outputs`) count; the dynamic DAG may skip roles.
+        kinds = []
+        for nid in outputs:
+            member = by_id.get(node_meta.get(nid, {}).get("role"))
+            if member is not None and member.get("kind") not in kinds:
+                kinds.append(member.get("kind"))
+        for kind in kinds:
+            raw_emit({"type": "step", "key": kind, "artifact": kind})
+
     return TeamOutcome(result=result, report=report, timeline=timeline, plan=summary,
                        recon="\n\n".join(outputs.values()), flags=ordered_flags)

@@ -33,7 +33,8 @@ def local_runner(spec):
 
 
 def worker_main(spec: dict[str, Any], events_q: Any, guidance_q: Any,
-                approvals_q: Any = None, replies_q: Any = None, *, preference_review=None, tool_free=None) -> None:
+                approvals_q: Any = None, replies_q: Any = None, solve_memory=None, *,
+                preference_review=None, tool_free=None) -> None:
     if tool_free is not None:
         if spec or preference_review is not None:
             raise ValueError("tool-free worker cannot carry other task options")
@@ -52,7 +53,7 @@ def worker_main(spec: dict[str, Any], events_q: Any, guidance_q: Any,
             try:
                 task_spec = deepcopy(spec)
                 task_spec.pop("llm_api_key", None)
-                _run_session(task_spec, channel, resources)
+                _run_session(task_spec, channel, resources, solve_memory=solve_memory)
             except Exception as error:
                 channel.put({"type": "status", "status": "error",
                              "error": f"{type(error).__name__}: {error}"})
@@ -63,7 +64,8 @@ def worker_main(spec: dict[str, Any], events_q: Any, guidance_q: Any,
         channel.finish()
 
 
-def _run_session(spec: dict[str, Any], channel: WorkerChannel, resources: ExitStack) -> None:
+def _run_session(spec: dict[str, Any], channel: WorkerChannel, resources: ExitStack,
+                 solve_memory=None) -> None:
     from agent.loop import flag_candidates
     # Real targets may not use flag{...}; honor a custom prefix.
     pattern = None
@@ -135,7 +137,25 @@ def _run_session(spec: dict[str, Any], channel: WorkerChannel, resources: ExitSt
         from agent.materials import Intake
 
         # Role team: the lead receives the command, emits a DAG, and flat workers
-        # run its nodes (with approval gates when requested).
+        # run its nodes (with approval gates when requested). When the host opened a
+        # team wave, bind each active role to its NodeClient-backed SolveMemory.
+        memory = None
+        if solve_memory is not None:
+            from backend.memory.client import MemoryClient
+            from backend.memory.contracts import Query
+            from backend.memory.solve import SOLVE_FIELDS, SolveMemory
+            peer, grants = solve_memory
+            client = MemoryClient(peer, grants)
+            resources.callback(client.close)
+            grant_nodes = {g.node for g in grants}
+            memory = {}
+            for member in (spec.get("team") or []):
+                rid = member.get("id")
+                if rid in grant_nodes:
+                    memory[rid] = SolveMemory(
+                        client.bind(rid), query=Query(member.get("kind"), "session", ()),
+                        fields=SOLVE_FIELDS)
+
         outcome = run_team(
             tools, system, user, team=spec.get("team") or [], category=category,
             model=spec.get("model"), max_turns=max_turns,
@@ -147,14 +167,29 @@ def _run_session(spec: dict[str, Any], channel: WorkerChannel, resources: ExitSt
             challenge_ctx=challenge_ctx,
             attachment_count=len(spec.get("attachments") or []),
             intake=Intake.manual(spec), platform_task=platform_task,
-            alt_tokens=spec.get("tokens"),
+            alt_tokens=spec.get("tokens"), memory=memory,
         )
         result = outcome.result
         report = outcome.report
     else:
+        memory = None
+        if solve_memory is not None:
+            # Host opened a P1 solve wave: consume the worker socket + grants and bridge
+            # them to agent.loop's Memory seam. Built lazily so the team/ctf2 paths stay
+            # untouched (they use legacy memory until the multi-node wave lands).
+            from backend.memory.client import MemoryClient
+            from backend.memory.solve import SolveMemory
+            peer, grants = solve_memory
+            client = MemoryClient(peer, grants)
+            resources.callback(client.close)
+            memory = SolveMemory(client.bind("session"))
         result = solve(tools, system, user, on_event=channel.observe, guidance=channel.guidance,
                        flag_pattern=pattern, persist=(spec.get("kind") == "custom"),
-                       max_turns=max_turns, diagnostic=diagnostic)
+                       max_turns=max_turns, diagnostic=diagnostic, memory=memory)
+        if solve_memory is not None:
+            # The solve loop finished (flag found or not): report the step for the host
+            # to confirm, so an interrupted run re-does only the unfinished step.
+            channel.put({"type": "step", "key": "solve", "artifact": result.flag or ""})
     # A run often surfaces a decoy or a wrong first guess before the real flag.
     # Collect every candidate so the platform can decide; the reporter's flags
     # come first because the report saw the whole run.
@@ -223,3 +258,7 @@ def _run_session(spec: dict[str, Any], channel: WorkerChannel, resources: ExitSt
         writeup = generate_writeup(user, channel.history, result.flag)
         if writeup:
             channel.put({"type": "writeup", "text": writeup})
+    if solve_memory is not None and not (spec.get("team") or spec.get("ctf2_token")):
+        # The writeup/report is the last step of the single-agent SOLVE_STEPS manifest.
+        # The team path emits its own role-kind steps from run_team instead.
+        channel.put({"type": "step", "key": "report", "artifact": report or "writeup"})

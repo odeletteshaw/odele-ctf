@@ -248,7 +248,7 @@ with patch.object(Session,"start",mock_launch):
         self.assertEqual(result.returncode,0,result.stderr)
 
 
-def abrupt_mock_worker(spec,events,guidance,approvals,replies):
+def abrupt_mock_worker(spec,events,guidance,approvals,replies,solve_memory=None):
     events.put({"type":"note","text":"last model response"})
     events.close()
     events.join_thread()

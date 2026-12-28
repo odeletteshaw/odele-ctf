@@ -171,6 +171,28 @@ EventFn = Callable[[dict[str, Any]], None]
 GuidanceFn = Callable[[], str | None]
 
 
+class Memory:
+    """Duck-typed per-solve memory adapter injected by the worker (p1 mode).
+
+    `agent` must not import `backend`, so the worker passes a concrete adapter in
+    through `solve`/`run_loop`; the default (None) means no memory. Contract:
+
+      inject(messages, schemas) -> (messages, ctx)
+          Called before each model call. May prepend a retrieved memory block to the
+          message list; `ctx` is opaque and passed back to `record`.
+      record(ctx, response_text, tool_outputs) -> None
+          Called once per turn after the model call and any tool execution.
+          `tool_outputs` is a list of (tool_name, output_text). Best-effort: a broken
+          adapter must not raise into the solve loop.
+    """
+
+    def inject(self, messages, schemas):
+        return messages, None
+
+    def record(self, ctx, response_text, tool_outputs):
+        return None
+
+
 def run_loop(
     chat: ChatFn,
     tools: list[Tool],
@@ -183,6 +205,7 @@ def run_loop(
     persist: bool = False,
     diagnostic: str | None = None,
     should_stop: Callable[[], bool] | None = None,
+    memory: "Memory | None" = None,
 ) -> tuple[str, int]:
     def emit(event: dict[str, Any]) -> None:
         # Timestamp every event: transcripts can then tell "the model thought for 20
@@ -220,6 +243,13 @@ def run_loop(
             print(f"[guidance] {note}", flush=True)
             emit({"type": "guidance", "text": note})
 
+        ctx = None
+        if memory is not None:
+            try:
+                messages, ctx = memory.inject(messages, schemas)
+            except Exception:
+                ctx = None
+
         message = chat(messages, schemas)
         assistant: dict[str, Any] = {"role": "assistant", "content": message.content or ""}
         if message.content:
@@ -231,6 +261,11 @@ def run_loop(
         if not message.tool_calls:
             messages.append(assistant)
             text = message.content or ""
+            if memory is not None:
+                try:
+                    memory.record(ctx, text, [])
+                except Exception:
+                    pass
             found = extract_flags(text, flag_pattern)
             has_flag = bool(text.strip()) and bool(found)
             # A reported flag that never appeared verbatim in a tool result was probably
@@ -310,6 +345,7 @@ def run_loop(
         messages.append(assistant)
         seen_this_turn: list[tuple[str, str]] = []
         found_in_output: str | None = None
+        tool_outputs: list[tuple[str, str]] = []
         for call in message.tool_calls:
             tool_calls += 1
             raw_args = call.function.arguments or ""
@@ -365,6 +401,7 @@ def run_loop(
                 handler = handlers.get(call.function.name)
                 output = handler(args) if handler else f"Error: unknown tool {call.function.name}"
             last_output[key] = " ".join(str(output).split())
+            tool_outputs.append((call.function.name, str(output)))
             trusted = call.function.name in trusted_tools
             emit({"type": "tool_result", "name": call.function.name, "tool": call.function.name,
                   "trusted": trusted, "output": output})
@@ -381,6 +418,11 @@ def run_loop(
                     unambiguous = unique_flag(str(output), flag_pattern)
                     if unambiguous is not None:
                         found_in_output = unambiguous
+        if memory is not None:
+            try:
+                memory.record(ctx, message.content or "", tool_outputs)
+            except Exception:
+                pass
         # Two bad argument blobs in a row usually means the model is imitating its own
         # malformed output. Stop the spiral before it grows (and before it fills the context).
         stalled = False
@@ -533,6 +575,7 @@ def solve(
     flag_pattern: "re.Pattern[str] | None" = None,
     persist: bool = False,
     diagnostic: str | None = None,
+    memory: "Memory | None" = None,
 ) -> SolveResult:
     provider = config.current_provider()
     if not provider.api_key:
@@ -541,7 +584,7 @@ def solve(
         final_text, tool_calls = run_loop(
             chat, tools, system_prompt, user_prompt, max_turns,
             on_event=on_event, guidance=guidance, flag_pattern=flag_pattern, persist=persist,
-            diagnostic=diagnostic,
+            diagnostic=diagnostic, memory=memory,
         )
     flags = extract_flags(final_text, flag_pattern)
     return SolveResult(flags[-1] if flags else None, final_text, tool_calls)
