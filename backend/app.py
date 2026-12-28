@@ -12,6 +12,7 @@ Run:  python -m backend.app        (or: uvicorn backend.app:app --reload)
 import asyncio
 import atexit
 import json
+import multiprocessing
 import shutil
 import threading
 from contextlib import asynccontextmanager
@@ -31,12 +32,29 @@ from backend.settings import apply_model_settings, settings
 from backend.session_tokens import MissingSessionToken
 from backend.team import load_team, save_team
 
-manager = Manager()
-atexit.register(manager.close)
-controller = Controller(manager)
-# Stored provider settings (model / API base / key) take over from .env at startup;
-# workers spawned later inherit them through the environment.
-apply_model_settings(settings)
+# `python -m backend.app` + multiprocessing `spawn` re-imports this module inside every
+# worker child (as `backend.app`, __name__ != "__main__") and would re-run the Manager's
+# single-host DB lock. Initialize lazily: here for `python -m backend.app`, and in the
+# lifespan for `uvicorn backend.app:app`. A worker child never serves, so it never calls
+# `_init_console` and `manager` stays None.
+manager: Manager | None = None
+controller: Controller | None = None
+
+
+def _init_console() -> None:
+    global manager, controller
+    if manager is not None:
+        return
+    manager = Manager()
+    atexit.register(manager.close)
+    controller = Controller(manager)
+    # Stored provider settings (model / API base / key) take over from .env at startup;
+    # workers spawned later inherit them through the environment.
+    apply_model_settings(settings)
+
+
+if __name__ == "__main__":
+    _init_console()
 
 
 # ---- background loop: advance the autosolve controller ---------------------
@@ -48,6 +66,10 @@ def _run_loop(stop: threading.Event) -> None:
 
 @asynccontextmanager
 async def _lifespan(_app: FastAPI):
+    _init_console()  # covers `uvicorn backend.app:app` (module __name__ != "__main__")
+    if manager is not None:
+        app.include_router(memory_router(manager))
+        app.include_router(report_router(controller))
     stop = threading.Event()
     thread = threading.Thread(target=_run_loop, args=(stop,), daemon=True)
     thread.start()
@@ -501,8 +523,8 @@ def team_packs():
             "stages": stages(), "domains": domains(), "phases": phases()}
 
 
-app.include_router(memory_router(manager))
-app.include_router(report_router(controller))
+# The memory/report routers are registered in _lifespan after _init_console, so a spawn
+# worker child (which never serves) skips them instead of failing on the DB lock.
 
 
 @app.post("/api/team/roles")

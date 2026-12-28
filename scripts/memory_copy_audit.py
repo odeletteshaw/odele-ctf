@@ -1,10 +1,13 @@
 """R2 local-only migration. Output must be a new private directory outside the source."""
+import sys
 from contextlib import closing
 from pathlib import Path
 import argparse
 import json
 import sqlite3
 import tempfile
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from backend.memory.audit import LEGACY, digest, integrity, inventory, tables
 from backend.memory.switch import mode
