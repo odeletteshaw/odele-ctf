@@ -51,7 +51,7 @@ python agent/categories/reverse/test_offline.py
 
 Web 控制台（前后端分离）
 
-首次使用先运行 `npm --prefix frontend install`。macOS 上双击 `启动控制台.command` 即可启动并打开网页，已运行的服务会继续使用。
+首次使用先运行 `npm --prefix frontend install`。macOS 上双击 `start-console.command` 即可启动并打开网页，已运行的服务会继续使用。
 
 ```bash
 # 重启后端（8765），启动或复用前端（5173）
