@@ -36,7 +36,7 @@ def run(reverse_reproduces):
         if len(plans) == 1:
             return '{"summary":"s","nodes":[{"id":"n1","role":"recon","task":"recon"},{"id":"n2","role":"expert-web","task":"web","depends_on":["n1"]},{"id":"h","role":"harvest","task":"x"}]}'
         if len(plans) == 2:  # after recon
-            return '{"summary":"web+reverse","nodes":[{"id":"n1","role":"expert-web","task":"web","depends_on":["n1"]},{"id":"n3","role":"expert-reverse","task":"deobfuscate JS","depends_on":["n1"]}]}'
+            return '{"summary":"web+reverse","mode":"parallel","nodes":[{"id":"n1","role":"expert-web","task":"web","depends_on":["n1"]},{"id":"n3","role":"expert-reverse","task":"deobfuscate JS","depends_on":["n1"]}]}'
         return '{"summary":"none","nodes":[]}'
     state = {}
     def chat_fn(model=None):
@@ -291,3 +291,83 @@ def test_review_author_not_self():
 test_review_gate()
 test_review_return_twice_escalates()
 test_review_author_not_self()
+
+
+# ---- v4: 单一主责 + 协作模式路由 + 支持角色接线 -----------------------------
+def test_single_owner_rejects_parallel():
+    team = _default_team()
+    by_id = {m["id"]: m for m in team}
+    raw = [{"id": "n1", "role": "expert-web", "task": "web"},
+           {"id": "n2", "role": "expert-reverse", "task": "reverse"}]
+    # 两个 expert 无 mode → _clean_nodes 拒绝（返回空，不再保留第二个专家）
+    nodes = T._clean_nodes(raw, team)
+    expert_kept = [n for n in nodes if by_id[n["role"]]["kind"] == "expert"]
+    assert len(expert_kept) <= 1, f"multi-expert plan without mode not rejected: {nodes}"
+    # _validate_owner 产出错误文案
+    err = T._validate_owner([
+        {"id": "n1", "role": "expert-web"},
+        {"id": "n2", "role": "expert-reverse"},
+    ], by_id)
+    assert err and "mode" in err, f"no error text: {err!r}"
+    print("PASS single owner rejects parallel", err)
+
+
+def test_mode_parallel_allows_two():
+    team = _default_team()
+    by_id = {m["id"]: m for m in team}
+    raw = [{"id": "n1", "role": "expert-web", "task": "web"},
+           {"id": "n2", "role": "expert-reverse", "task": "reverse"}]
+    nodes = T._clean_nodes(raw, team, mode="parallel")
+    expert_kept = [n for n in nodes if by_id[n["role"]]["kind"] == "expert"]
+    assert len(expert_kept) == 2, f"mode=parallel should keep two experts: {nodes}"
+    print("PASS mode parallel allows two", [n["role"] for n in nodes])
+
+
+def test_mode_for_router():
+    from agent.stages import Facts
+    facts = Facts(recon=False, available=frozenset(), results=(), attachments=0,
+                  candidates=0, confirmed=False)
+    card = T.TriagCard(primary="web", candidates=["web", "misc"], difficulty="中")
+    assert T.mode_for(facts, card, 0) == "parallel"   # candidates>=2
+    certain = T.TriagCard(primary="web", candidates=[], difficulty="中")
+    assert T.mode_for(facts, certain, 0) == "single"
+    hard = T.TriagCard(primary="web", candidates=[], difficulty="高")
+    assert T.mode_for(facts, hard, 0) == "parallel"   # difficulty 高
+    assert T.mode_for(facts, certain, 1) == "primary_assist"
+    assert T.mode_for(facts, card, 1) == "consult"
+    assert T.mode_for(facts, certain, 2) == "human"
+    print("PASS mode_for router")
+
+
+def test_support_roles_wired():
+    from unittest.mock import patch
+    team = _default_team()
+    by_id = {m["id"]: m for m in team}
+    captured = {}
+
+    def fake_run_loop(chat, tools, system, user, max_turns, **kwargs):
+        captured["tools"] = [t.name for t in tools]
+        return ("", 0)
+
+    for role_id, wants in (("researcher", ("search_role_skill", "search_knowledge")),
+                           ("programmer", ("run_python",)),
+                           ("osint", ("run_python", "search_role_skill"))):
+        member = by_id[role_id]
+        node = {"id": "n", "role": role_id, "task": "t",
+                "depends_on": [], "needs_approval": False}
+        with patch.object(T, "run_loop", side_effect=fake_run_loop), \
+             patch.object(T, "chat_fn", return_value=lambda *a, **k: None):
+            T._run_node([], "sys", "user", category="web", member=member, node=node,
+                        context_text="", plan_summary="", model=None, max_turns=3,
+                        on_event=None, guidance=None, flag_pattern=None, diagnostic=None,
+                        ask_user=lambda q: "No reply", should_stop=None, ctf2_token=None)
+        for want in wants:
+            assert want in captured["tools"], f"{role_id}: {want} not in {captured['tools']}"
+        assert "ask_user" in captured["tools"], f"{role_id} missing ask_user"
+    print("PASS support roles wired", captured["tools"])
+
+
+test_single_owner_rejects_parallel()
+test_mode_parallel_allows_two()
+test_mode_for_router()
+test_support_roles_wired()

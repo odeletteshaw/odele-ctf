@@ -37,3 +37,18 @@ class TeamConfigTest(unittest.TestCase):
         plain = normalize_team([{"id": "p", "role": "worker", "kind": "worker", "skills": []}])
         self.assertEqual(plain[0]["center"], "")
         self.assertEqual(plain[0]["a_code"], "")
+
+    def test_default_role_shape(self):
+        team = {m["id"]: m for m in default_team()}
+        expect = {
+            "triager": ("信息研究", "A04"),
+            "researcher": ("信息研究", "A05"),
+            "osint": ("信息研究", "A06"),
+            "programmer": ("技术保障", "A12"),
+            "reviewer": ("质量与知识", "A14"),
+        }
+        for member_id, (center, a_code) in expect.items():
+            member = team[member_id]
+            self.assertEqual(member["center"], center, member_id)
+            self.assertEqual(member["a_code"], a_code, member_id)
+            self.assertTrue(member["skills"], f"{member_id} skills must be non-empty")

@@ -35,6 +35,7 @@ from agent.stages import Facts
 from agent.memory import recall_lesson_tool
 from agent.skills import briefing, index, playbook, resolve, role_skill_tool
 from agent.tools.ctf2_mcp import ctf2_tools
+from agent.tools.knowledge import knowledge_tool
 from agent.tools.sandbox import python_tool
 
 WRITEUP_SECTIONS = ["题目与目标", "侦察与发现", "利用步骤", "关键证据", "结论与 flag"]
@@ -189,6 +190,27 @@ class ReviewVerdict:
     flags: list[str] = field(default_factory=list)
 
 
+def mode_for(facts: "Facts", triag_card: "TriagCard", return_count: int) -> str:
+    """确定性协作模式路由（不调模型）：只读题目卡不确定度与退回次数。
+
+    - return_count ≥ 2 → 人工接管（human）
+    - return_count == 1 → 专家会诊（consult，题目不确定）或主辅（primary_assist，确定）
+    - 题目卡不确定（candidates 长度 ≥2 或 difficulty 高）→ 独立并行（parallel）
+    - 否则 → 单专家（single）
+
+    `facts` 保留给未来按已确认/证据形状再收敛，当前决策只用 triag_card 与 return_count。
+    """
+    if return_count >= 2:
+        return "human"
+    uncertain = (
+        len(triag_card.candidates) >= 2
+        or (triag_card.difficulty or "").strip() == "高"
+    )
+    if return_count >= 1:
+        return "consult" if uncertain else "primary_assist"
+    return "parallel" if uncertain else "single"
+
+
 def _json_objects(text: str) -> list[str]:
     objects: list[str] = []
     depth = 0
@@ -218,7 +240,7 @@ def _json_objects(text: str) -> list[str]:
     return objects
 
 
-def _parse_plan(text: str) -> tuple[str, list[dict]]:
+def _parse_plan(text: str) -> tuple[str, list[dict], str]:
     for raw in reversed(_json_objects(text or "")):
         try:
             data = json.loads(raw)
@@ -226,12 +248,26 @@ def _parse_plan(text: str) -> tuple[str, list[dict]]:
             continue
         nodes = data.get("nodes") if isinstance(data, dict) else None
         if isinstance(nodes, list):
-            return str(data.get("summary") or ""), [n for n in nodes if isinstance(n, dict)]
-    return " ".join((text or "").split())[:600], []
+            mode = str(data.get("mode") or "").strip()
+            return (str(data.get("summary") or ""),
+                    [n for n in nodes if isinstance(n, dict)], mode)
+    return " ".join((text or "").split())[:600], [], ""
+
+
+def _validate_owner(nodes: list[dict], by_id: dict) -> str | None:
+    """单一主责：计划含 >1 个 expert 节点且未声明 mode ∈ {parallel, consult} 时返回错误文案。"""
+    experts = [n for n in nodes if by_id.get(n.get("role", ""), {}).get("kind") == "expert"]
+    if len(experts) <= 1:
+        return None
+    if any(n.get("mode") in ("parallel", "consult") for n in nodes):
+        return None
+    return ("单一主责：计划含多个解题专家节点但未声明协作模式。"
+            "请在计划 JSON 中声明 mode（parallel 或 consult），或只保留一个解题专家。")
 
 
 def _clean_nodes(raw_nodes: list[dict], workers: list[dict],
-                 known: "set[str] | None" = None, limit: int = 6) -> list[dict]:
+                 known: "set[str] | None" = None, limit: int = 6,
+                 mode: str | None = None) -> list[dict]:
     """Validate the lead's nodes. `known` are ids of nodes that already ran: a re-plan
     may depend on them (their output becomes context) but must not reuse their ids."""
     known = set(known or ())
@@ -261,6 +297,11 @@ def _clean_nodes(raw_nodes: list[dict], workers: list[dict],
     ids = {n["id"] for n in nodes} | known
     for node in nodes:
         node["depends_on"] = [d for d in node["depends_on"] if d in ids]
+    if mode:
+        for node in nodes:
+            node["mode"] = mode
+    if _validate_owner(nodes, by_id):
+        return []  # 拒绝多专家且未声明协作模式的计划，交由兜底/重规划收敛为单一主责
     return nodes
 
 
@@ -621,6 +662,15 @@ def _run_node(
     elif member.get("kind") in ("explorer", "harvest"):
         # Exploration and lesson capture have no target tools.
         node_tools = ([skill_tool] if skill_tool else []) + p1_recall + [ask_tool]
+    elif member.get("kind") == "researcher":
+        # 资料研究员：只查本地资料（角色技能库 + 方向参考库），无目标工具。
+        node_tools = ([skill_tool] if skill_tool else []) + [knowledge_tool(category), ask_tool]
+    elif member.get("kind") == "programmer":
+        # 通用编程员：沙箱 run_python 做数据处理/格式转换，不碰目标工具，也不查资料。
+        node_tools = [python_tool(), ask_tool]
+    elif member.get("kind") == "osint":
+        # OSINT 分析员：沙箱 run_python 做图文/时间线核验 + 角色技能库检索。
+        node_tools = [python_tool()] + ([skill_tool] if skill_tool else []) + [ask_tool]
     else:
         # recon / expert: target tools + skill library + accumulated memory.
         node_tools = list(tools) + ([skill_tool] if skill_tool else []) + p1_recall + [ask_tool]
@@ -892,8 +942,8 @@ def run_team_legacy(
                   "text": plan_text})
         raw_emit({"type": "message", "from": lead.get("name"), "to": "团队",
                   "kind": "plan", "node": "plan", "text": plan_text})
-    summary, raw_nodes = _parse_plan(plan_text)
-    nodes = _clean_nodes(raw_nodes, workers)
+    summary, raw_nodes, plan_mode = _parse_plan(plan_text)
+    nodes = _clean_nodes(raw_nodes, workers, mode=plan_mode)
     if not nodes:
         nodes = _fallback_nodes(workers, category)
         if not summary:
@@ -1124,9 +1174,9 @@ def run_team_legacy(
             raw_emit({"type": "agent", "role": "lead", "name": lead.get("name"), "text": text})
             raw_emit({"type": "message", "from": lead.get("name"), "to": "团队",
                       "kind": "plan", "node": "plan", "text": text})
-        new_summary, raw = _parse_plan(text)
+        new_summary, raw, plan_mode = _parse_plan(text)
         return new_summary, solver_nodes(_clean_nodes(raw, workers, known=set(outputs),
-                                                      limit=limit))
+                                                      limit=limit, mode=plan_mode))
 
     initial = solver_nodes(nodes)
     if not initial:
@@ -1572,6 +1622,7 @@ def run_team(
     # ---- A04 题目研判：规划前必跑（系统调度，非 DAG 节点）------------------
     triager = next((w for w in workers if w.get("kind") == "triager"), None)
     triage_text = ""
+    card = TriagCard()
     if triager is not None:
         role_event(triager, "triage", "start", "研判题面，产出题目卡")
         card = _run_triage(
@@ -1583,7 +1634,7 @@ def run_team(
         raw_emit({"type": "message", "from": triager.get("name") or triager.get("id"),
                   "to": "团队", "kind": "triage", "node": "triage", "text": triage_text})
     else:
-        raw_emit({"type": "message", "from": "系统", "to": "团队", "kind": "stage",
+        raw_emit({"type": "message", "from": "系统", "to": "团队", "kind": "triage",
                   "node": "triage", "text": "未配置题目研判员（A04），跳过题目研判。"})
 
     from langgraph.graph import END, START, StateGraph
@@ -1617,8 +1668,8 @@ def run_team(
                   "text": plan_text})
         raw_emit({"type": "message", "from": lead.get("name"), "to": "团队",
                   "kind": "plan", "node": "plan", "text": plan_text})
-    summary, raw_nodes = _parse_plan(plan_text)
-    nodes = _clean_nodes(raw_nodes, workers)
+    summary, raw_nodes, plan_mode = _parse_plan(plan_text)
+    nodes = _clean_nodes(raw_nodes, workers, mode=plan_mode)
     if not nodes:
         nodes = _fallback_nodes(workers, category)
         if not summary:
@@ -1642,6 +1693,7 @@ def run_team(
     stopped = threading.Event()
     completed_stages: set[str] = set()
     stage_notes: list[str] = []
+    return_count = 0  # A14 审核退回次数（mode_for 路由用）
 
     def collect_flags(*texts: Any) -> None:
         for text in texts:
@@ -1848,9 +1900,9 @@ def run_team(
             raw_emit({"type": "agent", "role": "lead", "name": lead.get("name"), "text": text})
             raw_emit({"type": "message", "from": lead.get("name"), "to": "团队",
                       "kind": "plan", "node": "plan", "text": text})
-        new_summary, raw = _parse_plan(text)
+        new_summary, raw, plan_mode = _parse_plan(text)
         return new_summary, solver_nodes(_clean_nodes(raw, workers, known=set(outputs),
-                                                      limit=limit))
+                                                      limit=limit, mode=plan_mode))
 
     # ---- 图节点 -----------------------------------------------------------
     extra_box: dict[str, str] = {"text": ""}
@@ -1882,21 +1934,6 @@ def run_team(
 
     def node_route(state: _TeamState) -> dict:
         finished = has_flag() or stopped.is_set() or bool(skipped) or state.get("asked_user")
-        # 1) 专家上报新线索 → 细粒度路由回对应节点（有次数上限）
-        if not finished and findings and state.get("route_loop", 0) < MAX_ROUTE_LOOPS:
-            finding_text = "\n".join(
-                f"- {f['node']}: {f['finding']}"
-                + (f"（证据：{f['evidence']}）" if f.get("evidence") else "")
-                for f in findings
-            )
-            findings.clear()
-            return {
-                "route_action": "lead_plan",
-                "instruction": ("有专家上报了新线索，请据此调整方向，最多 2 个节点："
-                                "优先派对应方向的专家验证线索，或让对应方向的侦察员补充侦察；"
-                                "不要重复已失败的节点。\n" + finding_text),
-                "route_loop": state.get("route_loop", 0) + 1,
-            }
         facts = Facts(
             recon=bool(recon_ids),
             available=available,
@@ -1907,6 +1944,27 @@ def run_team(
             candidates=len(candidate_flags),
             confirmed=bool(result and result.flag and result.flag in trusted_flags),
         )
+        # 协作模式路由：确定性决定本次重规划是单一主责还是允许多专家并行。
+        mode = mode_for(facts, card, return_count)
+        mode_note = (
+            "（协作模式：可并行分派多个方向专家）" if mode in ("parallel", "consult")
+            else "（协作模式：单一主责，只派一个解题专家）"
+        )
+        # 1) 专家上报新线索 → 细粒度路由回对应节点（有次数上限）
+        if not finished and findings and state.get("route_loop", 0) < MAX_ROUTE_LOOPS:
+            finding_text = "\n".join(
+                f"- {f['node']}: {f['finding']}"
+                + (f"（证据：{f['evidence']}）" if f.get("evidence") else "")
+                for f in findings
+            )
+            findings.clear()
+            return {
+                "route_action": "lead_plan",
+                "instruction": ("有专家上报了新线索，请据此调整方向" + mode_note + "："
+                                "优先派对应方向的专家验证线索，或让对应方向的侦察员补充侦察；"
+                                "不要重复已失败的节点。\n" + finding_text),
+                "route_loop": state.get("route_loop", 0) + 1,
+            }
         # Re-evaluate after each handoff. A stage can run only once in this session.
         for stage in workflow.stages(facts):
             if stage.key in completed_stages or (finished and stage.instruction):
@@ -1924,7 +1982,8 @@ def run_team(
                       "node": stage.key, "text": note})
             if stage.instruction and not stage.readonly:
                 return {"route_action": "lead_plan",
-                        "instruction": stage.instruction, "explore": stage.explore}
+                        "instruction": stage.instruction + mode_note,
+                        "explore": stage.explore}
             stage_notes.append(note)
         if stateful and facts.count(session_tool):
             return {"route_action": "done"}
@@ -2036,7 +2095,6 @@ def run_team(
     # return → 主责带「退回单」修订重跑（return_count 上限 2）；pending 或两次退回 → 人工接管。
     reviewer = next((w for w in workers if w.get("kind") == "reviewer"), None)
     if reviewer is not None and has_flag():
-        return_count = 0
 
         def escalate(note: str) -> None:
             raw_emit({"type": "message",
