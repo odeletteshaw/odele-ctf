@@ -1,5 +1,4 @@
 """Local console cutover. Never fall back to raw tables in a migrated database."""
-from contextlib import closing
 import hashlib
 import os
 import re
@@ -65,13 +64,6 @@ def require_dispatch(db):
     from .contracts import ConflictError
     if mode(db)!="p1":
         raise ConflictError("task dispatch suspended")
-
-
-def legacy_enabled(path: Path) -> bool:
-    if not path.exists():
-        return os.environ.get("ODELE_MEMORY_MODE", "auto") in ("auto", "legacy")
-    with closing(sqlite3.connect(path.resolve().as_uri()+"?mode=ro", uri=True)) as db:
-        return mode(db) == "legacy"
 
 
 def active_count(db, project):

@@ -153,13 +153,14 @@ class ConsoleTest(unittest.TestCase):
 
     def test_switch(self):
         os.environ["ODELE_MEMORY_MODE"] = "legacy"
+        # Legacy mode on a migrated DB: P1 service is off → 503.
         self.assertEqual(self.open().get("lessons").status_code,503)
+        # An unmigrated (legacy) DB has no P1 service either → 503 for the whole API.
         self.path = self.path.with_name("legacy.db")
         with closing(sqlite3.connect(self.path)) as db:
             db.executescript(SCHEMA+"INSERT INTO lessons(id,signal) VALUES(3,'old-only');")
         c = self.open()
-        self.assertEqual(c.get("lessons").json()["lessons"][0]["signal"],"old-only")
-        self.assertTrue(c.delete("lessons/3").json()["ok"])
+        self.assertEqual(c.get("lessons").status_code,503)
         self.assertEqual(c.post("items",json=draft()).status_code,503)
         os.environ["ODELE_MEMORY_MODE"] = "p1"
         self.assertEqual(self.open().get("lessons").status_code,503)
