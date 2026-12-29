@@ -347,7 +347,7 @@ def test_exception_table():
         "wrong_direction": "retriage",
         "missing_material": "pause",
         "repeat_return": "consult",
-        "interrupted": "resume",
+        "interrupted": "pause",
         "suspicious_attachment": "human",
     }
     for kind, want in table.items():
