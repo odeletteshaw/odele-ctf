@@ -273,37 +273,3 @@ class SolveMemory:
         eid = self._node.propose(write(), proposal)
         self.proposals.append(eid)
         return eid
-
-
-def recall_lesson_tool(memory: "SolveMemory"):
-    """Build the model-facing ``recall_lesson`` tool over a SolveMemory (worker side).
-
-    This is the explicit path for R3-2: the model names the technique in its own words, and
-    the query is derived from that short, precise text (not free-form reasoning), so recall
-    is far less noisy than the cold-start. ``Tool`` is imported lazily so the host
-    (manager/ipc) that imports this module never pulls in ``agent.loop``.
-    """
-    from agent.loop import Tool
-
-    def handler(args):
-        return memory.recall(str(args.get("query", "")).strip())
-
-    return Tool(
-        name="recall_lesson",
-        description=(
-            "Recall distilled lessons from past solves by naming the situation or technique "
-            "you are dealing with (e.g. 'SQL 注入过滤绕过', 'ret2libc 对齐', 'JWT alg:none'). "
-            "Call it when you identify a vulnerability type or hit a familiar failure, to "
-            "pull up what worked (or failed) before."
-        ),
-        parameters={
-            "type": "object",
-            "properties": {
-                "query": {"type": "string",
-                          "description": "The technique or situation, in your own words."},
-            },
-            "required": ["query"],
-        },
-        handler=handler,
-        flag_source=False,
-    )

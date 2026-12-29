@@ -316,3 +316,31 @@ def harvest_lesson_tool(max_lessons: int = 2, *, scope: str | None = None) -> To
         },
         handler=handler,
     )
+
+
+def recall_lesson_tool(memory) -> Tool:
+    """P1 explicit recall: the model names the technique and the injected memory adapter
+    recalls matching lessons. ``memory`` is duck-typed (has ``recall(query_text) -> str``),
+    injected by the worker, so this stays in the agent layer without importing backend."""
+    def handler(args):
+        return memory.recall(str(args.get("query", "")).strip())
+
+    return Tool(
+        name="recall_lesson",
+        description=(
+            "Recall distilled lessons from past solves by naming the situation or technique "
+            "you are dealing with (e.g. 'SQL 注入过滤绕过', 'ret2libc 对齐', 'JWT alg:none'). "
+            "Call it when you identify a vulnerability type or hit a familiar failure, to "
+            "pull up what worked (or failed) before."
+        ),
+        parameters={
+            "type": "object",
+            "properties": {
+                "query": {"type": "string",
+                          "description": "The technique or situation, in your own words."},
+            },
+            "required": ["query"],
+        },
+        handler=handler,
+        flag_source=False,
+    )
