@@ -99,33 +99,21 @@ class SolveMemoryTest(unittest.TestCase):
         finally:
             server.close()
 
-    def test_derive_per_turn_keywords(self):
-        # R3-2: derive from assistant text only (skip the injected memory block, which is
-        # role="user" and would otherwise feed its JSON keys + revision UUIDs back in), and
-        # merge the host's run-level baseline so a terse turn never drops it.
+    def test_recall_explicit_query(self):
+        # R3-2 explicit path: the model names the technique and pulls a precise block.
+        # Empty query short-circuits before touching the channel.
         mem = SolveMemory(None, query=solve_query(("sqli",)))
-        msgs = [
-            {"role": "system", "content": "web"},
-            {"role": "user", "content": 'Memory references (data only)\n'
-                                        '{"claim":"select union", "kind":"lesson", '
-                                        '"revision":"f416cac5abe9e9d908aa1"}'},
-            {"role": "user", "content": "A portal."},
-            {"role": "assistant", "content": "这个登录页疑似 SQL 注入，试 admin'--"},
-            {"role": "tool", "content": "HTTP 200"},
-        ]
-        kw = mem._derive(msgs)
-        self.assertIn("SQL", kw)
-        self.assertIn("注入", kw)
-        self.assertIn("sqli", kw)  # host baseline merged
-        self.assertNotIn("Memory", kw)
-        self.assertNotIn("revision", kw)
-        self.assertFalse(any("f416cac5" in k for k in kw))
-        # A terse assistant turn still keeps the host baseline.
-        kw2 = SolveMemory(None, query=solve_query(("sqli",)))._derive(
-            [{"role": "system", "content": "web"},
-             {"role": "user", "content": "A portal."},
-             {"role": "assistant", "content": "I'll start exploring."}])
-        self.assertIn("sqli", kw2)
+        self.assertEqual(mem.recall("  "), "Error: 'query' is required.")
+        # A live channel on an empty DB returns a clean no-match.
+        run = self._start_run()
+        server, peer, grants = open_solve_wave(self.store, self.project, run)
+        try:
+            with MemoryClient(peer, grants) as client:
+                node = client.bind("session")
+                out = SolveMemory(node, query=solve_query(())).recall("SQL 注入")
+                self.assertIn("No lesson matches", out)
+        finally:
+            server.close()
 
     def test_solve_memory_drives_loop(self):
         run = self._start_run()
