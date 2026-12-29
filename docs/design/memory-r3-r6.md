@@ -110,7 +110,7 @@
 | R3-4 收尾 + host spawn ✅ | [backend/memory/solve.py](backend/memory/solve.py) 的 `seal_solve_wave`（成功 publish 观察 + 标记 attempt completed，失败 cancel）；[backend/manager.py](backend/manager.py) 的 `Session.start` 开 wave + spawn + `seal_memory`、`_prepare_attempt` 仅在 `steps is None`（DEFAULT 单步真实解题）时标记 `_solve_wave`、`_drain_all` seal；`worker_main` 的 `solve_memory` 改位置参数（避开 `memory_readiness` AST 扫描） | 成功题 run 关 completed、失败题关 interrupted；seal 幂等；测试桩 `mock_launch`/`abrupt_mock_worker` 不受新参数影响 |
 
 **R3 的三个待定设计决策**（在 R3-0/R3-1 落地时定，先在离线测试里验证）：
-1. **recall 查询从哪来**：单 Agent 没有团队长，查询需从「题面 + 最近工具结果/agent 文本」派生。候选做法：把当前 turn 的 user/system 增量文本作为 `Query` 交给 `Retrieval`。**已确认的约束**：`retrieval.recall` 要求 `query == access.query`（`access.query` 在 open_wave 时绑定、整个 wave 固定），所以「整轮一步」下查询是固定的、空 keywords；真正按 turn 动态召回需要宿主每轮重新 bind 一个 wave（关闭再开），这是 R3-2 之后要单独设计的点，不是 R3-1 范围。**（2026-12-29 已实证 + stopgap 缓解，见第七节）**
+1. **recall 查询从哪来**：单 Agent 没有团队长，查询需从「题面 + 最近工具结果/agent 文本」派生。候选做法：把当前 turn 的 user/system 增量文本作为 `Query` 交给 `Retrieval`。**已确认的约束**：`retrieval.recall` 要求 `query == access.query`（`access.query` 在 open_wave 时绑定、整个 wave 固定），所以「整轮一步」下查询是固定的、空 keywords；真正按 turn 动态召回需要宿主每轮重新 bind 一个 wave（关闭再开），这是 R3-2 之后要单独设计的点，不是 R3-1 范围。**（2026-12-29 已实证断点 + 落地 per-turn 派生，见第七、八节）**
 2. **脱敏边界**：`observe` 只写已脱敏字段（沿用 `task_worker`/`review_worker` 的白名单），不把工具原文直接落库。
 3. **单节点 observe/propose 范围**：最小闭环先只做「读路径（recall/assemble/validate）+ 工具结果 observe」，propose 放到 R3 收尾或团队阶段；避免一次接太多。
 
@@ -155,4 +155,25 @@ ODELE_DB=:memory: .venv/bin/python -m unittest backend.memory.test_solve_loop -v
 - 修复后：`sqli_login` → 关键词 `('sqli',)`，召回命中相关 SQLi 教训（黑名单逐词测边界、标识符双写绕过），`memory.trace` 每轮 `('ok','send',1592)`，`memory_reads` 落库，6 步解出。
 - 全量回归：`discover -s backend/memory` **299 个测试全绿**。
 
-**结论与遗留**：召回→渲染→注入→落库链路在真实题上打通，且注入的是相关教训。但描述关键词太弱（简短 benchmark 描述派生不出技巧词），`derive_keywords` + stopword 只是缓解；**真正的解法仍是 R3-2 per-turn 查询派生**（从模型自身推理/工具结果取词，每轮重绑 wave），本节未做、留待下一步。
+**结论**：召回→渲染→注入→落库链路在真实题上打通，且注入的是相关教训。但描述关键词太弱（简短 benchmark 描述派生不出技巧词），`derive_keywords` + stopword 只是缓解；真正的解法是 **R3-2 per-turn 查询派生**，见第八节（已完成）。
+
+## 八、R3-2 per-turn 查询派生（2026-12-29）
+
+把召回查询从「整轮固定」改为「每轮由模型推理派生」。**授权不变**：`Access` 的 `facts/lessons/conditions/attempt/budget` 仍在 open_wave 时固定；只有 `query.keywords`（排序提示，在已授权 lesson 集合内）逐轮变化，所以不扩大访问范围。
+
+**改动**：
+
+| 文件 | 改动 |
+|---|---|
+| [contracts.py](backend/memory/contracts.py) | `Recall` / `Context` 增加 `keywords` 字段（携带当轮排序词） |
+| [retrieval.py](backend/memory/retrieval.py) | `recall` 只校验 `purpose/stage/condition_refs`（身份），允许 `keywords` 逐轮不同；`_load`/`_read`/`_pack`/`assemble`/`validate_context` 线程化 `keywords` |
+| [context.py](backend/memory/context.py) | `pack` 透传 `keywords` 进 `Context` |
+| [wire.py](backend/memory/wire.py) | `recall`/`context` 反序列化 `keywords` |
+| [ipc.py](backend/memory/ipc.py) | `_check_reply` 用请求里的 `keywords` 重校验 recall（不再用固定 `access.query`） |
+| [solve.py](backend/memory/solve.py) | `SolveMemory._derive` 每轮从尾部 assistant 文本派生关键词（拆 slug + CJK 2-gram + stopword），`inject` 用 `Query(同身份, 新 keywords)` 召回 |
+
+**关键坑（真实题实证）**：注入的记忆块是 `role="user"`，若派生时取「尾部 N 条含 user」，下一轮会把记忆块的 JSON 键（`Memory/references/claim/kind/revision`）和 revision UUID 当关键词反馈回去。修法：**只从 `role="assistant"` 文本派生**，并**合并** host 的 run-level 基线词（`self._query.keywords`），使 terse turn 不丢任务相关词；命中数排序自会压过噪声。
+
+**验证**：离线 `test_per_turn_keywords_on_same_view`（同一 view 不同 keywords → 不同召回，身份变化仍拒）+ `test_derive_per_turn_keywords`（跳过记忆块污染 + 合并基线）；真实 `sqli_login` 7 步解出、SQLi 教训全程注入。
+
+**仍遗留（已知局限）**：关键词提取仍是 n-gram + stopword，CJK 无分词、英文泛动词（`start`→`start-address`）会误召回；根治方向是中文分词（jieba）或让模型显式命名技巧（轻量规划步骤/显式 recall 工具），不在本节范围。
