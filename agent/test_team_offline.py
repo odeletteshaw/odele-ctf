@@ -25,6 +25,10 @@ def msg(text=None, calls=None):
 def run(reverse_reproduces):
     plans = []
     def complete(system, user, model=None):
+        # A04 triage runs before the lead plan; answer it by inspecting the system
+        # prompt (never consumes the plan index).
+        if "题目研判" in system or "A04" in system:
+            return '{"primary":"web","candidates":["web"],"difficulty":"中","missing":"无","notes":""}'
         plans.append(user)
         if len(plans) == 1:
             return '{"summary":"s","nodes":[{"id":"n1","role":"recon","task":"recon"},{"id":"n2","role":"expert-web","task":"web","depends_on":["n1"]},{"id":"h","role":"harvest","task":"x"}]}'
@@ -86,6 +90,10 @@ def _default_team():
 def _run_with(team, plans_fn, chat_logic, tools=None):
     plans = []
     def complete(system, user, model=None):
+        # A04 triage runs before the lead plan; answer it by inspecting the system
+        # prompt (never consumes the plan index).
+        if "题目研判" in system or "A04" in system:
+            return '{"primary":"web","candidates":["web"],"difficulty":"中","missing":"无","notes":""}'
         plans.append(user)
         return plans_fn(len(plans))
     def chat_fn(model=None):
@@ -154,3 +162,47 @@ def test_report_finding_interrupt():
 
 test_explorer_stage()
 test_report_finding_interrupt()
+
+
+def test_triage_before_plan():
+    seen = {"first": None}
+    plans = []
+    def complete(system, user, model=None):
+        if seen["first"] is None:
+            seen["first"] = system
+        if "题目研判" in system or "A04" in system:
+            return ('{"primary":"web","candidates":["web","misc"],'
+                    '"difficulty":"中","missing":"源码","notes":"疑似 SQLi"}')
+        plans.append(user)
+        if len(plans) == 1:
+            return '{"summary":"派专家","nodes":[{"id":"n1","role":"expert-web","task":"解"}]}'
+        return '{"summary":"none","nodes":[]}'
+    def chat_fn(model=None):
+        def chat(messages, schemas):
+            system = messages[0]["content"]
+            if "Web 渗透测试" in system:
+                return msg("解得 " + FLAG)
+            return msg("done")
+        return chat
+    T.complete = complete
+    T.chat_fn = chat_fn
+    events = []
+    o = T.run_team([Tool("run_python", "d", {"type": "object", "properties": {}},
+                         lambda a: "out")],
+                   "sys", "题目", team=_default_team(), category="web",
+                   on_event=events.append, max_turns=3)
+    # 1) 第 1 次 complete() 是题目研判调用
+    assert "A04" in (seen["first"] or "") and "题目研判" in (seen["first"] or ""), \
+        f"triage not the first complete call: {seen['first']!r}"
+    # 2) triage start 先于 plan start
+    starts = [e for e in events if e.get("type") == "role" and e.get("status") == "start"]
+    triage_i = next(i for i, e in enumerate(starts) if e.get("node") == "triage")
+    plan_i = next(i for i, e in enumerate(starts) if e.get("node") == "plan")
+    assert triage_i < plan_i, "triage did not start before plan"
+    # 3) lead 的 plan 调用 user 含 A04 题目卡
+    assert any("A04 题目卡" in p for p in plans), "lead plan user missing A04 题目卡"
+    assert o.result.flag == FLAG
+    print("PASS triage before plan", [e.get("node") for e in starts])
+
+
+test_triage_before_plan()
