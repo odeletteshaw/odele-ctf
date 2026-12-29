@@ -174,6 +174,8 @@ ODELE_DB=:memory: .venv/bin/python -m unittest backend.memory.test_solve_loop -v
 
 **关键坑（真实题实证）**：① 注入记忆块是 `role="user"`，n-gram 派生含 user 会把记忆块内容反馈回去；② **模型不会自发调用 recall 工具**——不给提示时 DeepSeek 一路解题从不查记忆（`sqli_login` 22 步、0 次 recall）。修法：worker 在 P1 模式往 system 里加一句**通用**提示（识别出漏洞类型/反复失败时先 `recall_lesson(query)`），实测加提示后模型主动查记忆、**4 步解出**。
 
-**验证**：离线 `test_per_turn_keywords_on_same_view`（同一 view 不同 keywords → 不同召回，身份变化仍拒）+ `test_recall_explicit_query`（空 query 短路 + 空库干净 no-match）；真实 `sqli_login` 加 nudge 后 4 步解出、显式召回 SQLi 教训。
+**验证**：离线 `test_per_turn_keywords_on_same_view`（同一 view 不同 keywords → 不同召回，身份变化仍拒）+ `test_recall_explicit_query`（空 query 短路 + 空库干净 no-match）；真实 `sqli_login` 加 nudge 后 4 步解出、显式召回 SQLi 教训；真实团队题（lead+expert-web+reporter）expert 主动调 `recall_lesson`、3 条教训落库、解出。
 
-**仍遗留（已知局限）**：关键词提取仍是 n-gram + stopword（显式 query 已大幅降噪，但 CJK 无分词、英文泛动词仍会误召回）；nudge 是通用提示但可能影响其它题（待多题回归）。根治方向是中文分词（jieba）或让查询走嵌入召回而非词面命中。
+**多题回归（2026-12-29，web 5 题走完整 P1 路径）**：sqli_login / ssrf / ssti / jwt_weak **解出**（每道题模型都精准调一次 `recall_lesson`，query 是干净技巧名），xxe **失败**（`stalled on repeated request`）。**xxe 非回归**：无 P1 记忆的干净基线同样失败（同一卡死模式，反复试 `file:///etc/hostname`），是当前 DeepSeek 下本就 flaky（与「历史评测快照未复测」一致）。**观察**：xxe 那轮召回**命中正确解法**（「拼接式盲打 XXE 把 `%file;` 搬到外部 DTD」），但模型没照做——记忆是「提供线索」不是「强制遵循」。
+
+**仍遗留（已知局限）**：关键词提取仍是 n-gram + stopword（显式 query 已大幅降噪，但 CJK 无分词、英文泛动词仍会误召回）；多题回归只测了 web，pwn/crypto 等方向未跑。根治方向是中文分词（jieba）或让查询走嵌入召回而非词面命中。
