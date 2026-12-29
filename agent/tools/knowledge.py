@@ -8,7 +8,6 @@ specific technique.
 import re
 
 from agent.loop import FLAG_PATTERN, GENERAL_FLAG_PATTERN, Tool
-from agent.knowledge import search_memories, search_techniques
 from agent.skills import resolve as resolve_skills, search as search_skills
 
 
@@ -31,29 +30,21 @@ def knowledge_tool(category: str) -> Tool:
         if not query:
             return "Error: 'query' is required"
         parts: list[str] = []
-        # 1) static technique cards for this category
-        for r in search_techniques(category, query)[:2]:
-            parts.append(r[:3500])
-        # 2) skill-library reference cards (payloads + imported techniques)
+        # skill-library reference cards (PayloadsAllTheThings + Hello-CTF + technique cards)
         if skill_items:
             found = search_skills(skill_items, query, limit=2, max_chars=5000)
             if found:
                 parts.append(found)
-        # 3) accumulated memory pool (past solves, auto-saved)
-        for m in search_memories(query, limit=3, category=category):
-            content = (m.get("content") or "").strip()
-            parts.append(f"[记忆 · {m.get('category')}] {m.get('title')}\n{content[:3000]}")
         if not parts:
-            return f"No technique or past solve matches {query!r}. Try fewer / more general keywords."
+            return f"No skill matches {query!r}. Try fewer / more general keywords."
         return redact_flags("\n" + "\n\n---\n\n".join(parts) + "\n")
 
     return Tool(
         name="search_knowledge",
         description=(
-            "Search the technique knowledge base (static cards + skill-library reference "
-            "cards + past-solve memory pool) by keyword and return the full writeups. Use it "
-            "when you've identified a vulnerability class and need concrete exploitation steps "
-            "— or to recall how a similar challenge was solved before."
+            "Search the skill-library reference cards by keyword and return the full "
+            "writeups. Use it when you've identified a vulnerability class and need concrete "
+            "exploitation steps."
         ),
         parameters={
             "type": "object",
