@@ -66,6 +66,8 @@ export async function memoryStatus() {
 }
 export const approveSession = (id, node, approved) =>
   api(`/api/sessions/${id}/approve`, { method: 'POST', body: JSON.stringify({ node, approved }) })
+export const adoptSession = (id, adopted) =>
+  api(`/api/sessions/${id}/adopt`, { method: 'POST', body: JSON.stringify({ adopted }) })
 export const sendGuidance = (id, text, progress) =>
   api(`/api/sessions/${id}/guidance`, { method: 'POST', body: JSON.stringify({ text, checkpoint: checkpoint(progress) }) })
 export const sendReply = (id, text) =>

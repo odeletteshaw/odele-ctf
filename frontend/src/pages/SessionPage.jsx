@@ -8,7 +8,7 @@ import ArrowBackIcon from '@mui/icons-material/ArrowBack'
 import SendIcon from '@mui/icons-material/Send'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
-import { getSession, approveSession, sendGuidance, sendReply, retrySession } from '../api.js'
+import { getSession, approveSession, sendGuidance, sendReply, retrySession, adoptSession } from '../api.js'
 import FlowGraph from '../components/FlowGraph.jsx'
 
 const ReportDetail = lazy(() => import('./ReportPage.jsx').then(m => ({ default:m.ReportDetail })))
@@ -24,6 +24,13 @@ const STATUS = {
   cancelled: { label: '已停止', color: 'warning' },
   needs_human: { label: '待人工', color: 'warning' },
   idle: { label: '待命', color: 'default' },
+}
+
+// A14 独立审核结论（审核单 verdict ∈ pass / return / pending）。
+const REVIEW_VERDICT = {
+  pass: { label: '通过', color: 'success' },
+  return: { label: '退回', color: 'error' },
+  pending: { label: '待确认', color: 'warning' },
 }
 
 const AVATAR_COLORS = ['#4caf8f', '#5c8df6', '#c17bf0', '#e0a458',
@@ -182,6 +189,13 @@ export default function SessionPage({ id: propId, embedded = false }) {
     } catch (e) { setError(e.message) }
   }
 
+  const adopt = async (adopted) => {
+    try {
+      await adoptSession(id, adopted)
+      refresh()
+    } catch (e) { setError(e.message) }
+  }
+
   const restart = async () => {
     if (starting || !window.confirm('归档本轮原文并从头重试？新一轮不继承已确认进度、复盘或补充输入。')) return
     setStarting(true)
@@ -260,6 +274,35 @@ export default function SessionPage({ id: propId, embedded = false }) {
         {session.verification && (
           <Alert severity={session.verification === 'match' ? 'success' : session.verification === 'error' ? 'error' : 'warning'} sx={{ mt: 1.5 }}>
             {session.verification_summary}。仅核对给定向量，未提交 Flag。
+          </Alert>
+        )}
+        {session.review && (
+          <Alert severity={REVIEW_VERDICT[session.review.verdict]?.color || 'info'} sx={{ mt: 1.5 }}>
+            <Typography variant="subtitle2">
+              独立审核（A14）：{REVIEW_VERDICT[session.review.verdict]?.label || session.review.verdict}
+            </Typography>
+            {(session.review.reasons || []).length > 0 && (
+              <ul style={{ margin: '4px 0 0', paddingLeft: 18 }}>
+                {session.review.reasons.map((r, i) => <li key={i}>{r}</li>)}
+              </ul>
+            )}
+            {session.review.needs && (
+              <Typography variant="body2" sx={{ mt: 0.5 }}>待补充：{session.review.needs}</Typography>
+            )}
+          </Alert>
+        )}
+        {session.status === 'needs_human' && session.pending_adoption && (
+          <Alert severity="warning" sx={{ mt: 1.5 }}
+            action={
+              <Stack direction="row" spacing={1}>
+                <Button color="success" size="small" variant="contained" onClick={() => adopt(true)}>采用</Button>
+                <Button color="error" size="small" variant="outlined" onClick={() => adopt(false)}>驳回</Button>
+              </Stack>
+            }>
+            <Typography variant="subtitle2">审核通过，待真人采用提交</Typography>
+            <Typography variant="body2">
+              可信候选 flag：{(session.pending_adoption.flags || []).join(' / ') || '（无）'}
+            </Typography>
           </Alert>
         )}
         {session.error && !session.is_running && (
