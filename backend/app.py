@@ -276,6 +276,14 @@ def approve_session(session_id: int, body: dict):
     return {"ok": True}
 
 
+@app.post("/api/sessions/{session_id}/adopt")
+def adopt_session(session_id: int, body: dict):
+    """真人采用/驳回 A14 通过后的待采用候选（提交闸门）。"""
+    if not controller.adopt_session(session_id, bool(body.get("adopted"))):
+        return JSONResponse({"error": "not found"}, status_code=404)
+    return {"ok": True}
+
+
 @app.post("/api/sessions/{session_id}/retry")
 def retry_session(session_id: int, body: dict | None = None):
     ok = controller.retry_session(session_id, expected=expected_checkpoint(body))

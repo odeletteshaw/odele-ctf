@@ -169,6 +169,9 @@ class TeamOutcome:
     plan: str = ""
     recon: str = ""
     flags: list[str] = field(default_factory=list)
+    # A14 审核结论与工具原样打印的可信候选：提交闸门据此决定提交/采用/驳回。
+    review: "ReviewVerdict | None" = None
+    trusted_flags: list[str] = field(default_factory=list)
 
 
 @dataclass
@@ -188,6 +191,22 @@ class ReviewVerdict:
     reasons: list[str] = field(default_factory=list)
     needs: str = ""
     flags: list[str] = field(default_factory=list)
+
+
+def _submit_flags(verdict: "ReviewVerdict | None", result: "SolveResult | None",
+                  ordered_flags: list[str], trusted_ordered: list[str]) -> list[str]:
+    """A14 审核结论 → 提交候选。纯函数，供 finish_platform 与单元测试共用。
+
+    - pass（或无审核，如材料流程/未配审核员）→ 主责候选（result.flag + ordered_flags）；
+    - return/pending（fail-open）→ 只提交工具原样打印的可信候选，绝不提交用户口述/手打的 flag。
+    """
+    if verdict is not None and verdict.verdict != "pass":
+        return list(trusted_ordered)
+    flags: list[str] = []
+    for f in ([result.flag] if result and result.flag else []) + ordered_flags:
+        if f and f not in flags:
+            flags.append(f)
+    return flags
 
 
 def mode_for(facts: "Facts", triag_card: "TriagCard") -> str:
@@ -1526,31 +1545,30 @@ def run_team(
                   "challenge_id": c.get("challenge_id"),
                   "ground_id": c.get("ground_id")})
 
-    def finish_platform(result, ordered_flags):
+    def finish_platform(result, ordered_flags, verdict, trusted_ordered):
         # ---- ctf2 提交 + 释放环境 --------------------------------------------
-        if ctf2 is not None and ctf2_token is not None and result is not None and result.flag:
+        if ctf2 is not None and ctf2_token is not None:
             from agent.fetch import submit_challenge
 
-            role_event(ctf2, "submit", "start", "提交 flag")
-            _ctx = challenge_ctx or {}
-            _actual_token = _ctx.get("token") or ctf2_token
-            gid, cid = _ctx.get("ground_id"), _ctx.get("challenge_id")
-            _flags: list[str] = []
-            for f in ([result.flag] if result and result.flag else []) + ordered_flags:
-                if f and f not in _flags:
-                    _flags.append(f)
+            # A14 审核结论决定提交哪些候选；退回/待确认 fail-open 只提可信工具输出。
+            _flags = _submit_flags(verdict, result, ordered_flags, trusted_ordered)
             submit_result: dict[str, Any] = {"accepted": False, "tried": _flags}
-            if gid and cid and _flags:
-                for f in _flags:
-                    r = submit_challenge(_actual_token, gid, cid, f)
-                    submit_result = {**r, "tried": _flags, "flag": f}
-                    if r.get("accepted"):
-                        break
+            if _flags:
+                role_event(ctf2, "submit", "start", "提交 flag")
+                _ctx = challenge_ctx or {}
+                _actual_token = _ctx.get("token") or ctf2_token
+                gid, cid = _ctx.get("ground_id"), _ctx.get("challenge_id")
+                if gid and cid:
+                    for f in _flags:
+                        r = submit_challenge(_actual_token, gid, cid, f)
+                        submit_result = {**r, "tried": _flags, "flag": f}
+                        if r.get("accepted"):
+                            break
+                role_event(ctf2, "submit", "end",
+                           "accepted" if submit_result.get("accepted")
+                           else f"rejected: {submit_result.get('code')}")
             if challenge_ctx is not None:
                 challenge_ctx["submit_result"] = submit_result
-            role_event(ctf2, "submit", "end",
-                       "accepted" if submit_result.get("accepted")
-                       else f"rejected: {submit_result.get('code')}")
 
         if ctf2 is not None and ctf2_token is not None and challenge_ctx:
             from agent.fetch import release_environment
@@ -1586,10 +1604,10 @@ def run_team(
                 selected.materials(run)
                 result, report = run.finish()
             except Exception:
-                finish_platform(None, [])
+                finish_platform(None, [], None, [])
                 raise
             flags = [result.flag] if result.flag else []
-            finish_platform(result, flags)
+            finish_platform(result, flags, None, [])
             return TeamOutcome(result=result, report=report, timeline=timeline,
                                plan=direction + "-materials", flags=flags)
         elif challenge_info and direction != category:
@@ -1600,7 +1618,7 @@ def run_team(
         if problem:
             raw_emit({"type": "message", "from": "输入检查", "kind": "stage",
                       "node": direction + "-input", "text": problem})
-            finish_platform(None, [])
+            finish_platform(None, [], None, [])
             return TeamOutcome(result=SolveResult(None, problem, 0), report=problem,
                                timeline=timeline, plan=direction + "-input")
         if challenge_info:
@@ -1611,7 +1629,7 @@ def run_team(
         try:
             tools, system = workflow.platform(platform_task)
         except Exception:
-            finish_platform(None, [])
+            finish_platform(None, [], None, [])
             raise
     available = frozenset(tool.name for tool in tools)
     session_tool = getattr(workflow, "SESSION_TOOL", None)
@@ -2099,6 +2117,7 @@ def run_team(
     # 主责产出候选后、提交之前，由独立审核员复核一次。pass → 提交/采用；
     # return → 主责带「退回单」修订重跑（return_count 上限 2）；pending 或两次退回 → 人工接管。
     reviewer = next((w for w in workers if w.get("kind") == "reviewer"), None)
+    final_verdict: ReviewVerdict | None = None
     if reviewer is not None and has_flag():
         return_count = 0
 
@@ -2116,6 +2135,7 @@ def run_team(
                 user=user, category=category, outputs=outputs, traces=traces,
                 trusted_flags=trusted_flags, model=model, on_event=raw_emit,
                 owner_kind=owner_member.get("kind"))
+            final_verdict = verdict
             if verdict.verdict == "pass":
                 break
             if verdict.verdict == "pending":
@@ -2141,7 +2161,10 @@ def run_team(
         if flag not in ordered_flags and credible(flag):
             ordered_flags.append(flag)
 
-    finish_platform(result, ordered_flags)
+    # fail-open 兜底：只按工具原样打印的可信候选提交（顺序沿用候选出现的先后）。
+    trusted_ordered = [f for f in candidate_flags if f in trusted_flags]
+
+    finish_platform(result, ordered_flags, final_verdict, trusted_ordered)
     if result is None:
         result = SolveResult(None, "\n\n".join(outputs.values()), total_calls)
     else:
@@ -2160,4 +2183,5 @@ def run_team(
             raw_emit({"type": "step", "key": kind, "artifact": kind})
 
     return TeamOutcome(result=result, report=report, timeline=timeline, plan=summary,
-                       recon="\n\n".join(outputs.values()), flags=ordered_flags)
+                       recon="\n\n".join(outputs.values()), flags=ordered_flags,
+                       review=final_verdict, trusted_flags=trusted_ordered)

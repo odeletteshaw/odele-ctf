@@ -324,6 +324,9 @@ class Session:
                     self.state["environment_token_ref"] = owner
             if event.get("ground_id"):
                 self.state["ground_id"] = event["ground_id"]
+            # 提交闸门：审核通过 + 对外提交目标 → 候选与审核结论存 state 等真人采用/驳回。
+            if event.get("pending_adoption"):
+                self.state["pending_adoption"] = dict(event["pending_adoption"])
             # The worker's "why" (crash traceback, or "no verifiable flag") is the
             # failure reason shown in the detail panel; keep it even though status
             # changes (e.g. done → failed) are overwritten later by the controller.
