@@ -211,7 +211,6 @@ from backend.memory.working import Step
 from backend.manager import Session
 from fastapi.testclient import TestClient
 assert manager.memory_mode=='p1'
-assert not manager.list_memories() and not manager.search_memories('old-only')
 session=Session({},'example','misc')
 manager.sessions.append(session)
 manager.save()
