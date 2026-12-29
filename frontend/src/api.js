@@ -54,25 +54,8 @@ export const getTeamPacks = () => api('/api/team/packs')
 export const createTeamRole = (body) => api('/api/team/roles', { method: 'POST', body: JSON.stringify(body) })
 export const deleteTeamRole = (id) => api(`/api/team/roles/${encodeURIComponent(id)}`, { method: 'DELETE' })
 export const getLibrarySkill = (id) => api(`/api/skills/${encodeURIComponent(id)}`)
-export async function getMemoryLessons() {
-  const data = await api('/api/memory/lessons', { cache: 'no-store' })
-  if (!Array.isArray(data?.lessons) || !data.lessons.every(row =>
-    Number.isSafeInteger(row?.id) && typeof row.signal === 'string' && typeof row.action === 'string')) {
-    throw new Error('旧版记忆响应格式异常，无法确认记录。')
-  }
-  return data
-}
-
 export async function memoryStatus() {
-  let info
-  try {
-    info = await api('/api/memory/status', { cache: 'no-store' })
-  } catch (error) {
-    // Old consoles have only the lessons API. Do not mask outages or permission errors.
-    if (error.status !== 404) throw error
-    const { lessons } = await getMemoryLessons()
-    return { mode: 'legacy', api_version: 0, lessons }
-  }
+  const info = await api('/api/memory/status', { cache: 'no-store' })
   if (!['legacy', 'off', 'p1', 'recovery'].includes(info?.mode) ||
       ('api_version' in info && info.api_version !== 1) ||
       (['p1', 'recovery'].includes(info.mode) &&
@@ -81,7 +64,6 @@ export async function memoryStatus() {
   }
   return info
 }
-export const deleteMemoryLesson = (id) => api(`/api/memory/lessons/${id}`, { method: 'DELETE' })
 export const approveSession = (id, node, approved) =>
   api(`/api/sessions/${id}/approve`, { method: 'POST', body: JSON.stringify({ node, approved }) })
 export const sendGuidance = (id, text, progress) =>
