@@ -454,6 +454,40 @@ class Controller:
         self._bump()
         return True
 
+    def adopt_session(self, session_id: int, adopted: bool) -> bool:
+        """真人「采用/驳回」A14 通过后的待采用候选（提交闸门）。
+
+        采用 → 标记 solved，flag 取可信候选（工具原样打印）首个，绝不收只出现在用户
+        文本里的 flag；驳回 → 丢弃候选、保留报告与 needs_human。两者都清掉
+        pending_adoption。（若有平台提交目标，提交动作留待平台客户端接入，本步只落状态。）"""
+        self.manager.require_tasks()
+        session = self.get_session(session_id)
+        if session is None:
+            return False
+        pending = session.state.get("pending_adoption")
+        if not pending:
+            return False
+        trusted = [str(f) for f in (pending.get("flags") or []) if str(f)]
+        if adopted:
+            if trusted:
+                session.state["status"] = "solved"
+                session.state["flag"] = trusted[0]
+                session.state["flag_candidates"] = trusted
+                session.state["error"] = None
+            else:
+                session.state["status"] = "needs_human"
+                session.state["error"] = "采用时无可信候选 flag"
+        else:
+            session.state["status"] = "needs_human"
+            session.state["flag"] = None
+            session.state["flag_candidates"] = []
+            session.state["error"] = "已驳回采用候选"
+        session.state.pop("pending_adoption", None)
+        session.state["done"] = True
+        self.manager.save()
+        self._bump()
+        return True
+
     def delete_session(self, session_id: int) -> None:
         s = self.get_session(session_id)
         if s:

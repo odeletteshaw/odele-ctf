@@ -32,6 +32,12 @@ def local_runner(spec):
     return select(spec)
 
 
+def _has_submit_target(spec: dict[str, Any]) -> bool:
+    """会话是否有对外提交目标：ctf2 token（打题无人值守提交）或显式 platform 目标
+    （非 ctf2 入口的对外提交，审核通过后等真人「采用」再提交）。"""
+    return bool(spec.get("ctf2_token")) or bool(spec.get("platform"))
+
+
 def worker_main(spec: dict[str, Any], events_q: Any, guidance_q: Any,
                 approvals_q: Any = None, replies_q: Any = None, solve_memory=None, *,
                 preference_review=None, tool_free=None) -> None:
@@ -171,6 +177,8 @@ def _run_session(spec: dict[str, Any], channel: WorkerChannel, resources: ExitSt
         )
         result = outcome.result
         report = outcome.report
+        review = outcome.review
+        trusted_flags = list(outcome.trusted_flags)
     else:
         memory = None
         if solve_memory is not None:
@@ -226,6 +234,29 @@ def _run_session(spec: dict[str, Any], channel: WorkerChannel, resources: ExitSt
     candidates = candidates[:8]
     if known_flag is not None and known_flag in candidates:
         result.flag = known_flag
+
+    # ---- A14 提交闸门（非 ctf2 autosolve）------------------------------------
+    # 会话存在对外提交目标且 A14 审核通过时，本轮到此结束：候选与审核结论存 state、
+    # 状态 needs_human，等真人「采用/驳回」（不阻塞 worker，也不在此提交）。
+    # ctf2 autosolve 走无人值守提交（fail-open 见 agent/team.py 的 finish_platform）。
+    if (outcome is not None and review is not None and review.verdict == "pass"
+            and not spec.get("ctf2_token") and _has_submit_target(spec)):
+        review_event = {"verdict": review.verdict, "reasons": list(review.reasons),
+                        "needs": review.needs, "flags": list(review.flags)}
+        channel.put(with_environment_owner({
+            "type": "status", "status": "needs_human", "flag": None,
+            "flags": candidates, "review": review_event,
+            "pending_adoption": {
+                "flags": list(trusted_flags),
+                "review": review_event,
+            },
+            "challenge_id": (challenge_ctx or {}).get("challenge_id"),
+            "ground_id": (challenge_ctx or {}).get("ground_id"),
+        }))
+        if report:
+            channel.put({"type": "writeup", "text": report})
+        return
+
     note = None
     submit_result = ((challenge_ctx or {}).get("submit_result")
                      if spec.get("ctf2_token") else None)
