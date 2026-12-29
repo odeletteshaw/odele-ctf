@@ -78,7 +78,8 @@ DEFAULT_TEAM = [
      "description": "主辅协作助手：数据处理/格式转换/统计/结果表达；不得审核自己产出"},
     {"id": "reviewer", "role": "worker", "kind": "reviewer", "name": "独立审核员", "directions": [],
      "center": "质量与知识", "a_code": "A14", "skills": [],
-     "description": "提交/采用前必跑闸门，产出「审核单」"},
+     "description": "提交/采用前必跑的独立审核闸门：复核候选 flag 与证据链，产出「审核单」"
+                    "（通过/退回/待确认 + 逐项原因），只收工具原样打印的可信候选，不重新打目标"},
 ]
 
 LEAD_ROLE = "lead"

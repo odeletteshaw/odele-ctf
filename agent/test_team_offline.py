@@ -29,6 +29,9 @@ def run(reverse_reproduces):
         # prompt (never consumes the plan index).
         if "题目研判" in system or "A04" in system:
             return '{"primary":"web","candidates":["web"],"difficulty":"中","missing":"无","notes":""}'
+        # A14 review runs at 收尾; answer it by inspecting the system prompt.
+        if "审核" in system or "Reviewer" in system or "A14" in system or "独立审核" in system:
+            return '{"verdict":"pass","reasons":[],"flags":[]}'
         plans.append(user)
         if len(plans) == 1:
             return '{"summary":"s","nodes":[{"id":"n1","role":"recon","task":"recon"},{"id":"n2","role":"expert-web","task":"web","depends_on":["n1"]},{"id":"h","role":"harvest","task":"x"}]}'
@@ -94,6 +97,9 @@ def _run_with(team, plans_fn, chat_logic, tools=None):
         # prompt (never consumes the plan index).
         if "题目研判" in system or "A04" in system:
             return '{"primary":"web","candidates":["web"],"difficulty":"中","missing":"无","notes":""}'
+        # A14 review runs at 收尾; answer it by inspecting the system prompt.
+        if "审核" in system or "Reviewer" in system or "A14" in system or "独立审核" in system:
+            return '{"verdict":"pass","reasons":[],"flags":[]}'
         plans.append(user)
         return plans_fn(len(plans))
     def chat_fn(model=None):
@@ -173,6 +179,8 @@ def test_triage_before_plan():
         if "题目研判" in system or "A04" in system:
             return ('{"primary":"web","candidates":["web","misc"],'
                     '"difficulty":"中","missing":"源码","notes":"疑似 SQLi"}')
+        if "审核" in system or "Reviewer" in system or "A14" in system or "独立审核" in system:
+            return '{"verdict":"pass","reasons":[],"flags":[]}'
         plans.append(user)
         if len(plans) == 1:
             return '{"summary":"派专家","nodes":[{"id":"n1","role":"expert-web","task":"解"}]}'
@@ -206,3 +214,80 @@ def test_triage_before_plan():
 
 
 test_triage_before_plan()
+
+
+# ---- v3: A14 独立审核闸门 -------------------------------------------------
+_REVIEW_MARKERS = ("审核", "Reviewer", "A14", "独立审核")
+
+
+def _run_review_test(review_fn, ask_user=None):
+    """Drive run_team with a reviewer that answers via review_fn(1-based index)."""
+    plans = []
+    reviews = []
+
+    def complete(system, user, model=None):
+        if "题目研判" in system or "A04" in system:
+            return '{"primary":"web","candidates":["web"],"difficulty":"中","missing":"无","notes":""}'
+        if any(m in system for m in _REVIEW_MARKERS):
+            reviews.append(user)
+            return review_fn(len(reviews))
+        plans.append(user)
+        if len(plans) == 1:
+            return '{"summary":"派专家","nodes":[{"id":"n1","role":"expert-web","task":"解"}]}'
+        return '{"summary":"none","nodes":[]}'
+
+    def chat_fn(model=None):
+        def chat(messages, schemas):
+            system = messages[0]["content"]
+            if "Web 渗透测试" in system:
+                return msg("解得 " + FLAG)
+            return msg("done")
+        return chat
+
+    T.complete = complete
+    T.chat_fn = chat_fn
+    events = []
+    o = T.run_team([Tool("run_python", "d", {"type": "object", "properties": {}}, lambda a: "out")],
+                   "sys", "题目", team=_default_team(), category="web",
+                   on_event=events.append, max_turns=3, ask_user=ask_user)
+    return o, events, reviews
+
+
+def test_review_gate():
+    o, events, reviews = _run_review_test(
+        lambda n: '{"verdict":"pass","reasons":["证据充分"],"flags":["%s"]}' % FLAG)
+    review_events = [e for e in events if e.get("type") == "review"]
+    assert review_events, "no review event emitted"
+    assert review_events[-1].get("verdict") == "pass", f"review not pass: {review_events}"
+    assert reviews, "reviewer never called"
+    print("PASS review gate", [e.get("verdict") for e in review_events])
+
+
+def test_review_return_twice_escalates():
+    asks = []
+    o, events, reviews = _run_review_test(
+        lambda n: '{"verdict":"return","reasons":["证据不足"],"needs":"补证据","flags":[]}',
+        ask_user=lambda q: asks.append(q) or "No reply")
+    assert len(reviews) == 2, f"expected exactly 2 review calls, got {len(reviews)}"
+    takeover = [e for e in events if e.get("type") == "message" and e.get("kind") == "help"]
+    assert takeover, "no human-takeover message after two returns"
+    print("PASS review return twice escalates", len(reviews), [e.get("text") for e in takeover])
+
+
+def test_review_author_not_self():
+    events = []
+    verdict = T._run_review(user="题目", category="web",
+                            outputs={"n1": "解得 " + FLAG}, traces={"n1": []},
+                            trusted_flags={FLAG}, model=None, on_event=events.append,
+                            owner_kind="reviewer")
+    assert verdict.verdict == "pending", f"expected pending, got {verdict.verdict}"
+    emitted = events[-1] if events else {}
+    assert emitted.get("type") == "review" and emitted.get("verdict") == "pending", \
+        f"no pending review event: {events}"
+    assert any("待复核" in str(r) for r in verdict.reasons), f"no 待复核 marker: {verdict.reasons}"
+    print("PASS review author not self", verdict.verdict)
+
+
+test_review_gate()
+test_review_return_twice_escalates()
+test_review_author_not_self()

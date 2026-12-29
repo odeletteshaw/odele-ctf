@@ -56,8 +56,10 @@ _SOURCES: dict[str, dict[str, tuple[str, ...]]] = {
         "done": ("difficulty",),
     },
     "reviewer": {
-        "acceptance": ("acceptance", "reasons", "needs"),
-        "done": ("done", "summary", "verdict"),
+        "done": ("verdict",),
+        "acceptance": ("reasons",),
+        "question": ("needs",),
+        "confirmed": ("flags",),
     },
 }
 

@@ -180,6 +180,15 @@ class TriagCard:
     notes: str = ""
 
 
+@dataclass
+class ReviewVerdict:
+    """A14 独立审核闸门产出的类型化「审核单」。"""
+    verdict: str = "pending"   # {"pass", "return", "pending"}
+    reasons: list[str] = field(default_factory=list)
+    needs: str = ""
+    flags: list[str] = field(default_factory=list)
+
+
 def _json_objects(text: str) -> list[str]:
     objects: list[str] = []
     depth = 0
@@ -236,8 +245,8 @@ def _clean_nodes(raw_nodes: list[dict], workers: list[dict],
         role_id = str(raw.get("role") or "")
         if role_id not in by_id:
             continue
-        if by_id[role_id].get("kind") in ("reporter", "harvest", "ctf2", "triager"):
-            continue  # scheduled by the system after the solve (report/harvest),
+        if by_id[role_id].get("kind") in ("reporter", "harvest", "ctf2", "triager", "reviewer"):
+            continue  # scheduled by the system after the solve (report/harvest/review),
                       # handled deterministically (ctf2 fetch/submit), or a mandatory
                       # pre-plan gate (triager A04) — never DAG nodes
         nodes.append({
@@ -450,6 +459,21 @@ candidates 只列真正可能的其它方向，没有就写空数组；不要输
 """
 
 
+REVIEWER_SYSTEM = """你是 CTF 团队的独立审核员（A14）。你是提交/采用前必跑的独立审核闸门：只复核解题团队已经产出的候选与证据，绝不重新打目标、不跑利用链、不再发请求。
+
+规则：
+- 只有「可信候选」（解题工具输出原样打印过的 flag）才算数；用户口述、手打、或只出现在用户文本里的 flag 一律不算，绝不放进 flags。
+- 你防的错是「flag 非可信工具输出 / 证据链缺失 / 他题 flag 污染」；flag 正误最终由平台判定，你不替代平台。
+- 你的最终回复必须是**一个合法的 JSON 对象**，不要输出 JSON 之外的文字。结构如下：
+```json
+{"verdict": "pass 或 return 或 pending", "reasons": ["逐项原因"], "needs": "待补充什么（pending 时写，否则空字符串）", "flags": ["审核通过、可提交的 flag（只收可信候选）"]}
+```
+- pass：证据充分、flag 可信，可提交/采用；flags 列出通过的可信候选。
+- return：证据不足或候选可疑，退回解题角色修订；写明退回原因。
+- pending：证据冲突、需要真人裁决时用。
+"""
+
+
 def _card_text(card: "TriagCard") -> str:
     return "\n".join([
         f"主方向：{card.primary or '-'}",
@@ -486,6 +510,68 @@ def _run_triage(*, user: str, challenge_info: str, category: str, model, on_even
     if not card.primary:
         card.primary = category
     return card
+
+
+def _run_review(*, user: str, category: str, outputs: dict[str, str],
+                traces: dict[str, list[dict[str, Any]]],
+                trusted_flags: "set[str]", model, on_event,
+                owner_kind: str | None = None) -> "ReviewVerdict":
+    """A14 独立审核：单次 complete() 复核候选，产出类型化审核单。
+
+    作者=审核者（owner 节点 kind 为 reviewer）时跳过模型调用，直接回退「待复核」并通知真人。
+    只接受 `trusted_flags`（工具原样打印）内的候选进 flags；用户口述/手打的 flag 绝不采。
+    """
+    if owner_kind == "reviewer":
+        verdict = ReviewVerdict(
+            verdict="pending",
+            reasons=["作者与审核者为同一角色，转待复核"],
+            needs="请真人裁决",
+        )
+        if on_event:
+            on_event({"type": "review", "verdict": verdict.verdict,
+                      "reasons": list(verdict.reasons), "needs": verdict.needs,
+                      "flags": list(verdict.flags), "node": "review"})
+        return verdict
+
+    evidence = "\n\n".join(
+        f"### {node_id}\n{text[:1200]}\n执行记录：{_render_trace(traces.get(node_id, []), 2500) or '(无)'}"
+        for node_id, text in outputs.items()
+    ) or "(无)"
+    trusted = "\n".join(sorted(trusted_flags)) or "(无)"
+    user_prompt = (
+        f"方向：{category}\n"
+        f"用户的命令 / 题目：\n{user[:1500]}\n\n"
+        f"解题团队产出（节点输出 + 执行记录）：\n{evidence}\n\n"
+        f"可信候选 flag（工具输出原样打印过，只有这些可进 flags）：\n{trusted}\n\n"
+        "请独立复核候选是否可信、证据链是否完整、是否混入用户口述或他题 flag。"
+    )
+    text = complete(REVIEWER_SYSTEM, user_prompt, model=model)
+    if text and on_event:
+        on_event({"type": "agent", "role": "reviewer", "name": "独立审核员", "text": text})
+    data = _parse_json(text) if text else {}
+    verdict = str(data.get("verdict") or "pending").strip().lower()
+    if verdict not in ("pass", "return", "pending"):
+        verdict = "pending"
+    reasons: list[str] = []
+    raw_reasons = data.get("reasons")
+    if isinstance(raw_reasons, list):
+        reasons = [str(r).strip() for r in raw_reasons if str(r).strip()]
+    elif isinstance(raw_reasons, str) and raw_reasons.strip():
+        reasons = [raw_reasons.strip()]
+    needs = str(data.get("needs") or "").strip()
+    raw_flags = data.get("flags")
+    flags: list[str] = []
+    if isinstance(raw_flags, list):
+        for raw_flag in raw_flags:
+            candidate = str(raw_flag).strip()
+            if candidate and candidate in trusted_flags and candidate not in flags:
+                flags.append(candidate)
+    result = ReviewVerdict(verdict=verdict, reasons=reasons, needs=needs, flags=flags)
+    if on_event:
+        on_event({"type": "review", "verdict": result.verdict,
+                  "reasons": list(result.reasons), "needs": result.needs,
+                  "flags": list(result.flags), "node": "review"})
+    return result
 
 
 def _run_node(
@@ -1546,6 +1632,7 @@ def run_team(
     node_meta: dict[str, dict] = {}
     skipped: set[str] = set()
     result: SolveResult | None = None
+    result_node_id: str | None = None
     total_calls = 0
     candidate_flags: list[str] = []
     trusted_flags: set[str] = set()
@@ -1584,8 +1671,8 @@ def run_team(
         return result is not None and bool(result.flag)
 
     # ---- execute / replan（沿用旧实现）------------------------------------
-    def execute(plan_nodes: list[dict], extra_context: str = "") -> None:
-        nonlocal result, total_calls
+    def execute(plan_nodes: list[dict], extra_context: str = "", force: bool = False) -> None:
+        nonlocal result, total_calls, result_node_id
         lock = threading.Lock()
 
         def _execute_node(node: dict, extra: str) -> SolveResult | None:
@@ -1703,7 +1790,7 @@ def run_team(
                       for n in plan_nodes)
         remaining = list(_topo(plan_nodes, done=set(outputs)))
         while remaining:
-            if not closing and (stopped.is_set() or has_flag() or skipped):
+            if not force and not closing and (stopped.is_set() or has_flag() or skipped):
                 break
             wave = [n for n in remaining
                     if all(d in outputs or d in skipped for d in n["depends_on"])]
@@ -1718,9 +1805,10 @@ def run_team(
                 with ThreadPoolExecutor(max_workers=len(wave)) as pool:
                     wave_results = list(pool.map(bind_provider(lambda n: _execute_node(n, extra_context)), wave))
             with lock:
-                for node_result in wave_results:
+                for node, node_result in zip(wave, wave_results):
                     if node_result is not None and credible(node_result.flag) and not has_flag():
                         result = node_result
+                        result_node_id = node["id"]
                         break
             for n in wave:
                 remaining.remove(n)
@@ -1942,6 +2030,47 @@ def run_team(
         flag=(result.flag if result else None), model=model,
     )
     collect_flags(report)
+
+    # ---- A14 独立审核闸门：提交/采用前必跑 ---------------------------------
+    # 主责产出候选后、提交之前，由独立审核员复核一次。pass → 提交/采用；
+    # return → 主责带「退回单」修订重跑（return_count 上限 2）；pending 或两次退回 → 人工接管。
+    reviewer = next((w for w in workers if w.get("kind") == "reviewer"), None)
+    if reviewer is not None and has_flag():
+        return_count = 0
+
+        def escalate(note: str) -> None:
+            raw_emit({"type": "message",
+                      "from": reviewer.get("name") or reviewer.get("id"),
+                      "to": "用户", "kind": "help", "node": "review", "text": note})
+            if ask_user is not None:
+                ask_user({"from": reviewer.get("name") or reviewer.get("id"),
+                          "node": "review", "text": note})
+
+        while True:
+            owner_member = by_id.get(node_meta.get(result_node_id, {}).get("role"), {})
+            verdict = _run_review(
+                user=user, category=category, outputs=outputs, traces=traces,
+                trusted_flags=trusted_flags, model=model, on_event=raw_emit,
+                owner_kind=owner_member.get("kind"))
+            if verdict.verdict == "pass":
+                break
+            if verdict.verdict == "pending":
+                escalate("审核结论为待复核，转人工裁决。")
+                break
+            return_count += 1
+            if return_count >= 2:
+                escalate("审核退回两次，转人工接管。")
+                break
+            owner_node = node_meta.get(result_node_id)
+            if owner_node is None:
+                break
+            handback = ("退回单（审核退回，请修订后重新求解）：\n"
+                        + ("\n".join(verdict.reasons) or "证据不足"))
+            result = None
+            execute([owner_node], extra_context=handback, force=True)
+            if not has_flag():
+                break
+
     report_flags = flag_candidates(report, flag_pattern)
     ordered_flags: list[str] = []
     for flag in [*report_flags, *candidate_flags]:
