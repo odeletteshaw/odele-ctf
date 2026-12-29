@@ -328,14 +328,16 @@ def test_mode_for_router():
     facts = Facts(recon=False, available=frozenset(), results=(), attachments=0,
                   candidates=0, confirmed=False)
     card = T.TriagCard(primary="web", candidates=["web", "misc"], difficulty="中")
-    assert T.mode_for(facts, card, 0) == "parallel"   # candidates>=2
+    assert T.mode_for(facts, card) == "parallel"   # candidates>=2
     certain = T.TriagCard(primary="web", candidates=[], difficulty="中")
-    assert T.mode_for(facts, certain, 0) == "single"
+    assert T.mode_for(facts, certain) == "single"
     hard = T.TriagCard(primary="web", candidates=[], difficulty="高")
-    assert T.mode_for(facts, hard, 0) == "parallel"   # difficulty 高
-    assert T.mode_for(facts, certain, 1) == "primary_assist"
-    assert T.mode_for(facts, card, 1) == "consult"
-    assert T.mode_for(facts, certain, 2) == "human"
+    assert T.mode_for(facts, hard) == "parallel"   # difficulty 高
+    missing = T.TriagCard(primary="web", candidates=[], difficulty="中", missing="源码")
+    assert T.mode_for(facts, missing) == "primary_assist"   # 缺资料 → 主辅
+    with_attach = Facts(recon=False, available=frozenset(), results=(), attachments=2,
+                        candidates=0, confirmed=False)
+    assert T.mode_for(with_attach, certain) == "primary_assist"   # 有附件 → 主辅
     print("PASS mode_for router")
 
 

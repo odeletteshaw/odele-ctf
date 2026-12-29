@@ -190,25 +190,22 @@ class ReviewVerdict:
     flags: list[str] = field(default_factory=list)
 
 
-def mode_for(facts: "Facts", triag_card: "TriagCard", return_count: int) -> str:
-    """确定性协作模式路由（不调模型）：只读题目卡不确定度与退回次数。
+def mode_for(facts: "Facts", triag_card: "TriagCard") -> str:
+    """确定性协作模式路由（不调模型）：只读题目卡与事实。
 
-    - return_count ≥ 2 → 人工接管（human）
-    - return_count == 1 → 专家会诊（consult，题目不确定）或主辅（primary_assist，确定）
     - 题目卡不确定（candidates 长度 ≥2 或 difficulty 高）→ 独立并行（parallel）
+    - 有附件或缺关键资料 → 主辅（primary_assist：主专家 + 编程/资料助手）
     - 否则 → 单专家（single）
 
-    `facts` 保留给未来按已确认/证据形状再收敛，当前决策只用 triag_card 与 return_count。
+    会诊/人工接管不由这里路由：Task 4 的审核退回循环（return → 修订重跑 → 二次退回转人工）
+    承担手册「反复退回 → 会诊 → 人工」路径。
     """
-    if return_count >= 2:
-        return "human"
-    uncertain = (
-        len(triag_card.candidates) >= 2
-        or (triag_card.difficulty or "").strip() == "高"
-    )
-    if return_count >= 1:
-        return "consult" if uncertain else "primary_assist"
-    return "parallel" if uncertain else "single"
+    if len(triag_card.candidates) >= 2 or (triag_card.difficulty or "").strip() == "高":
+        return "parallel"
+    missing = (triag_card.missing or "").strip()
+    if facts.attachments > 0 or (missing and missing != "无"):
+        return "primary_assist"
+    return "single"
 
 
 def _json_objects(text: str) -> list[str]:
@@ -1405,6 +1402,7 @@ class _TeamState(TypedDict, total=False):
     asked_user: bool
     explorer_ran: bool
     route_loop: int            # 「路由回某节点」的次数（防无限循环）
+    replan_limit: int          # 协作模式路由给出的重规划节点上限（single=1，其余=2）
 
 
 MAX_ROUTE_LOOPS = 6
@@ -1693,7 +1691,6 @@ def run_team(
     stopped = threading.Event()
     completed_stages: set[str] = set()
     stage_notes: list[str] = []
-    return_count = 0  # A14 审核退回次数（mode_for 路由用）
 
     def collect_flags(*texts: Any) -> None:
         for text in texts:
@@ -1901,8 +1898,11 @@ def run_team(
             raw_emit({"type": "message", "from": lead.get("name"), "to": "团队",
                       "kind": "plan", "node": "plan", "text": text})
         new_summary, raw, plan_mode = _parse_plan(text)
+        # 路由建议的节点上限不覆盖团队长显式声明的多专家模式：声明 parallel/consult 时
+        # 至少允许 2 个节点（并行门槛仍由 _validate_owner 依据 plan_mode 把关）。
+        effective_limit = max(limit, 2) if plan_mode in ("parallel", "consult") else limit
         return new_summary, solver_nodes(_clean_nodes(raw, workers, known=set(outputs),
-                                                      limit=limit, mode=plan_mode))
+                                                      limit=effective_limit, mode=plan_mode))
 
     # ---- 图节点 -----------------------------------------------------------
     extra_box: dict[str, str] = {"text": ""}
@@ -1927,7 +1927,8 @@ def run_team(
 
     def node_lead_plan(state: _TeamState) -> dict:
         nonlocal summary
-        new_summary, nodes2 = replan(state.get("instruction") or "", 4)
+        new_summary, nodes2 = replan(state.get("instruction") or "",
+                                     state.get("replan_limit", 4))
         if new_summary:
             summary = f"{summary} / {new_summary}"
         return {"nodes": nodes2}
@@ -1944,12 +1945,14 @@ def run_team(
             candidates=len(candidate_flags),
             confirmed=bool(result and result.flag and result.flag in trusted_flags),
         )
-        # 协作模式路由：确定性决定本次重规划是单一主责还是允许多专家并行。
-        mode = mode_for(facts, card, return_count)
-        mode_note = (
-            "（协作模式：可并行分派多个方向专家）" if mode in ("parallel", "consult")
-            else "（协作模式：单一主责，只派一个解题专家）"
-        )
+        # 协作模式路由：确定性决定本次重规划的节点上限（单一主责=1，主辅/并行=2）。
+        mode = mode_for(facts, card)
+        replan_limit = 1 if mode == "single" else 2
+        mode_note = {
+            "single": "（协作模式：单一主责，只派一个解题专家）",
+            "primary_assist": "（协作模式：主辅协作，主专家 + 助手）",
+            "parallel": "（协作模式：可并行分派多个方向专家）",
+        }[mode]
         # 1) 专家上报新线索 → 细粒度路由回对应节点（有次数上限）
         if not finished and findings and state.get("route_loop", 0) < MAX_ROUTE_LOOPS:
             finding_text = "\n".join(
@@ -1964,6 +1967,7 @@ def run_team(
                                 "优先派对应方向的专家验证线索，或让对应方向的侦察员补充侦察；"
                                 "不要重复已失败的节点。\n" + finding_text),
                 "route_loop": state.get("route_loop", 0) + 1,
+                "replan_limit": replan_limit,
             }
         # Re-evaluate after each handoff. A stage can run only once in this session.
         for stage in workflow.stages(facts):
@@ -1983,7 +1987,8 @@ def run_team(
             if stage.instruction and not stage.readonly:
                 return {"route_action": "lead_plan",
                         "instruction": stage.instruction + mode_note,
-                        "explore": stage.explore}
+                        "explore": stage.explore,
+                        "replan_limit": replan_limit}
             stage_notes.append(note)
         if stateful and facts.count(session_tool):
             return {"route_action": "done"}
@@ -2009,7 +2014,7 @@ def run_team(
                            "安排相应方向的专家自己从目标取原始数据、写代码复现关键步骤，让 flag 由工具输出；"
                            "不要让专家直接抄用户给的 flag。")
             return {"route_action": "lead_plan", "instruction": instruction,
-                    "asked_user": True}
+                    "asked_user": True, "replan_limit": 4}
         # 没回复：不再重规划（等价旧逻辑直接收尾）。
         return {"route_action": "done", "asked_user": True}
 
@@ -2095,6 +2100,7 @@ def run_team(
     # return → 主责带「退回单」修订重跑（return_count 上限 2）；pending 或两次退回 → 人工接管。
     reviewer = next((w for w in workers if w.get("kind") == "reviewer"), None)
     if reviewer is not None and has_flag():
+        return_count = 0
 
         def escalate(note: str) -> None:
             raw_emit({"type": "message",
