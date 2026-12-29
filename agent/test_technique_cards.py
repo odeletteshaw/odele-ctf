@@ -21,6 +21,12 @@ def test_technique_cards_imported():
     assert len(web) == 9, f"expected 9 web technique cards, got {len(web)}"
 
 
+def test_technique_searchable():
+    cards = S.resolve(["tag:web"], category="web")
+    assert S.search(cards, "SQL 注入过滤绕过")
+
+
 if __name__ == "__main__":
     test_technique_cards_imported()
+    test_technique_searchable()
     print("PASS technique cards test")
