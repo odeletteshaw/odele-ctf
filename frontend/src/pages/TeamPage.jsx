@@ -27,6 +27,9 @@ const KIND_META = {
   worker: { label: '通用', color: 'default' },
 }
 const KIND_LABEL = { method: '技能', reference: '参考知识', harvested: '实战累积' }
+// 五大中心（手册图 1 组织架构图）。未声明 center 的角色（解题引擎内部角色与旧名册）归「未分组」。
+const CENTERS = ['指挥调度', '信息研究', '专业技术', '技术保障', '质量与知识']
+const UNGROUPED_LABEL = '未分组'
 // Order and headers for grouping the skill library by kind.
 const KIND_GROUPS = [
   ['method', '技能（方法 / 角色策略）'],
@@ -174,9 +177,26 @@ export default function TeamPage() {
   }
   useEffect(() => { load() }, [])
 
-  const orderedMembers = useMemo(() => (
-    [...members].sort((a, b) => (b.role === 'lead' ? 1 : 0) - (a.role === 'lead' ? 1 : 0))
-  ), [members])
+  const leadFirst = (a, b) => (b.role === 'lead' ? 1 : 0) - (a.role === 'lead' ? 1 : 0)
+  const centered = useMemo(() => {
+    const byCenter = {}
+    const order = []
+    const ungrouped = []
+    for (const m of members) {
+      const c = m.center || ''
+      if (!c) { ungrouped.push(m); continue }
+      if (!byCenter[c]) { byCenter[c] = []; order.push(c) }
+      byCenter[c].push(m)
+    }
+    order.sort((a, b) => {
+      const ia = CENTERS.indexOf(a), ib = CENTERS.indexOf(b)
+      return (ia < 0 ? 999 : ia) - (ib < 0 ? 999 : ib)
+    })
+    return {
+      groups: order.map((c) => ({ center: c, members: byCenter[c].sort(leadFirst) })),
+      ungrouped: ungrouped.sort(leadFirst),
+    }
+  }, [members])
   const member = useMemo(() => members.find((m) => m.id === selectedId) || null, [members, selectedId])
   const info = member ? skillsById[member.id] : null
   const entries = useMemo(() => {
@@ -257,6 +277,26 @@ export default function TeamPage() {
   const meta = member ? (KIND_META[member.kind] || KIND_META.worker) : KIND_META.worker
   const lead = members.find((m) => m.role === 'lead')
 
+  const renderMember = (m) => {
+    const mInfo = skillsById[m.id]
+    const mMeta = KIND_META[m.kind] || KIND_META.worker
+    return (
+      <ListItemButton key={m.id} selected={m.id === selectedId}
+        onClick={() => setSelectedId(m.id)} sx={{ borderRadius: 1, mb: 0.25 }}>
+        <ListItemText
+          primary={<Stack direction="row" spacing={0.5} alignItems="center">
+            {m.a_code && <Chip size="small" color="primary" variant="outlined" label={m.a_code} sx={{ height: 18 }} />}
+            <Typography variant="body2" sx={{ fontWeight: m.role === 'lead' ? 700 : 500 }}>
+              {m.name}
+            </Typography>
+            {m.role === 'lead' && <Chip size="small" color="warning" label="入口" />}
+          </Stack>}
+          secondary={`${mMeta.label} · 技能 ${mInfo?.count ?? 0}`}
+        />
+      </ListItemButton>
+    )
+  }
+
   return (
     <Box sx={{ display: 'flex', gap: 1.5, height: 'calc(100vh - 112px)', minHeight: 560 }}>
       {/* members */}
@@ -264,29 +304,27 @@ export default function TeamPage() {
         <Box sx={{ p: 1.5, pb: 0.5 }}>
           <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>团队</Typography>
           <Typography variant="caption" color="text.secondary">
-            {members.length} 个角色 · 团队长唯一入口
+            {members.length} 个角色 · 五中心分组 · 团队长唯一入口
           </Typography>
         </Box>
         <Divider />
         <List dense sx={{ flex: 1, overflow: 'auto', px: 0.5, py: 0.5 }}>
-          {orderedMembers.map((m) => {
-            const mInfo = skillsById[m.id]
-            const mMeta = KIND_META[m.kind] || KIND_META.worker
-            return (
-              <ListItemButton key={m.id} selected={m.id === selectedId}
-                onClick={() => setSelectedId(m.id)} sx={{ borderRadius: 1, mb: 0.25 }}>
-                <ListItemText
-                  primary={<Stack direction="row" spacing={0.5} alignItems="center">
-                    <Typography variant="body2" sx={{ fontWeight: m.role === 'lead' ? 700 : 500 }}>
-                      {m.name}
-                    </Typography>
-                    {m.role === 'lead' && <Chip size="small" color="warning" label="入口" />}
-                  </Stack>}
-                  secondary={`${mMeta.label} · 技能 ${mInfo?.count ?? 0}`}
-                />
-              </ListItemButton>
-            )
-          })}
+          {centered.groups.map((g) => (
+            <Box key={g.center}>
+              <Typography variant="caption" color="text.secondary" sx={{ display: 'block', px: 1, mt: 1, fontWeight: 700 }}>
+                {g.center}（{g.members.length}）
+              </Typography>
+              {g.members.map(renderMember)}
+            </Box>
+          ))}
+          {centered.ungrouped.length > 0 && (
+            <Box>
+              <Typography variant="caption" color="text.secondary" sx={{ display: 'block', px: 1, mt: 1, fontWeight: 700 }}>
+                {UNGROUPED_LABEL}（{centered.ungrouped.length}）
+              </Typography>
+              {centered.ungrouped.map(renderMember)}
+            </Box>
+          )}
         </List>
         <Divider />
         <Stack direction="row" spacing={0.5} sx={{ p: 1 }}>
@@ -303,6 +341,8 @@ export default function TeamPage() {
               <Stack direction="row" spacing={0.75} alignItems="center" flexWrap="wrap" useFlexGap>
                 <Chip size="small" color={meta.color} label={meta.label} />
                 <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>{member.name}</Typography>
+                {member.center && <Chip size="small" label={member.center} variant="outlined" color="info" />}
+                {member.a_code && <Chip size="small" label={member.a_code} />}
                 {(member.directions || []).map((d) => <Chip key={d} size="small" label={d} variant="outlined" />)}
                 <Box sx={{ flex: 1 }} />
                 <Tooltip title="编辑角色">
