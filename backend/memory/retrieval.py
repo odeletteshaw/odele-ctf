@@ -1,4 +1,11 @@
 """P1.3A scoped, per-request recall. Bound by trusted host code, not by model input."""
+
+# 扩展缝（见 docs/design/knowledge-merge-legacy-retire.md 第六节）：
+# 未来嵌入召回 = 新增 Access.strategy "p1-embed-v1"，在 _load/_relevance 用向量相似度替代
+# _hit/_relevance 词面打分。数据要求：memory_revisions 增嵌入列或新 memory_embeddings 表
+# （legacy lessons.embedding 已随退役消失）；模型 bge-small-zh-v1.5 归 backend/memory。
+# 授权不变：仍只在 Access 已授权 lesson 集合内排序。
+
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 import json
