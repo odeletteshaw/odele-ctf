@@ -157,23 +157,23 @@ ODELE_DB=:memory: .venv/bin/python -m unittest backend.memory.test_solve_loop -v
 
 **结论**：召回→渲染→注入→落库链路在真实题上打通，且注入的是相关教训。但描述关键词太弱（简短 benchmark 描述派生不出技巧词），`derive_keywords` + stopword 只是缓解；真正的解法是 **R3-2 per-turn 查询派生**，见第八节（已完成）。
 
-## 八、R3-2 per-turn 查询派生（2026-12-29）
+## 八、R3-2 per-turn 查询派生 + 显式 recall 工具（2026-12-29）
 
-把召回查询从「整轮固定」改为「每轮由模型推理派生」。**授权不变**：`Access` 的 `facts/lessons/conditions/attempt/budget` 仍在 open_wave 时固定；只有 `query.keywords`（排序提示，在已授权 lesson 集合内）逐轮变化，所以不扩大访问范围。
+把召回查询从「整轮固定」改为「按请求可变」。**授权不变**：`Access` 的 `facts/lessons/conditions/attempt/budget` 仍在 open_wave 时固定；只有 `query.keywords`（排序提示，在已授权 lesson 集合内）按请求变化，所以不扩大访问范围。
 
-**改动**：
+**检索机制**（per-call keywords 线程化）：
 
 | 文件 | 改动 |
 |---|---|
-| [contracts.py](backend/memory/contracts.py) | `Recall` / `Context` 增加 `keywords` 字段（携带当轮排序词） |
-| [retrieval.py](backend/memory/retrieval.py) | `recall` 只校验 `purpose/stage/condition_refs`（身份），允许 `keywords` 逐轮不同；`_load`/`_read`/`_pack`/`assemble`/`validate_context` 线程化 `keywords` |
-| [context.py](backend/memory/context.py) | `pack` 透传 `keywords` 进 `Context` |
-| [wire.py](backend/memory/wire.py) | `recall`/`context` 反序列化 `keywords` |
-| [ipc.py](backend/memory/ipc.py) | `_check_reply` 用请求里的 `keywords` 重校验 recall（不再用固定 `access.query`） |
-| [solve.py](backend/memory/solve.py) | `SolveMemory._derive` 每轮从尾部 assistant 文本派生关键词（拆 slug + CJK 2-gram + stopword），`inject` 用 `Query(同身份, 新 keywords)` 召回 |
+| [contracts.py](backend/memory/contracts.py) | `Recall` / `Context` 增加 `keywords` 字段 |
+| [retrieval.py](backend/memory/retrieval.py) | `recall` 只校验 `purpose/stage/condition_refs`（身份），允许 `keywords` 按请求不同；`_load`/`_read`/`_pack`/`assemble`/`validate_context` 线程化 `keywords` |
+| [context.py](backend/memory/context.py) / [wire.py](backend/memory/wire.py) | `pack` 透传、wire 反序列化 `keywords` |
+| [ipc.py](backend/memory/ipc.py) | `_check_reply` 用请求里的 `keywords` 重校验 recall |
 
-**关键坑（真实题实证）**：注入的记忆块是 `role="user"`，若派生时取「尾部 N 条含 user」，下一轮会把记忆块的 JSON 键（`Memory/references/claim/kind/revision`）和 revision UUID 当关键词反馈回去。修法：**只从 `role="assistant"` 文本派生**，并**合并** host 的 run-level 基线词（`self._query.keywords`），使 terse turn 不丢任务相关词；命中数排序自会压过噪声。
+**查询来源（两次迭代）**：先做 per-turn n-gram 从尾部 assistant 文本派生（`SolveMemory._derive`），真实题实证它噪声大（记忆块 JSON 键/UUID 自反馈、英文泛动词 `start`→`start-address` 误召回）。**最终方案**：让**模型显式命名技巧**——新增 `SolveMemory.recall(query_text)` + `recall_lesson` 工具（worker 单 Agent 挂载），模型用一句话描述技巧（如「SQL 注入过滤绕过」）召回精确教训；自动 `inject` 简化为 **cold-start**（host run-level 关键词，`self._query`）。
 
-**验证**：离线 `test_per_turn_keywords_on_same_view`（同一 view 不同 keywords → 不同召回，身份变化仍拒）+ `test_derive_per_turn_keywords`（跳过记忆块污染 + 合并基线）；真实 `sqli_login` 7 步解出、SQLi 教训全程注入。
+**关键坑（真实题实证）**：① 注入记忆块是 `role="user"`，n-gram 派生含 user 会把记忆块内容反馈回去；② **模型不会自发调用 recall 工具**——不给提示时 DeepSeek 一路解题从不查记忆（`sqli_login` 22 步、0 次 recall）。修法：worker 在 P1 模式往 system 里加一句**通用**提示（识别出漏洞类型/反复失败时先 `recall_lesson(query)`），实测加提示后模型主动查记忆、**4 步解出**。
 
-**仍遗留（已知局限）**：关键词提取仍是 n-gram + stopword，CJK 无分词、英文泛动词（`start`→`start-address`）会误召回；根治方向是中文分词（jieba）或让模型显式命名技巧（轻量规划步骤/显式 recall 工具），不在本节范围。
+**验证**：离线 `test_per_turn_keywords_on_same_view`（同一 view 不同 keywords → 不同召回，身份变化仍拒）+ `test_recall_explicit_query`（空 query 短路 + 空库干净 no-match）；真实 `sqli_login` 加 nudge 后 4 步解出、显式召回 SQLi 教训。
+
+**仍遗留（已知局限）**：关键词提取仍是 n-gram + stopword（显式 query 已大幅降噪，但 CJK 无分词、英文泛动词仍会误召回）；`recall_lesson` 工具目前只挂单 Agent，团队路径未挂；nudge 是通用提示但可能影响其它题（待多题回归）。根治方向是中文分词（jieba）或让查询走嵌入召回而非词面命中。
