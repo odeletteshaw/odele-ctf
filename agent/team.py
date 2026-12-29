@@ -209,6 +209,25 @@ def _submit_flags(verdict: "ReviewVerdict | None", result: "SolveResult | None",
     return flags
 
 
+# 手册 5.6 异常表 → 确定性 route action（不调模型）。未知异常兜底 pause。
+_EXCEPTION_ROUTES: dict[str, str] = {
+    "wrong_direction": "retriage",        # 主方向判断错误 → A04 重分类 + A01 重派
+    "missing_material": "pause",          # 离线资料缺失 → 登记缺口 + 暂停相关判断
+    "repeat_return": "consult",           # 同一结论反复退回 → 会诊
+    "interrupted": "resume",              # 资源/模型中断 → 保存记录 + 暂停 + 恢复后合并
+    "suspicious_attachment": "human",     # 材料含可疑指令 → 待审数据 + 暂停 + 通知真人
+}
+
+
+def _handle_exception(event: str, ctx: dict | None = None) -> str:
+    """把手册 5.6 异常表映射为确定性 route action（纯函数，不调模型）。
+
+    `event` 为异常 kind；`ctx` 只作观测上下文（哪个节点/哪条线索），不参与路由。
+    """
+    kind = str((ctx or {}).get("kind") or event)
+    return _EXCEPTION_ROUTES.get(kind, "pause")
+
+
 def mode_for(facts: "Facts", triag_card: "TriagCard") -> str:
     """确定性协作模式路由（不调模型）：只读题目卡与事实。
 
@@ -1843,7 +1862,10 @@ def run_team(
                 collect_flags(node_result.final_text)
             if node_result.timed_out:
                 stopped.set()
-                role_event(member, node["id"], "timeout", "节点超时中止")
+                # 异常表 interrupted → resume：本节点暂停（停止派发），记录已产出的结果，
+                # 恢复后由 controller 的 retry_recap 按时间合并继续。
+                action = _handle_exception("interrupted", {"node": node["id"]})
+                role_event(member, node["id"], "timeout", f"节点超时中止（异常路由：{action}）")
             elif holder.get("stop"):
                 role_event(member, node["id"], "interrupted", "发现新线索，上报后中断")
             else:
@@ -1971,7 +1993,7 @@ def run_team(
             "primary_assist": "（协作模式：主辅协作，主专家 + 助手）",
             "parallel": "（协作模式：可并行分派多个方向专家）",
         }[mode]
-        # 1) 专家上报新线索 → 细粒度路由回对应节点（有次数上限）
+        # 1) 专家上报新线索 → 异常表 wrong_direction → retriage（A04 重分类 + A01 重派）
         if not finished and findings and state.get("route_loop", 0) < MAX_ROUTE_LOOPS:
             finding_text = "\n".join(
                 f"- {f['node']}: {f['finding']}"
@@ -1979,6 +2001,9 @@ def run_team(
                 for f in findings
             )
             findings.clear()
+            action = _handle_exception("wrong_direction", {"findings": finding_text})
+            if action != "retriage":  # 表不该给出别的动作；兜底不静默，转真人
+                return {"route_action": "ask_user"}
             return {
                 "route_action": "lead_plan",
                 "instruction": ("有专家上报了新线索，请据此调整方向" + mode_note + "："

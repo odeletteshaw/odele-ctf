@@ -341,6 +341,22 @@ def test_mode_for_router():
     print("PASS mode_for router")
 
 
+def test_exception_table():
+    # 手册 5.6 异常表 → 确定性 route action（不调模型）。
+    table = {
+        "wrong_direction": "retriage",
+        "missing_material": "pause",
+        "repeat_return": "consult",
+        "interrupted": "resume",
+        "suspicious_attachment": "human",
+    }
+    for kind, want in table.items():
+        assert T._handle_exception(kind, {"kind": kind}) == want, kind
+    # 未知异常兜底 pause（停止派发，待真人），不静默也不乱路由。
+    assert T._handle_exception("unknown", {}) == "pause"
+    print("PASS exception table", table)
+
+
 def test_support_roles_wired():
     from unittest.mock import patch
     team = _default_team()
@@ -372,4 +388,5 @@ def test_support_roles_wired():
 test_single_owner_rejects_parallel()
 test_mode_parallel_allows_two()
 test_mode_for_router()
+test_exception_table()
 test_support_roles_wired()
