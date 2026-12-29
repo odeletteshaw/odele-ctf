@@ -214,7 +214,7 @@ _EXCEPTION_ROUTES: dict[str, str] = {
     "wrong_direction": "retriage",        # 主方向判断错误 → A04 重分类 + A01 重派
     "missing_material": "pause",          # 离线资料缺失 → 登记缺口 + 暂停相关判断
     "repeat_return": "consult",           # 同一结论反复退回 → 会诊
-    "interrupted": "resume",              # 资源/模型中断 → 保存记录 + 暂停 + 恢复后合并
+    "interrupted": "pause",               # 资源/模型中断 → 保存记录 + 暂停受影响任务（恢复由 controller 重试合并）
     "suspicious_attachment": "human",     # 材料含可疑指令 → 待审数据 + 暂停 + 通知真人
 }
 
@@ -1861,10 +1861,11 @@ def run_team(
                 collect_events(node_events)
                 collect_flags(node_result.final_text)
             if node_result.timed_out:
-                stopped.set()
-                # 异常表 interrupted → resume：本节点暂停（停止派发），记录已产出的结果，
-                # 恢复后由 controller 的 retry_recap 按时间合并继续。
+                # 异常表 interrupted → pause：保存已产出结果、暂停受影响任务（恢复由
+                # controller 的 retry_recap 重试合并，不在本路由器内做）。
                 action = _handle_exception("interrupted", {"node": node["id"]})
+                if action == "pause":
+                    stopped.set()
                 role_event(member, node["id"], "timeout", f"节点超时中止（异常路由：{action}）")
             elif holder.get("stop"):
                 role_event(member, node["id"], "interrupted", "发现新线索，上报后中断")
@@ -2002,16 +2003,17 @@ def run_team(
             )
             findings.clear()
             action = _handle_exception("wrong_direction", {"findings": finding_text})
-            if action != "retriage":  # 表不该给出别的动作；兜底不静默，转真人
-                return {"route_action": "ask_user"}
-            return {
-                "route_action": "lead_plan",
-                "instruction": ("有专家上报了新线索，请据此调整方向" + mode_note + "："
-                                "优先派对应方向的专家验证线索，或让对应方向的侦察员补充侦察；"
-                                "不要重复已失败的节点。\n" + finding_text),
-                "route_loop": state.get("route_loop", 0) + 1,
-                "replan_limit": replan_limit,
-            }
+            if action == "retriage":
+                return {
+                    "route_action": "lead_plan",
+                    "instruction": ("有专家上报了新线索，请据此调整方向" + mode_note + "："
+                                    "优先派对应方向的专家验证线索，或让对应方向的侦察员补充侦察；"
+                                    "不要重复已失败的节点。\n" + finding_text),
+                    "route_loop": state.get("route_loop", 0) + 1,
+                    "replan_limit": replan_limit,
+                }
+            # 兜底（未知异常 → pause）：停止派发，本轮收尾，等真人。
+            return {"route_action": "done"}
         # Re-evaluate after each handoff. A stage can run only once in this session.
         for stage in workflow.stages(facts):
             if stage.key in completed_stages or (finished and stage.instruction):
