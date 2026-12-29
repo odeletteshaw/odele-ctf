@@ -1,6 +1,5 @@
 """Forensics owns the choice of inline or workspace material."""
 
-from agent.knowledge import with_techniques
 from agent.tools.sandbox import python_tool
 
 from . import agent
@@ -61,7 +60,7 @@ def build(task):
         else:
             description = material
     tools = [python_tool(workspace, allow_network=False)]
-    return tools, with_techniques(system, task.category), task.prompt(description)
+    return tools, system, task.prompt(description)
 
 
 def platform(task):

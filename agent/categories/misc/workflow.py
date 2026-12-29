@@ -1,6 +1,5 @@
 """Text task assembly."""
 
-from agent.knowledge import with_techniques
 from agent.tools.sandbox import python_tool
 from agent.tools.ctc import ctc_decode_tool
 
@@ -58,9 +57,9 @@ def stages(facts):
 def build(task):
     description = task.fixture().make(task.known_flag) if task.name else task.description
     tools = [python_tool(task.workdir, allow_network=False), ctc_decode_tool()]
-    return tools, with_techniques(agent.SYSTEM_PROMPT, task.category), task.prompt(description)
+    return tools, agent.SYSTEM_PROMPT, task.prompt(description)
 
 
 def platform(task):
     tools = [python_tool(task.workdir, allow_network=False), ctc_decode_tool()]
-    return tools, with_techniques(agent.SYSTEM_PROMPT, task.category)
+    return tools, agent.SYSTEM_PROMPT

@@ -2,7 +2,6 @@
 
 from agent.categories.web import agent as web
 from agent.categories.web.fixtures import close_fixture, start_fixture
-from agent.knowledge import with_techniques
 
 from agent.stages import Stage, handoff
 
@@ -61,11 +60,11 @@ def build(task):
     tools = web.web_tools_multi(targets, client, task.workdir, allow_network=allow_network)
     listing = "\n".join(f"[{i}] {url}" for i, url in enumerate(targets))
     user = f"Targets:\n{listing}\n\n{task.prompt(description)}"
-    return tools, with_techniques(web.SYSTEM_PROMPT, "web"), user
+    return tools, web.SYSTEM_PROMPT, user
 
 
 def platform(task):
     client = web.new_http_client()
     task.resources.callback(client.close)
     tools = web.web_tools_multi(task.platform["targets"], client, task.workdir, allow_network=True)
-    return tools, with_techniques(web.SYSTEM_PROMPT, "web")
+    return tools, web.SYSTEM_PROMPT
