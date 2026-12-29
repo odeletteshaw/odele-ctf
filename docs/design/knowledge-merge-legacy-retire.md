@@ -107,11 +107,11 @@ phase: expert
 | [agent/team.py:35](../../agent/team.py#L35) | `from agent.memory import harvest_lesson_tool, recall_lesson_tool, recall_tool` → `from agent.memory import recall_lesson_tool` |
 | [agent/team.py:453-457](../../agent/team.py#L453-L457) | 删 `recall = recall_tool(scope=category)` 与 `legacy_recall`；`p1_recall + legacy_recall` → `p1_recall`（L476/L479） |
 | [agent/team.py:533-540](../../agent/team.py#L533-L540) | 删 `harvest_lesson_tool(scope=category)` 及 harvest 无记忆分支的「知识收割规则」文案；无记忆时 harvest 走 `elif member.get("kind") in ("explorer","harvest")` 分支（只有 skill_tool + ask_tool） |
-| [backend/manager.py](../../backend/manager.py) | 删 `_memory_row`（L61）、`add_memory`（L1044，唯一调用方是 `_remember` 的 legacy 分支）、`_remember` 里的 `memory_mode=="legacy"` 写库分支（L1063-1068，保留 `remove_failed`）、`memory_count` 的 `memories` 计数（L1076 简化为只留 P1 `active_count`）、`list_memories`（L1078）、`search_memories`（L1087，**三者均无调用方，是死代码**）；L474 `not in ("legacy","p1")` → `!= "p1"` |
-| [backend/controller.py:106](../../backend/controller.py#L106) | `manager.memory_mode in ("legacy","p1")` → `== "p1"` |
+| [backend/manager.py](../../backend/manager.py) | 删 `_memory_row`（L61）、`add_memory`（L1044，唯一调用方是 `_remember` 的 legacy 分支）、`_remember` 里的 `memory_mode=="legacy"` 写库分支（L1063-1068，保留 `remove_failed`）、`memory_count` 的 `memories` 计数（L1076 简化为只留 P1 `active_count`）、`list_memories`（L1078）、`search_memories`（L1087，**三者均无调用方，是死代码**）。（**修订**：`require_tasks` L474 保持 `not in ("legacy","p1")` **不改**——`legacy` 是「模式」（未迁移库仍要建 session），退役的只是 memories 表 I/O） |
+| [backend/controller.py:106](../../backend/controller.py#L106) | **不动**（**修订**：`_cleanup_stale_envs` 保持 `in ("legacy","p1")`——`legacy` 是正常模式，非记忆 I/O） |
 | [backend/memory/switch.py](../../backend/memory/switch.py) | 删 `legacy_enabled()`；**保留** `mode()`（对未迁移库仍返回 `"legacy"`，迁移演练依赖） |
-| [backend/memory/api.py](../../backend/memory/api.py) | 删 `legacy()` 辅助（L107-113）、`/lessons` GET（L215-225）、`/lessons/{id}` DELETE（L227-239）——这三者只服务 `LegacyMemoryPage` 的旧库读删 |
-| [backend/memory/console.py](../../backend/memory/console.py) | 删 `compatible()`（L110，仅被 `/lessons` 端点调用，读 `legacy_map` 拼旧教训行） |
+| [backend/memory/api.py](../../backend/memory/api.py) | 删 `legacy()` 辅助及 `/lessons` GET/DELETE 里的 `if current=="legacy"` 直读分支（直读 legacy `lessons` 表）。（**修订：保留** p1/recovery 模式的 `/lessons`，经 `compatible` 读 `legacy_map` 溯源 + P1 表，非 legacy 表 I/O） |
+| [backend/memory/console.py](../../backend/memory/console.py) | **不动**（**修订：保留** `compatible()`，它是 P1 读 `legacy_map` 溯源，非 legacy 表 I/O） |
 | `scripts/distill_harvested.py` | 删除（一次性脚本，用 `legacy_enabled` 把 harvested 卡蒸馏进 `lessons`，已无用途） |
 | [backend/db.py](../../backend/db.py) | **不动**：`memories`/`lessons` 表保留（迁移审计 `verify_legacy_row` 依赖），只是不再有运行时读写 |
 
