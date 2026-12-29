@@ -4,6 +4,9 @@ __pycache__/
 .env
 .DS_Store
 
+# Local Claude Code skills / settings (project-level, not shared)
+.claude/
+
 # pwn x86_64 build/run temp dirs
 .pwn-tmp/
 .pwn-runs/
