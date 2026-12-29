@@ -180,22 +180,23 @@ git add agent/team.py agent/team_config.py agent/test_team_offline.py
 git commit -m "feat(team): A14 独立审核闸门（pass/return/pending + 退回上限）"
 ```
 
-### Task 5: 单一主责 + 协作模式路由
+### Task 5: 单一主责 + 协作模式路由 + 支持角色接线
 
 **Files:**
-- Modify: `agent/team.py`
-- Test: `agent/test_team_offline.py`（新增函数）
+- Modify: `agent/team.py`、`agent/team_config.py`（给 researcher/programmer/osint 补 `skills`）
+- Test: `agent/test_team_offline.py`（新增函数）、`agent/test_team_config.py`（补角色形状断言）
 
 **Interfaces:**
-- Consumes: `agent/team.py` 的 `_clean_nodes`、`node_route`、`_TeamState`。
+- Consumes: `agent/team.py` 的 `_clean_nodes`、`node_route`、`_run_node`、`_TeamState`；`agent/tools/knowledge.py` 的 `knowledge_tool`（或 `search_role_skill`）。
 - Produces:
   - `_validate_owner(nodes: list[dict], by_id: dict) -> str | None`：若含 >1 个 `kind=="expert"` 节点且计划未带 `mode ∈ {"parallel","consult"}`，返回错误文案；否则 `None`。
   - `mode_for(facts, triag_card, return_count) -> str` ∈ `{"single","primary_assist","parallel","consult","human"}`：按题目卡不确定度（`candidates` 长度 ≥2 或 `difficulty` 高）与退回次数选模式。
+  - `_run_node` 新增三个 kind 分支的工具组装：`researcher`（`search_role_skill` + `knowledge_tool` + `ask_tool`，无目标工具）、`programmer`（沙箱 `run_python` + `ask_tool`）、`osint`（沙箱 `run_python` + `search_role_skill` + `ask_tool`）。
   - `_clean_nodes` 末尾调用 `_validate_owner`；`node_route` 用 `mode_for` 决定 `lead_plan` 指令与是否允许并行。
 
 - [ ] **Step 1: 写失败测试**
 
-`agent/test_team_offline.py` 新增 `test_single_owner_rejects_parallel()`：`_clean_nodes` 对「两个 expert 无 mode」的原始 nodes 返回空/被合并，且产生错误文案；新增 `test_mode_parallel_allows_two()`：带 `mode:"parallel"` 时保留两个 expert。
+`agent/test_team_offline.py` 新增 `test_single_owner_rejects_parallel()`：`_clean_nodes` 对「两个 expert 无 mode」的原始 nodes 返回空/被合并，且产生错误文案；新增 `test_mode_parallel_allows_two()`：带 `mode:"parallel"` 时保留两个 expert；新增 `test_support_roles_wired()`：断言 `_run_node` 对 `researcher`/`programmer`/`osint` 三个 kind 组装的工具名分别含 `search_role_skill`/`run_python`/`run_python`。`agent/test_team_config.py` 补 `test_default_role_shape()`：断言三个支持角色及 triager/reviewer 的 `center`/`a_code` 值与 `skills` 非空。
 
 - [ ] **Step 2: 运行确认失败**
 
