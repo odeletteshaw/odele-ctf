@@ -19,6 +19,7 @@ from unittest.mock import patch
 
 from agent.loop import SolveResult, Tool
 from agent.team import ReviewVerdict, TeamOutcome
+from agent.team_config import default_team
 from backend.controller import Controller
 from backend.manager import Manager, Session
 from backend.worker import worker_main
@@ -99,6 +100,68 @@ class SubmitGateTest(unittest.TestCase):
                          [FLAG])
         self.assertEqual(T._submit_flags(ReviewVerdict("pending"), result, ordered, trusted),
                          [FLAG])
+
+
+class Ctf2FailOpenIntegrationTest(unittest.TestCase):
+    """Drive the real run_team submit path (finish_platform) with a fail-open verdict."""
+
+    def test_fail_open_submits_only_trusted_when_result_flag_falsy(self):
+        import agent.team as T
+
+        submitted = []
+        tmpdir = self.enterContext(tempfile.TemporaryDirectory())
+        attempts = {"n": 0}
+
+        def fake_fetch(token, category, workdir, ctx, alt_tokens=None):
+            ctx.update({"name": "x", "description": "d", "challenge_id": "cid",
+                        "ground_id": "gid", "targets": ["http://127.0.0.1"],
+                        "attachments": [], "category": category, "error": None})
+            return ctx
+
+        def fake_submit(token, ground_id, challenge_id, flag):
+            submitted.append(flag)
+            return {"accepted": True, "already_solved": False}
+
+        def complete(system, user, model=None):
+            if "题目研判" in system or "A04" in system:
+                return '{"primary":"web","candidates":["web"],"difficulty":"中","missing":"无","notes":""}'
+            if any(m in system for m in ("审核", "Reviewer", "A14", "独立审核")):
+                return '{"verdict":"return","reasons":["证据不足"],"needs":"补证据","flags":[]}'
+            return '{"summary":"派专家","nodes":[{"id":"n1","role":"expert-web","task":"解"}]}'
+
+        def chat_fn(model=None):
+            def chat(messages, tools):
+                system = messages[0]["content"]
+                if "渗透" in system or "Web" in system:
+                    n = sum(1 for m in messages if m["role"] == "assistant")
+                    if n == 0:
+                        attempts["n"] += 1
+                        return _msg(calls=[("get_flag", {})])
+                    return _msg(f"解得 {FLAG}" if attempts["n"] == 1 else "还是拿不到确定的 flag")
+                if "知识收割员" in system:
+                    return _msg("已有覆盖，跳过")
+                if "报告收集员" in system:
+                    return _msg("# 题解\n## 1. 题目与目标\nx\n## 2. 侦察与发现\nx\n"
+                                "## 3. 利用步骤\nx\n## 4. 关键证据\nx\n"
+                                "## 5. 结论与 flag\n备选候选 " + USER_FLAG + "\n" + "x" * 150)
+                return _msg("done")
+            return chat
+
+        tools = [Tool("get_flag", "d", {"type": "object", "properties": {}},
+                      lambda a: f"打印 {FLAG}")]
+        with patch.object(T, "complete", side_effect=complete), \
+             patch.object(T, "chat_fn", side_effect=chat_fn), \
+             patch("agent.fetch.fetch_challenge", side_effect=fake_fetch), \
+             patch("agent.fetch.submit_challenge", side_effect=fake_submit), \
+             patch("agent.fetch.release_environment", return_value=True):
+            T.run_team(tools, "sys", "题目", team=default_team(), category="web",
+                       ctf2_token="tok", challenge_ctx={"workdir": tmpdir},
+                       on_event=lambda e: None)
+
+        # fail-open: a returned verdict must still submit the tool-printed flag —
+        # never empty, never the non-trusted USER_FLAG.
+        self.assertEqual(submitted, [FLAG])
+        self.assertNotIn(USER_FLAG, submitted)
 
 
 class AdoptSessionTest(unittest.TestCase):

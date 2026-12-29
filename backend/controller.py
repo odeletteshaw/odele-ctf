@@ -459,7 +459,7 @@ class Controller:
 
         采用 → 标记 solved，flag 取可信候选（工具原样打印）首个，绝不收只出现在用户
         文本里的 flag；驳回 → 丢弃候选、保留报告与 needs_human。两者都清掉
-        pending_adoption。（若有平台提交目标，提交动作留待平台客户端接入，本步只落状态。）"""
+        pending_adoption。采用后若有平台提交目标，提交动作见下方的 TODO(platform) 接缝。"""
         self.manager.require_tasks()
         session = self.get_session(session_id)
         if session is None:
@@ -474,6 +474,10 @@ class Controller:
                 session.state["flag"] = trusted[0]
                 session.state["flag_candidates"] = trusted
                 session.state["error"] = None
+                # TODO(platform): 采用后提交——此处为对外平台提交目标（非 ctf2 的
+                # spec["platform"]）接入提交客户端的唯一接缝。当前无该平台客户端，
+                # 只落状态与候选；接入时在此读取 session.spec["platform"] 并提交
+                # trusted[0]，平台回 ALREADY_SOLVED/失败再回写 status 与 error。
             else:
                 session.state["status"] = "needs_human"
                 session.state["error"] = "采用时无可信候选 flag"
