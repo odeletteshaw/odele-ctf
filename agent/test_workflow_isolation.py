@@ -1,16 +1,13 @@
 """Offline tests of the worker's category boundaries, with no model or platform calls."""
 
-import sqlite3
 import subprocess
 import sys
 import unittest
-from contextlib import closing
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import Mock, patch
 
 from agent import memory, skills, taskbuilder, team
-from agent.knowledge import search_memories
 from agent.local_benchmarks import local_runner
 from agent.loop import SolveResult, _openai_chat_fn
 from agent.team_config import default_team, team_for_category
@@ -76,13 +73,12 @@ assert {m.split(".")[2] for m in sys.modules if m.startswith("agent.categories."
         self.assertNotIn("tool_choice", create.call_args.kwargs)
 
     def test_generic_knowledge_uses_requested_category(self):
-        with patch("agent.tools.knowledge.resolve_skills", return_value=[]), \
-             patch("agent.tools.knowledge.search_techniques", return_value=[]), \
-             patch("agent.tools.knowledge.search_memories", return_value=[]) as history:
+        with patch("agent.tools.knowledge.resolve_skills", return_value=[]) as resolve:
             _, tools, _, _, cleanup, _ = taskbuilder.build_task({"category": "cloud"})
             self.addCleanup(cleanup)
-            next(t for t in tools if t.name == "search_knowledge").handler({"query": "example"})
-            history.assert_called_once_with("example", limit=3, category="cloud")
+            resolve.assert_called_once_with(["tag:cloud"], category="cloud")
+            out = next(t for t in tools if t.name == "search_knowledge").handler({"query": "example"})
+            self.assertIn("No skill matches", out)
 
     def test_failure_closes_owned_resources(self):
         fixture = Mock(DESCRIPTION="sample")
@@ -141,14 +137,3 @@ assert {m.split(".")[2] for m in sys.modules if m.startswith("agent.categories."
             memory.harvest_lesson_tool(scope="misc").handler(
                 {"category": "web", "signal": "example", "action": "test"})
             write.assert_not_called()
-
-    def test_history_filters_before_limit(self):
-        path = self.root / "history.db"
-        with closing(sqlite3.connect(path)) as db:
-            db.execute("CREATE TABLE memories(id INTEGER PRIMARY KEY, category, title, content, source, created_at)")
-            db.executemany("INSERT INTO memories(category,title,content) VALUES (?, 'same', 'test')",
-                           [("misc",), ("web",)])
-            db.commit()
-        with patch("backend.db.DEFAULT_PATH", path), patch("backend.memory.switch.legacy_enabled", return_value=True):
-            hits = search_memories("same", limit=1, category="misc")
-            self.assertEqual([r["category"] for r in hits], ["misc"])
