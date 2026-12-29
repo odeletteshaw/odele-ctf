@@ -139,10 +139,17 @@ class Session:
         worker_peer = None
         if self.state.get("session_run"):
             if self._solve_wave is not None:
-                from backend.memory.solve import open_solve_wave, SOLVE_FIELDS
+                from backend.memory.solve import open_solve_wave, SOLVE_FIELDS, derive_keywords
                 store, project = self._solve_wave
+                # Bind one fixed keyword set for the whole run from the task text, so the
+                # single-agent recall actually surfaces relevant lessons (per-turn query
+                # derivation is a later increment). The worker reconstructs the same query.
+                memory_keywords = derive_keywords(
+                    self.spec.get("name"), self.spec.get("description"), self.title)
+                worker_spec["memory_keywords"] = memory_keywords
                 server, peer, grants = open_solve_wave(
-                    store, project, self.state["session_run"], propose=True, fields=SOLVE_FIELDS)
+                    store, project, self.state["session_run"], propose=True, fields=SOLVE_FIELDS,
+                    keywords=memory_keywords)
             elif self._team_wave is not None:
                 from backend.memory.solve import SOLVE_FIELDS
                 from backend.memory.team_wave import open_team_wave

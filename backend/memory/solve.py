@@ -12,6 +12,7 @@ empty; R3-1 proves the run + wave + grants plumbing, which is exactly its exit c
 from uuid import uuid4
 
 import json
+import re
 
 from .context import Budget
 from .contracts import Node, Proposal, Query, Request, Write
@@ -30,7 +31,63 @@ QUERY = Query(SOLVE_PURPOSE, SOLVE_STAGE, ())
 
 # A solve prompt dwarfs the tool-free tasks' fixed windows. Give the memory block a bounded
 # allowance without eating the model's own context budget; `available` is the recall budget.
-BUDGET = Budget(8192, 2048, 256, 128)
+# `allowance` is the byte budget for the lesson block in the packed context (retrieval no
+# longer hard-caps it at 600 bytes); a distilled lesson's signal/action/pitfall can exceed
+# that, so leave room for ~3 full lessons.
+BUDGET = Budget(8192, 2048, 256, 128, allowance=4096)
+
+
+def solve_query(keywords: tuple[str, ...] = ()) -> Query:
+    return Query(SOLVE_PURPOSE, SOLVE_STAGE, (), keywords)
+
+
+def derive_keywords(*texts: str | None) -> tuple[str, ...]:
+    """Minimal fixed-keyword derivation for one solve run (R3-2 stopgap).
+
+    The real per-turn query derivation is deferred; the host binds one keyword set for the
+    whole run. ASCII technical tokens keep word boundaries; CJK runs become 2-4 grams so the
+    substring matcher in ``retrieval._hit`` can surface lessons whose bodies are adjacent
+    Chinese phrases. Empty text yields an empty query (recall abstains).
+
+    Slug separators are split off (``sqli_login`` -> ``sqli``, ``login``) and a small stop
+    list drops words that carry no technique signal (``flag``, ``the``, ``admin``, …) — they
+    only surface unrelated meta-lessons. This is a partial mitigation, not the real answer:
+    terse benchmark descriptions rarely name the technique, so per-turn derivation from the
+    model's own reasoning is still the intended R3-2 fix.
+    """
+    text = " ".join(t for t in texts if t and t.strip())
+    if not text:
+        return ()
+    terms: list[str] = [m for m in re.findall(r"[A-Za-z][A-Za-z0-9]{1,}", text) if len(m) >= 2]
+    for run in re.findall(r"[\u4e00-\u9fff]{2,}", text):
+        terms.extend(run[i:i + n] for n in (2, 3, 4) for i in range(len(run) - n + 1))
+    seen: set[str] = set()
+    out: list[str] = []
+    for t in terms:
+        k = t.casefold()
+        if k in _STOPWORDS or k in seen:
+            continue
+        seen.add(k)
+        out.append(t)
+    return tuple(out)
+
+
+# English function words and generic task nouns/verbs with no technique signal. Kept small;
+# filtering here is a stopgap, not a substitute for per-turn query derivation (R3-2).
+_STOPWORDS = frozenset({
+    "the", "a", "an", "and", "or", "but", "of", "in", "on", "at", "by", "to", "for", "with",
+    "from", "as", "is", "are", "be", "been", "it", "its", "this", "that", "these", "those",
+    "you", "your", "we", "our", "they", "their", "can", "see", "only", "has", "have", "had",
+    "will", "would", "could", "should", "not", "no", "so", "then", "than", "there", "here",
+    "when", "where", "which", "who", "what", "how", "why",
+    "flag", "admin", "administrator", "user", "username", "password", "login", "log",
+    "content", "message", "text", "page", "name", "url", "file", "directory", "root", "web",
+    "api", "post", "get", "request", "response", "app", "tool", "service", "viewer",
+    "generator", "portal", "company", "area", "small", "large", "form", "email", "ticket",
+    "token", "key", "secret", "data", "target", "challenge", "description", "none", "given",
+    "public", "private", "accepts", "fetches", "opens", "issues", "stores", "signed",
+    "network", "diagnostics", "pings", "corporate", "previewer", "link", "contact",
+})
 
 
 def read() -> Request:
@@ -56,24 +113,25 @@ def active_keys(db, project) -> tuple[tuple[str, ...], tuple[str, ...]]:
 
 
 def solve_policy(store: Store, project: str, run_id: str, *, propose: bool = False,
-                 fields: tuple = ()) -> Policy:
+                 fields: tuple = (), keywords: tuple[str, ...] = ()) -> Policy:
     """Build the single 'session' node Policy for a running ordinary solve run."""
     with store.read(project, read()) as r:
         facts, lessons = active_keys(r.runs.db, project)
     node = Node("session", "expert")
-    access = Access(project, "host", QUERY, BUDGET, facts=facts, lessons=lessons)
+    access = Access(project, "host", solve_query(keywords), BUDGET, facts=facts, lessons=lessons)
     return Policy(node, access, fields=tuple(fields), propose=propose)
 
 
 def open_solve_wave(store: Store, project: str, run_id: str, *, propose: bool = False,
-                    fields: tuple = ()):
+                    fields: tuple = (), keywords: tuple[str, ...] = ()):
     """Open the memory wave for a solve session's single step.
 
     Returns ``(server, peer, grants)``. The caller spawns the worker with ``peer`` and
     ``grants`` (see review_worker/task_worker for the spawn pattern), then closes the
     server. A failure here closes the server before raising so no thread leaks.
     """
-    policy = solve_policy(store, project, run_id, propose=propose, fields=fields)
+    policy = solve_policy(store, project, run_id, propose=propose, fields=fields,
+                          keywords=keywords)
     server = MemoryServer(store, project, run_id)
     try:
         peer, grants = server.open_wave(write(), (policy,))

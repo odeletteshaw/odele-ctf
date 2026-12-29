@@ -159,7 +159,7 @@ def pack(attempt: str, snapshot: Snapshot, matches: tuple[Match, ...], required:
         if sum(x.entry.kind=="lesson" for x in cards) > 3:
             return None
         lesson_cost = cost(render(optional_lessons + lesson_lines))
-        if lesson_cost > min(600, budget.allowance):
+        if lesson_cost > budget.allowance:
             return None
         total = cost(render([line(x) for x in cards]))
         if total > budget.available:

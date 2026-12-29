@@ -178,11 +178,12 @@ def _run_session(spec: dict[str, Any], channel: WorkerChannel, resources: ExitSt
             # them to agent.loop's Memory seam. Built lazily so the team/ctf2 paths stay
             # untouched (they use legacy memory until the multi-node wave lands).
             from backend.memory.client import MemoryClient
-            from backend.memory.solve import SolveMemory
+            from backend.memory.solve import SolveMemory, solve_query
             peer, grants = solve_memory
             client = MemoryClient(peer, grants)
             resources.callback(client.close)
-            memory = SolveMemory(client.bind("session"))
+            memory = SolveMemory(client.bind("session"),
+                                 query=solve_query(tuple(spec.get("memory_keywords") or ())))
         result = solve(tools, system, user, on_event=channel.observe, guidance=channel.guidance,
                        flag_pattern=pattern, persist=(spec.get("kind") == "custom"),
                        max_turns=max_turns, diagnostic=diagnostic, memory=memory)
