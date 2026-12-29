@@ -12,7 +12,7 @@ from pathlib import Path
 
 from agent.loop import Tool
 
-_DATA = Path(__file__).resolve().parent.parent / "knowledge" / "data" / "ctc.json"
+_DATA = Path(__file__).resolve().parent.parent / "data" / "ctc.json"
 _table: dict[str, str] | None = None
 
 
