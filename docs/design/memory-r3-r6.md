@@ -110,7 +110,7 @@
 | R3-4 收尾 + host spawn ✅ | [backend/memory/solve.py](backend/memory/solve.py) 的 `seal_solve_wave`（成功 publish 观察 + 标记 attempt completed，失败 cancel）；[backend/manager.py](backend/manager.py) 的 `Session.start` 开 wave + spawn + `seal_memory`、`_prepare_attempt` 仅在 `steps is None`（DEFAULT 单步真实解题）时标记 `_solve_wave`、`_drain_all` seal；`worker_main` 的 `solve_memory` 改位置参数（避开 `memory_readiness` AST 扫描） | 成功题 run 关 completed、失败题关 interrupted；seal 幂等；测试桩 `mock_launch`/`abrupt_mock_worker` 不受新参数影响 |
 
 **R3 的三个待定设计决策**（在 R3-0/R3-1 落地时定，先在离线测试里验证）：
-1. **recall 查询从哪来**：单 Agent 没有团队长，查询需从「题面 + 最近工具结果/agent 文本」派生。候选做法：把当前 turn 的 user/system 增量文本作为 `Query` 交给 `Retrieval`。**已确认的约束**：`retrieval.recall` 要求 `query == access.query`（`access.query` 在 open_wave 时绑定、整个 wave 固定），所以「整轮一步」下查询是固定的、空 keywords；真正按 turn 动态召回需要宿主每轮重新 bind 一个 wave（关闭再开），这是 R3-2 之后要单独设计的点，不是 R3-1 范围。
+1. **recall 查询从哪来**：单 Agent 没有团队长，查询需从「题面 + 最近工具结果/agent 文本」派生。候选做法：把当前 turn 的 user/system 增量文本作为 `Query` 交给 `Retrieval`。**已确认的约束**：`retrieval.recall` 要求 `query == access.query`（`access.query` 在 open_wave 时绑定、整个 wave 固定），所以「整轮一步」下查询是固定的、空 keywords；真正按 turn 动态召回需要宿主每轮重新 bind 一个 wave（关闭再开），这是 R3-2 之后要单独设计的点，不是 R3-1 范围。**（2026-12-29 已实证 + stopgap 缓解，见第七节）**
 2. **脱敏边界**：`observe` 只写已脱敏字段（沿用 `task_worker`/`review_worker` 的白名单），不把工具原文直接落库。
 3. **单节点 observe/propose 范围**：最小闭环先只做「读路径（recall/assemble/validate）+ 工具结果 observe」，propose 放到 R3 收尾或团队阶段；避免一次接太多。
 
@@ -135,3 +135,24 @@ ODELE_DB=:memory: .venv/bin/python -m unittest backend.memory.test_solve_loop -v
 - **recall 查询质量**：单 Agent 查询派生若太粗，召回会空转（这正是交接文档 R3「普通会话源码默认整轮一个步骤」的根源）。先量化「召回命中率」，再决定是否需要在单 Agent 里补一个轻量规划步骤。
 - **依赖方向**：`agent/memory.py` 已经 `from backend.memory.switch import legacy_enabled`（历史遗留的 agent→backend 导入）。新增记忆适配器必须走依赖注入，不能再加深这个方向。
 - **legacy 兜底**：p1 模式下关闭 legacy 写入（`switch.py` 已 gate），但保留 legacy 只读，便于回退和对比。
+
+## 七、迁移后召回验证与修复（2026-12-29）
+
+生产库已切 p1（`sessions.db.legacy` 为迁移前备份；158 条 legacy `lessons` 全 mapped → 172 条 active lesson item，全带 verified 证据 + `input_group_id`）。但验证发现**真实解题召回此前从未真正触发**（生产 `memory_reads=0`），被两个断点挡住——前几节的「真实抽查」只验证了 run/wave/observe 管道，没验证到召回：
+
+1. **空 keywords**：`solve.py` 的 `QUERY = Query("solve","session",())` 固定为空；`retrieval.py` v1 策略下 lesson 必须命中关键词或 `key==purpose`，空关键词 → 全部跳过（即第三节决策 1 的实证）。
+2. **渲染预算 600B 硬顶**：`context.py pack` 里 `lesson_cost > min(600, allowance)` 把单条 lesson 渲染成本硬顶在 600B；迁移来的长中文 lesson（signal+action+pitfall 拼进 body）渲染后中位数 808B、最大 1286B，**172 条里 165 条（96%）>600B 被静默丢弃**。实测：给关键词能召回 10 条，`assemble` 却渲染 0 字节。
+
+**修复（stopgap，未做 per-turn 派生）**：
+
+- `context.py`：`min(600, allowance)` → `allowance`（去掉硬顶）；`solve.py` 的 `BUDGET` allowance 600→4096。
+- `solve.py`：新增 `solve_query()` + `derive_keywords()`（题名/描述派生关键词：拆 slug、CJK 2-4 gram、stopword 过滤）；`open_solve_wave`/`solve_policy` 支持 `keywords`。
+- `manager.py` `Session.start`：开 wave 时从 `name/description/title` 派生关键词，经 `worker_spec["memory_keywords"]` 传给 worker；`worker.py` 单 Agent 用同一 `solve_query(keywords)` 构造 `SolveMemory`，保证 host/worker 的 `query == access.query`。
+
+**真实题验证**（`sqli_login`，DeepSeek，临时库副本走完整 P1 链路）：
+
+- 修复前：题解出，但召回 3 条全无关（Windows 哈希破解、flag.txt 占位、flag 校验规则）——`derive_keywords` 从简短描述抽出 `flag/administrator/the` 等泛词。
+- 修复后：`sqli_login` → 关键词 `('sqli',)`，召回命中相关 SQLi 教训（黑名单逐词测边界、标识符双写绕过），`memory.trace` 每轮 `('ok','send',1592)`，`memory_reads` 落库，6 步解出。
+- 全量回归：`discover -s backend/memory` **299 个测试全绿**。
+
+**结论与遗留**：召回→渲染→注入→落库链路在真实题上打通，且注入的是相关教训。但描述关键词太弱（简短 benchmark 描述派生不出技巧词），`derive_keywords` + stopword 只是缓解；**真正的解法仍是 R3-2 per-turn 查询派生**（从模型自身推理/工具结果取词，每轮重绑 wave），本节未做、留待下一步。

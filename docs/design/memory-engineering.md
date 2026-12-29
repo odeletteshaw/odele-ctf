@@ -217,7 +217,7 @@ LongTerm(store, project) 是受信宿主的项目级服务。调用前由宿主�
 ODELE_DB=/path/to/new-copy.db ODELE_MEMORY_PROJECT=local ODELE_MEMORY_MODE=p1 .venv/bin/python -m uvicorn backend.app:app --host 127.0.0.1 --port 8765
 ```
 
-在 frontend 目录启动 npm run dev，访问 /memory。先检查项目标签和隔离记录数量。旧 memories 保持隔离。旧 lessons 由用户在库外核对，手动提交脱敏内容、证据标识、输入组与可选旧编号。核验是用户声明，系统只保存来源和组的摘要。不同来源副本使用同一输入组。旧统计与向量不作为证据。
+在 frontend 目录启动 npm run dev，访问 /memory。先检查项目标签和隔离记录数量。旧 memories 默认保持隔离；2026-12-28 生产切库时按用户要求删除（原文仅存 `sessions.db.legacy`），不再进入 P1。旧 lessons 由用户在库外核对，手动提交脱敏内容、证据标识、输入组与可选旧编号。核验是用户声明，系统只保存来源和组的摘要。不同来源副本使用同一输入组。旧统计与向量不作为证据。
 
 ### 10.1 管理操作
 
