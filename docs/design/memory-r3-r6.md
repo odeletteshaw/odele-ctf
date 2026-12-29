@@ -170,10 +170,10 @@ ODELE_DB=:memory: .venv/bin/python -m unittest backend.memory.test_solve_loop -v
 | [context.py](backend/memory/context.py) / [wire.py](backend/memory/wire.py) | `pack` 透传、wire 反序列化 `keywords` |
 | [ipc.py](backend/memory/ipc.py) | `_check_reply` 用请求里的 `keywords` 重校验 recall |
 
-**查询来源（两次迭代）**：先做 per-turn n-gram 从尾部 assistant 文本派生（`SolveMemory._derive`），真实题实证它噪声大（记忆块 JSON 键/UUID 自反馈、英文泛动词 `start`→`start-address` 误召回）。**最终方案**：让**模型显式命名技巧**——新增 `SolveMemory.recall(query_text)` + `recall_lesson` 工具（worker 单 Agent 挂载），模型用一句话描述技巧（如「SQL 注入过滤绕过」）召回精确教训；自动 `inject` 简化为 **cold-start**（host run-level 关键词，`self._query`）。
+**查询来源（两次迭代）**：先做 per-turn n-gram 从尾部 assistant 文本派生（`SolveMemory._derive`），真实题实证它噪声大（记忆块 JSON 键/UUID 自反馈、英文泛动词 `start`→`start-address` 误召回）。**最终方案**：让**模型显式命名技巧**——新增 `SolveMemory.recall(query_text)` + `recall_lesson` 工具（`agent/memory.py`，worker 单 Agent 与团队 recon/expert/explorer 均挂载），模型用一句话描述技巧（如「SQL 注入过滤绕过」）召回精确教训；自动 `inject` 简化为 **cold-start**（host run-level 关键词，`self._query`）。
 
 **关键坑（真实题实证）**：① 注入记忆块是 `role="user"`，n-gram 派生含 user 会把记忆块内容反馈回去；② **模型不会自发调用 recall 工具**——不给提示时 DeepSeek 一路解题从不查记忆（`sqli_login` 22 步、0 次 recall）。修法：worker 在 P1 模式往 system 里加一句**通用**提示（识别出漏洞类型/反复失败时先 `recall_lesson(query)`），实测加提示后模型主动查记忆、**4 步解出**。
 
 **验证**：离线 `test_per_turn_keywords_on_same_view`（同一 view 不同 keywords → 不同召回，身份变化仍拒）+ `test_recall_explicit_query`（空 query 短路 + 空库干净 no-match）；真实 `sqli_login` 加 nudge 后 4 步解出、显式召回 SQLi 教训。
 
-**仍遗留（已知局限）**：关键词提取仍是 n-gram + stopword（显式 query 已大幅降噪，但 CJK 无分词、英文泛动词仍会误召回）；`recall_lesson` 工具目前只挂单 Agent，团队路径未挂；nudge 是通用提示但可能影响其它题（待多题回归）。根治方向是中文分词（jieba）或让查询走嵌入召回而非词面命中。
+**仍遗留（已知局限）**：关键词提取仍是 n-gram + stopword（显式 query 已大幅降噪，但 CJK 无分词、英文泛动词仍会误召回）；nudge 是通用提示但可能影响其它题（待多题回归）。根治方向是中文分词（jieba）或让查询走嵌入召回而非词面命中。
