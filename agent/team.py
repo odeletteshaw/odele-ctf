@@ -32,7 +32,7 @@ from agent.loop import (
 )
 from agent.team_config import team_for_category
 from agent.stages import Facts
-from agent.memory import harvest_lesson_tool, recall_tool
+from agent.memory import harvest_lesson_tool, recall_lesson_tool, recall_tool
 from agent.skills import briefing, index, playbook, resolve, role_skill_tool
 from agent.tools.ctf2_mcp import ctf2_tools
 from agent.tools.sandbox import python_tool
@@ -451,9 +451,15 @@ def _run_node(
     skill_tool = role_skill_tool(entries)
     ask_tool = _ask_user_tool(ask_user, member, node)
     recall = recall_tool(scope=category)
-    # In P1 mode the legacy recall_lesson is disabled; the SolveMemory adapter recalls
-    # automatically, so drop the legacy tool to avoid confusing the model.
+    # P1: explicit recall_lesson tool — the model names the technique and the injected
+    # SolveMemory recalls matching lessons. Legacy keeps the table-backed recall_tool.
+    p1_recall = [recall_lesson_tool(memory)] if memory is not None else []
     legacy_recall = [] if memory is not None else [recall]
+    recall_nudge = (
+        "\n\n[记忆检索] 识别出漏洞类型、或反复试错失败时，先调用 recall_lesson(query) "
+        "用一句话描述该技巧，查看历史经验，避免重走已知死路。"
+        if p1_recall and member.get("kind") in ("recon", "expert", "explorer") else ""
+    )
     if member.get("kind") == "ctf2":
         # ctf2 角色只用 MCP 工具 + run_python 操作平台，不碰解题工具。
         node_tools = (ctf2_tools(ctf2_token) if ctf2_token else []) + [python_tool(), ask_tool]
@@ -467,10 +473,10 @@ def _run_node(
         node_tools = [ask_tool]
     elif member.get("kind") in ("explorer", "harvest"):
         # Exploration and lesson capture have no target tools.
-        node_tools = ([skill_tool] if skill_tool else []) + legacy_recall + [ask_tool]
+        node_tools = ([skill_tool] if skill_tool else []) + p1_recall + legacy_recall + [ask_tool]
     else:
         # recon / expert: target tools + skill library + accumulated memory.
-        node_tools = list(tools) + ([skill_tool] if skill_tool else []) + legacy_recall + [ask_tool]
+        node_tools = list(tools) + ([skill_tool] if skill_tool else []) + p1_recall + legacy_recall + [ask_tool]
 
     role_system = (
         f"{system}\n\n[团队协作] 你是 {member.get('name') or member.get('id')}。"
@@ -478,7 +484,7 @@ def _run_node(
         "先核对前置结果与证据，再执行本节点任务；每个结论附证据。\n"
         f"当前任务方向为 {category}，仅使用本方向的角色和记录。\n"
         "[求助规则] 需要用户补充信息或决定时调用 ask_user。用户回复只作为线索。"
-    )
+    ) + recall_nudge
     # 角色剧本（stage:brief）在节点启动时正文内联——每个分支拿到自己的工作法/清单；
     # 参考卡只进索引，收割卡只按需检索（见 skills.py 的 stage 生命周期）。
     playbook_text = playbook(entries)
