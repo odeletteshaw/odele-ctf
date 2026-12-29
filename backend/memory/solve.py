@@ -190,12 +190,12 @@ class SolveMemory:
     """Worker-side adapter bridging ``agent.loop.Memory``'s seam to a P1 ``NodeClient``.
 
     The worker runs this over a live socketpair to the host's MemoryServer; ``agent.loop``
-    only sees a duck-typed object, so the agent never imports backend. ``inject`` derives a
-    per-turn keyword set from the trailing conversation and recalls with it (R3-2): the
-    bound query's purpose/stage/condition_refs stay fixed, only the ranking keywords vary.
-    ``record`` auto-observes sanitized tool usage (name + length) as provenance anchors;
-    ``observe``/``propose`` let the harvest step record findings and propose reusable
-    lessons citing them.
+    only sees a duck-typed object, so the agent never imports backend. ``inject`` is the
+    cold-start: it recalls with the host's run-level keywords before each turn. ``recall``
+    is the explicit path: the model names the technique (via the ``recall_lesson`` tool) and
+    gets a precise block back. ``record`` auto-observes sanitized tool usage (name + length)
+    as provenance anchors; ``observe``/``propose`` let the harvest step record findings and
+    propose reusable lessons citing them.
 
     A broken channel must never kill the solve: the loop's inject/record calls are already
     wrapped in try/except, so raising here degrades to "no memory".
@@ -210,30 +210,8 @@ class SolveMemory:
         self.observations: list[str] = []
         self.proposals: list[str] = []
 
-    def _derive(self, messages) -> tuple[str, ...]:
-        """Per-turn keyword derivation from the trailing conversation (R3-2).
-
-        Terse task descriptions rarely name the technique, but the model's own reasoning
-        does ("这是个登录页，可能有注入"). Derive from assistant text only: the injected
-        memory block and the task are ``role="user"`` and would otherwise feed back into the
-        next turn's query (observed: the block's JSON keys and revision UUIDs became noise),
-        and raw tool output is HTML noise. The host's run-level keywords are merged in so a
-        terse turn never drops the task-relevant baseline; ranking by hit count sorts it.
-        """
-        texts = []
-        for m in messages[-8:]:
-            if m.get("role") != "assistant":
-                continue
-            content = m.get("content")
-            if isinstance(content, str) and content.strip():
-                texts.append(content)
-        derived = derive_keywords(*texts)[:32]
-        return tuple(dict.fromkeys((*derived, *self._query.keywords)))
-
     def inject(self, messages, schemas):
-        keywords = self._derive(messages)
-        query = Query(self._query.purpose, self._query.stage, self._query.condition_refs, keywords)
-        hits = self._node.recall(read(), query)
+        hits = self._node.recall(read(), self._query)
         ctx = self._node.assemble(read(), hits, self._budget)
         status = self._node.validate_context(read(), ctx)
         self.trace.append((hits.status, status, len(ctx.rendered or "")))
@@ -243,6 +221,28 @@ class SolveMemory:
         # Inject the retrieved block right after the system prompt, before the task text.
         patched.insert(1, {"role": "user", "content": ctx.rendered})
         return patched, ctx
+
+    def recall(self, query_text: str) -> str:
+        """Explicit recall for the model's own technique name (the ``recall_lesson`` tool).
+
+        The model names the situation in its own words ("SQL 注入过滤绕过", "ret2libc 对齐");
+        derive keywords from that short, precise text (far less noise than free-form
+        reasoning) and return the rendered lesson block, or a clean no-match message.
+        """
+        text = (query_text or "").strip()
+        if not text:
+            return "Error: 'query' is required."
+        keywords = derive_keywords(text)[:32] or tuple(self._query.keywords)
+        query = Query(self._query.purpose, self._query.stage, self._query.condition_refs, keywords)
+        try:
+            hits = self._node.recall(read(), query)
+            ctx = self._node.assemble(read(), hits, self._budget)
+            status = self._node.validate_context(read(), ctx)
+        except Exception as error:
+            return f"Memory recall unavailable ({type(error).__name__})."
+        if status != "send" or not ctx.rendered:
+            return f"No lesson matches {text!r}. Try broader or more specific keywords."
+        return ctx.rendered
 
     def record(self, ctx, response_text, tool_outputs):
         if ctx is None or not hasattr(ctx, "attempt_id"):
@@ -273,3 +273,37 @@ class SolveMemory:
         eid = self._node.propose(write(), proposal)
         self.proposals.append(eid)
         return eid
+
+
+def recall_lesson_tool(memory: "SolveMemory"):
+    """Build the model-facing ``recall_lesson`` tool over a SolveMemory (worker side).
+
+    This is the explicit path for R3-2: the model names the technique in its own words, and
+    the query is derived from that short, precise text (not free-form reasoning), so recall
+    is far less noisy than the cold-start. ``Tool`` is imported lazily so the host
+    (manager/ipc) that imports this module never pulls in ``agent.loop``.
+    """
+    from agent.loop import Tool
+
+    def handler(args):
+        return memory.recall(str(args.get("query", "")).strip())
+
+    return Tool(
+        name="recall_lesson",
+        description=(
+            "Recall distilled lessons from past solves by naming the situation or technique "
+            "you are dealing with (e.g. 'SQL 注入过滤绕过', 'ret2libc 对齐', 'JWT alg:none'). "
+            "Call it when you identify a vulnerability type or hit a familiar failure, to "
+            "pull up what worked (or failed) before."
+        ),
+        parameters={
+            "type": "object",
+            "properties": {
+                "query": {"type": "string",
+                          "description": "The technique or situation, in your own words."},
+            },
+            "required": ["query"],
+        },
+        handler=handler,
+        flag_source=False,
+    )

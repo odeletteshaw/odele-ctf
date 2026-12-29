@@ -178,12 +178,21 @@ def _run_session(spec: dict[str, Any], channel: WorkerChannel, resources: ExitSt
             # them to agent.loop's Memory seam. Built lazily so the team/ctf2 paths stay
             # untouched (they use legacy memory until the multi-node wave lands).
             from backend.memory.client import MemoryClient
-            from backend.memory.solve import SolveMemory, solve_query
+            from backend.memory.solve import SolveMemory, recall_lesson_tool, solve_query
             peer, grants = solve_memory
             client = MemoryClient(peer, grants)
             resources.callback(client.close)
             memory = SolveMemory(client.bind("session"),
                                  query=solve_query(tuple(spec.get("memory_keywords") or ())))
+            # Explicit recall: the model names the technique to pull precise lessons (R3-2).
+            tools.append(recall_lesson_tool(memory))
+            # Nudge the model to actually use the tool — without this it solves through and
+            # never queries memory (observed on sqli_login). General instruction, not
+            # challenge-specific.
+            system = system + (
+                "\n\n[记忆检索] 识别出漏洞类型、或反复试错失败时，先调用 recall_lesson(query) "
+                "用一句话描述该技巧（如「SQL 注入过滤绕过」「认证绕过」「JWT alg:none」），"
+                "查看历史经验，避免重走已知死路。")
         result = solve(tools, system, user, on_event=channel.observe, guidance=channel.guidance,
                        flag_pattern=pattern, persist=(spec.get("kind") == "custom"),
                        max_turns=max_turns, diagnostic=diagnostic, memory=memory)
