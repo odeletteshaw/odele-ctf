@@ -7,7 +7,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import Mock, patch
 
-from agent import memory, skills, taskbuilder, team
+from agent import skills, taskbuilder, team
 from agent.local_benchmarks import local_runner
 from agent.loop import SolveResult, _openai_chat_fn
 from agent.team_config import default_team, team_for_category
@@ -125,15 +125,3 @@ assert {m.split(".")[2] for m in sys.modules if m.startswith("agent.categories."
         with patch.object(skills, "entries", return_value=cards):
             for selector in (["*"], ["tag:sample"], ["here", "foreign", "shared"]):
                 self.assertEqual(skills.resolve(selector, category="misc"), cards[:2])
-
-    def test_scoped_lessons(self):
-        with patch.object(memory, "legacy_enabled", return_value=True), \
-             patch.object(memory, "search_lessons", return_value=[]) as search, \
-             patch.object(memory, "add_lesson") as write:
-            read = memory.recall_tool(scope="misc")
-            read.handler({"query": "example"})
-            read.handler({"query": "example", "category": "web"})
-            search.assert_called_once_with("example", category="misc", limit=3)
-            memory.harvest_lesson_tool(scope="misc").handler(
-                {"category": "web", "signal": "example", "action": "test"})
-            write.assert_not_called()

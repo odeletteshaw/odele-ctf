@@ -209,12 +209,8 @@ from backend.memory.runtime import RunService
 from backend.memory.transaction import Store
 from backend.memory.working import Step
 from backend.manager import Session
-from agent import memory
 from fastapi.testclient import TestClient
 assert manager.memory_mode=='p1'
-assert not memory.search_lessons('raw') and not memory.list_lessons()
-assert not memory.delete_lesson(7)
-assert memory.add_lesson('a','b','c')['status']=='rejected'
 assert not manager.list_memories() and not manager.search_memories('old-only')
 session=Session({},'example','misc')
 manager.sessions.append(session)

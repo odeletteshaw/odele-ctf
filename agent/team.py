@@ -32,7 +32,7 @@ from agent.loop import (
 )
 from agent.team_config import team_for_category
 from agent.stages import Facts
-from agent.memory import harvest_lesson_tool, recall_lesson_tool, recall_tool
+from agent.memory import recall_lesson_tool
 from agent.skills import briefing, index, playbook, resolve, role_skill_tool
 from agent.tools.ctf2_mcp import ctf2_tools
 from agent.tools.sandbox import python_tool
@@ -450,11 +450,9 @@ def _run_node(
     skill_index = index(entries)
     skill_tool = role_skill_tool(entries)
     ask_tool = _ask_user_tool(ask_user, member, node)
-    recall = recall_tool(scope=category)
     # P1: explicit recall_lesson tool — the model names the technique and the injected
-    # SolveMemory recalls matching lessons. Legacy keeps the table-backed recall_tool.
+    # SolveMemory recalls matching lessons.
     p1_recall = [recall_lesson_tool(memory)] if memory is not None else []
-    legacy_recall = [] if memory is not None else [recall]
     recall_nudge = (
         "\n\n[记忆检索] 识别出漏洞类型、或反复试错失败时，先调用 recall_lesson(query) "
         "用一句话描述该技巧，查看历史经验，避免重走已知死路。"
@@ -473,10 +471,10 @@ def _run_node(
         node_tools = [ask_tool]
     elif member.get("kind") in ("explorer", "harvest"):
         # Exploration and lesson capture have no target tools.
-        node_tools = ([skill_tool] if skill_tool else []) + p1_recall + legacy_recall + [ask_tool]
+        node_tools = ([skill_tool] if skill_tool else []) + p1_recall + [ask_tool]
     else:
         # recon / expert: target tools + skill library + accumulated memory.
-        node_tools = list(tools) + ([skill_tool] if skill_tool else []) + p1_recall + legacy_recall + [ask_tool]
+        node_tools = list(tools) + ([skill_tool] if skill_tool else []) + p1_recall + [ask_tool]
 
     role_system = (
         f"{system}\n\n[团队协作] 你是 {member.get('name') or member.get('id')}。"
@@ -528,15 +526,6 @@ def _run_node(
                 "一题最多 2 条；不写 flag/题目名/目标域名/IP/一次性 payload/具体内存地址或偏移/gadget 或 fd 号。"
                 "避免出现「密码/口令/密钥/令牌/凭据/答案/原始响应」等敏感词——用「登录字段/校验条件/凭据」等替代表述。"
                 "三字段：signal（触发信号，一句话）/ action（可复用做法）/ pitfall（坑，可空）。"
-            )
-        else:
-            node_tools.append(harvest_lesson_tool(scope=category))
-            role_system += (
-                "\n\n[知识收割规则] 只把可复用、此前未覆盖的技术沉淀成一条紧凑教训，宁缺毋滥："
-                "一题最多 2 条新教训；不写 flag/题目名/目标域名/IP/一次性 payload/具体内存地址或偏移/"
-                "gadget 或 fd 号——可复用指不依赖本道题的形状，只写方法层面的规律；"
-                "先 recall_lesson 检索已有教训，已有覆盖就跳过并说明。"
-                "教训三字段：signal（触发信号，一句话）/ action（可复用做法）/ pitfall（坑，可空）。"
             )
     if member.get("kind") == "recon":
         role_system += (
