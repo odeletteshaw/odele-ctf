@@ -95,6 +95,10 @@ class Recall:
     status: Literal["ok", "empty", "unavailable"]
     entries: tuple[Entry, ...]
     binding_id: str = ""
+    # Per-turn ranking hints. The bound query's purpose/stage/condition_refs are fixed
+    # (they are identity/authorization); keywords may vary per request to re-rank the
+    # already-authorized lesson set. Carried so assemble re-ranks with the same terms.
+    keywords: Refs = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -118,6 +122,7 @@ class Context:
     binding_id: str = ""
     available_tokens: int = 0
     citations: tuple[Citation, ...] = ()
+    keywords: Refs = ()
 
 
 @dataclass(frozen=True, slots=True)

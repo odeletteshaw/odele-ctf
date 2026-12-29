@@ -96,6 +96,27 @@ class RecallTest(unittest.TestCase):
         q = replace(self.query, keywords=("unrelated",))
         self.assertEqual(self.view(query=q).recall(req(), q).status, "empty")
 
+    def test_per_turn_keywords_on_same_view(self):
+        # R3-2: purpose/stage/condition_refs are fixed identity; keywords may vary per
+        # request to re-rank the authorized set, on the same bound view.
+        _, one = self.publish("one", "核对修订号")
+        _, two = self.publish("two", "quarterly ledger covers totals")
+        view = self.view()
+        q = replace(self.query, keywords=("ledger",))
+        rec = view.recall(req(), q)
+        self.assertEqual(rec.keywords, ("ledger",))
+        self.assertEqual([x.revision_id for x in rec.entries], [two])
+        ctx = view.assemble(req(), rec, view.access.budget.available)
+        self.assertIn("ledger", ctx.rendered)
+        self.assertNotIn(one, ctx.revision_ids)
+        self.assertEqual(ctx.keywords, ("ledger",))
+        self.assertEqual(view.validate_context(req(), ctx), "send")
+        # Identity changes are still rejected on the same view.
+        with self.assertRaises(PermissionError):
+            view.recall(req(), replace(self.query, purpose="other"))
+        with self.assertRaises(PermissionError):
+            view.recall(req(), replace(self.query, condition_refs=("fake",)))
+
     def test_exact_fact_preference_and_override(self):
         self.publish("field", "v2-field", '{"template":2}', kind="fact")
         self.publish("field", "v3-field", '{"template":3}', kind="fact")

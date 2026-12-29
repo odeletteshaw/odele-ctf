@@ -142,7 +142,7 @@ def _rows(db, a):
         (a.project, a.global_scope, encode(keys), stamp, stamp, stamp))
 
 
-def _load(db, a, visible):
+def _load(db, a, visible, keywords=None):
     actual = dict(a.conditions, stage=a.query.stage, purpose=a.query.purpose)
     allowed = {"fact": a.facts, "preference": a.preferences, "lesson": a.lessons}
     cards, edges, specificity, verified = {}, {}, {}, {}
@@ -204,7 +204,7 @@ def _load(db, a, visible):
                 stack.extend((dep, False) for dep in reversed(edges[current]))
         return tuple(ordered)
 
-    terms = {_normal(t) for t in a.query.keywords if _normal(t)}
+    terms = {_normal(t) for t in (keywords if keywords is not None else a.query.keywords) if _normal(t)}
     optimized = a.strategy in ("p1-text-v2", "p1-text-v3", "p1-text-v4")
     if optimized:
         terms = _distinct_terms(terms)
@@ -280,38 +280,43 @@ class Retrieval:
         if _snapshot(db, self.access) != (self.snapshot, self.checkpoint):
             raise ConflictError("expired snapshot")
 
-    def _read(self, req):
+    def _read(self, req, keywords=None):
         with self.store.read(self.access.project, req) as r:
             db = r.items.db
             self.check_binding(db)
-            return _load(db, self.access, self.visible)
+            return _load(db, self.access, self.visible, keywords)
 
     def recall(self, req: Request, query: Query) -> Recall:
-        if query != self.access.query:
+        # purpose/stage/condition_refs are the bound identity; keywords are per-turn
+        # ranking hints within the already-authorized lesson set, so they may vary.
+        bound = self.access.query
+        if (query.purpose, query.stage, query.condition_refs) != (
+                bound.purpose, bound.stage, bound.condition_refs):
             raise PermissionError("query differs from bound request")
         try:
-            entries = tuple(m.entry for m in self._read(req))
+            entries = tuple(m.entry for m in self._read(req, query.keywords))
             status = "ok" if entries else "empty"
         except PermissionError:
             raise
         except (sqlite3.Error, OSError):
             entries, status = (), "unavailable"
-        return Recall(self.access.attempt, self.snapshot, status, entries, self.binding)
+        return Recall(self.access.attempt, self.snapshot, status, entries, self.binding,
+                      query.keywords)
 
-    def _pack(self, req, available):
+    def _pack(self, req, available, keywords=()):
         budget = self.access.budget
         if type(available) is not int or available > budget.available:
             raise ValueError("invalid memory allowance")
         budget = replace(budget, required_input=budget.required_input + budget.available - available)
-        matches = self._read(req)
+        matches = self._read(req, keywords)
         result = pack(self.access.attempt, self.snapshot, matches, self.access.required,
                       budget, self.count, self.binding,
                       optimize=self.access.strategy in ("p1-text-v2", "p1-text-v3", "p1-text-v4"),
                       compact=self.access.strategy in ("p1-text-v3","p1-text-v4"),
-                      positional=self.access.strategy=="p1-text-v4")
+                      positional=self.access.strategy=="p1-text-v4", keywords=keywords)
         # Tokenization may run for longer than a database snapshot. Check from a
         # fresh transaction so withdrawals committed while packing take precedence.
-        if matches != self._read(req):
+        if matches != self._read(req, keywords):
             raise ConflictError("memory changed while composing context")
         if not self.history.issubset(result.revision_ids):
             raise ConflictError("history requires a fresh authorized context")
@@ -324,13 +329,13 @@ class Retrieval:
         if recall.status == "unavailable":
             raise ConflictError("retry unavailable recall")
         # Never trust a caller-supplied body, list of IDs, cost or rank.
-        return self._pack(req, available_tokens)
+        return self._pack(req, available_tokens, recall.keywords)
 
     def validate_context(self, req: Request, context: Context) -> Literal["pause", "rebuild", "send"]:
         if context.binding_id != self.binding or context.attempt_id != self.access.attempt:
             return "pause"
         try:
-            rebuilt = self._pack(req, context.available_tokens)
+            rebuilt = self._pack(req, context.available_tokens, context.keywords)
             with self.store.read(self.access.project,req) as r:
                 if mode(r.items.db)!="p1":
                     return "pause"

@@ -97,7 +97,7 @@ class Match:
 
 def pack(attempt: str, snapshot: Snapshot, matches: tuple[Match, ...], required: tuple[str, ...],
          budget: Budget, count: Callable[[str], int], binding: str, *, optimize: bool = False,
-         compact: bool = False, positional: bool = False) -> Context:
+         compact: bool = False, positional: bool = False, keywords: tuple[str, ...] = ()) -> Context:
     def cost(text):
         if not text:
             return 0
@@ -225,4 +225,4 @@ def pack(attempt: str, snapshot: Snapshot, matches: tuple[Match, ...], required:
     citations = tuple(Citation(refs[rid], rid, m.entry.source_refs, m.evidence)
                       for rid,m in selected.items() if rid in refs)
     return Context(attempt, snapshot, tuple(selected), tuple(sorted(dependencies)), text, cost(text),
-                   tuple(missing), binding, budget.available, citations)
+                   tuple(missing), binding, budget.available, citations, keywords)

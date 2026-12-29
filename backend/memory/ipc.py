@@ -223,7 +223,8 @@ class MemoryServer:
         view = self._views[msg["attempt"]]
         method = msg["method"]
         if method == "recall" and result["status"] == "ok":
-            if tuple(m.entry for m in view._read(req)) != recall(result).entries:
+            kw = tuple(msg["args"].get("keywords", ()))
+            if tuple(m.entry for m in view._read(req, kw)) != recall(result).entries:
                 raise ConflictError("recall changed")
         elif method == "assemble" or (method in ("validate","revalidate") and result == "send"):
             value = context(result if method == "assemble" else msg["args"])

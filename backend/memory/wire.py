@@ -35,12 +35,14 @@ def context(data):
                    tuple(data["dependency_ids"]), data["rendered"], data["token_cost"],
                    tuple(data["missing_required"]), data["binding_id"], data["available_tokens"],
                    tuple(Citation(c["ref"], c["revision_id"], tuple(c["source_refs"]), c["groups"])
-                         for c in data.get("citations", ())))
+                         for c in data.get("citations", ())),
+                   tuple(data.get("keywords", ())))
 
 
 def recall(data):
     entries = tuple(Entry(**{**e, "source_refs": tuple(e["source_refs"])}) for e in data["entries"])
-    return Recall(data["attempt_id"], Snapshot(**data["snapshot"]), data["status"], entries, data["binding_id"])
+    return Recall(data["attempt_id"], Snapshot(**data["snapshot"]), data["status"], entries,
+                  data["binding_id"], tuple(data.get("keywords", ())))
 
 
 class Channel:

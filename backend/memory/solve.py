@@ -42,12 +42,13 @@ def solve_query(keywords: tuple[str, ...] = ()) -> Query:
 
 
 def derive_keywords(*texts: str | None) -> tuple[str, ...]:
-    """Minimal fixed-keyword derivation for one solve run (R3-2 stopgap).
+    """Derive recall keywords from free text (task text or the trailing conversation).
 
-    The real per-turn query derivation is deferred; the host binds one keyword set for the
-    whole run. ASCII technical tokens keep word boundaries; CJK runs become 2-4 grams so the
-    substring matcher in ``retrieval._hit`` can surface lessons whose bodies are adjacent
-    Chinese phrases. Empty text yields an empty query (recall abstains).
+    Used both for the host's fixed run-level query and the worker's per-turn query (R3-2):
+    the bound query's purpose/stage stay fixed, only the ranking keywords vary per request.
+    ASCII technical tokens keep word boundaries; CJK runs become 2-grams so the substring
+    matcher in ``retrieval._hit`` can surface lessons whose bodies are adjacent Chinese
+    phrases. Empty text yields an empty query (recall abstains).
 
     Slug separators are split off (``sqli_login`` -> ``sqli``, ``login``) and a small stop
     list drops words that carry no technique signal (``flag``, ``the``, ``admin``, …) — they
@@ -60,7 +61,9 @@ def derive_keywords(*texts: str | None) -> tuple[str, ...]:
         return ()
     terms: list[str] = [m for m in re.findall(r"[A-Za-z][A-Za-z0-9]{1,}", text) if len(m) >= 2]
     for run in re.findall(r"[\u4e00-\u9fff]{2,}", text):
-        terms.extend(run[i:i + n] for n in (2, 3, 4) for i in range(len(run) - n + 1))
+        # 2-grams only: substring matching already covers longer terms (栈溢→栈溢出,
+        # 反序/序列→反序列化) with far less noise than 3/4-grams.
+        terms.extend(run[i:i + 2] for i in range(len(run) - 1))
     seen: set[str] = set()
     out: list[str] = []
     for t in terms:
@@ -87,6 +90,18 @@ _STOPWORDS = frozenset({
     "token", "key", "secret", "data", "target", "challenge", "description", "none", "given",
     "public", "private", "accepts", "fetches", "opens", "issues", "stores", "signed",
     "network", "diagnostics", "pings", "corporate", "previewer", "link", "contact",
+    # Generic English reasoning verbs that carry no technique signal.
+    "ll", "start", "stop", "explore", "exploring", "try", "trying", "need", "want", "check",
+    "first", "look", "looking", "use", "using", "find", "found", "make", "take", "run",
+    "call", "let", "tell", "know", "see", "seems", "looks", "tried", "worked",
+    # Common Chinese function words / connectives (the CJK n-gram derivation surfaces these
+    # as weak noise; they never signal a technique).
+    "这个", "那个", "我们", "你们", "他们", "这里", "那里", "可以", "可能", "应该", "需要",
+    "进行", "一个", "一些", "然后", "所以", "因为", "但是", "如果", "就是", "没有", "已经",
+    "什么", "怎么", "为什么", "如何", "这样", "那样", "现在", "之前", "之后", "还有", "或者",
+    "以及", "不是", "不要", "不能", "不会", "不过", "因此", "由于", "而且", "并且", "关于",
+    "对于", "通过", "根据", "按照", "作为", "其中", "以及", "直接", "发现", "看到", "返回",
+    "出现", "得到", "拿到", "找到", "尝试", "测试", "结果", "情况", "问题", "方法", "方式",
 })
 
 
@@ -175,11 +190,12 @@ class SolveMemory:
     """Worker-side adapter bridging ``agent.loop.Memory``'s seam to a P1 ``NodeClient``.
 
     The worker runs this over a live socketpair to the host's MemoryServer; ``agent.loop``
-    only sees a duck-typed object, so the agent never imports backend. The query is fixed
-    (``QUERY``) for the whole run — the "整轮一步" baseline; per-turn recall is a later
-    increment. ``record`` auto-observes sanitized tool usage (name + length) as provenance
-    anchors; ``observe``/``propose`` let the harvest step record findings and propose
-    reusable lessons citing them.
+    only sees a duck-typed object, so the agent never imports backend. ``inject`` derives a
+    per-turn keyword set from the trailing conversation and recalls with it (R3-2): the
+    bound query's purpose/stage/condition_refs stay fixed, only the ranking keywords vary.
+    ``record`` auto-observes sanitized tool usage (name + length) as provenance anchors;
+    ``observe``/``propose`` let the harvest step record findings and propose reusable
+    lessons citing them.
 
     A broken channel must never kill the solve: the loop's inject/record calls are already
     wrapped in try/except, so raising here degrades to "no memory".
@@ -194,8 +210,30 @@ class SolveMemory:
         self.observations: list[str] = []
         self.proposals: list[str] = []
 
+    def _derive(self, messages) -> tuple[str, ...]:
+        """Per-turn keyword derivation from the trailing conversation (R3-2).
+
+        Terse task descriptions rarely name the technique, but the model's own reasoning
+        does ("这是个登录页，可能有注入"). Derive from assistant text only: the injected
+        memory block and the task are ``role="user"`` and would otherwise feed back into the
+        next turn's query (observed: the block's JSON keys and revision UUIDs became noise),
+        and raw tool output is HTML noise. The host's run-level keywords are merged in so a
+        terse turn never drops the task-relevant baseline; ranking by hit count sorts it.
+        """
+        texts = []
+        for m in messages[-8:]:
+            if m.get("role") != "assistant":
+                continue
+            content = m.get("content")
+            if isinstance(content, str) and content.strip():
+                texts.append(content)
+        derived = derive_keywords(*texts)[:32]
+        return tuple(dict.fromkeys((*derived, *self._query.keywords)))
+
     def inject(self, messages, schemas):
-        hits = self._node.recall(read(), self._query)
+        keywords = self._derive(messages)
+        query = Query(self._query.purpose, self._query.stage, self._query.condition_refs, keywords)
+        hits = self._node.recall(read(), query)
         ctx = self._node.assemble(read(), hits, self._budget)
         status = self._node.validate_context(read(), ctx)
         self.trace.append((hits.status, status, len(ctx.rendered or "")))
