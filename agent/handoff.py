@@ -49,9 +49,11 @@ _SOURCES: dict[str, dict[str, tuple[str, ...]]] = {
         "assumptions": ("assumptions", "hypotheses", "exclusions"),
     },
     "triager": {
-        "challenge": ("challenge", "primary", "summary"),
-        "question": ("question", "missing"),
-        "assumptions": ("assumptions", "candidates"),
+        "challenge": ("primary",),
+        "question": ("missing",),
+        "assumptions": ("candidates",),
+        "confirmed": ("notes",),
+        "done": ("difficulty",),
     },
     "reviewer": {
         "acceptance": ("acceptance", "reasons", "needs"),

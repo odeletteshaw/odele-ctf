@@ -170,6 +170,16 @@ class TeamOutcome:
     flags: list[str] = field(default_factory=list)
 
 
+@dataclass
+class TriagCard:
+    """A04 题目研判产出的类型化「题目卡」（规划前必跑）。"""
+    primary: str = ""
+    candidates: list[str] = field(default_factory=list)
+    difficulty: str = ""
+    missing: str = ""
+    notes: str = ""
+
+
 def _json_objects(text: str) -> list[str]:
     objects: list[str] = []
     depth = 0
@@ -226,9 +236,10 @@ def _clean_nodes(raw_nodes: list[dict], workers: list[dict],
         role_id = str(raw.get("role") or "")
         if role_id not in by_id:
             continue
-        if by_id[role_id].get("kind") in ("reporter", "harvest", "ctf2"):
+        if by_id[role_id].get("kind") in ("reporter", "harvest", "ctf2", "triager"):
             continue  # scheduled by the system after the solve (report/harvest),
-                      # or handled deterministically (ctf2 fetch/submit) — never DAG nodes
+                      # handled deterministically (ctf2 fetch/submit), or a mandatory
+                      # pre-plan gate (triager A04) — never DAG nodes
         nodes.append({
             "id": node_id,
             "role": role_id,
@@ -423,6 +434,58 @@ def _parse_json(text: str) -> dict[str, Any]:
         except (json.JSONDecodeError, TypeError):
             pass
     return {"raw": text}
+
+
+TRIAGER_SYSTEM = """你是 CTF 团队的题目研判员（A04）。规划前必跑：只读题面，不碰目标、不跑任何工具，研判出类型化「题目卡」。
+
+规则：
+- 只基于题面与拿题信息判断，不臆造题面没有的细节；没有依据就写「未知」。
+- 你的最终回复必须是**一个合法的 JSON 对象**，不要输出 JSON 之外的文字。结构如下：
+```json
+{"primary": "最可能的题型/方向", "candidates": ["其它可能的题型/方向"],
+ "difficulty": "难度初评（低/中/高）", "missing": "还缺什么关键信息（无则写「无」）",
+ "notes": "研判备注（题型特征/可疑点/建议优先验证的攻击面）"}
+```
+candidates 只列真正可能的其它方向，没有就写空数组；不要输出 flag。
+"""
+
+
+def _card_text(card: "TriagCard") -> str:
+    return "\n".join([
+        f"主方向：{card.primary or '-'}",
+        f"候选方向：{', '.join(card.candidates) if card.candidates else '-'}",
+        f"难度初评：{card.difficulty or '-'}",
+        f"缺什么：{card.missing or '-'}",
+        f"研判备注：{card.notes or '-'}",
+    ])
+
+
+def _run_triage(*, user: str, challenge_info: str, category: str, model, on_event) -> "TriagCard":
+    """A04 题目研判：单次 complete() 产出 JSON 题目卡，解析失败兜底 primary=category。"""
+    user_prompt = (
+        f"方向：{category}\n"
+        f"用户的命令 / 题目：\n{user}\n\n"
+        f"平台拿到的题目信息：\n{challenge_info or '(无，或未走平台打题)'}"
+    )
+    text = complete(TRIAGER_SYSTEM, user_prompt, model=model)
+    if text and on_event:
+        on_event({"type": "agent", "role": "triager", "name": "题目研判员", "text": text})
+    data = _parse_json(text) if text else {}
+    card = TriagCard()
+    if isinstance(data, dict):
+        if str(data.get("primary") or "").strip():
+            card.primary = str(data["primary"]).strip()
+        candidates = data.get("candidates")
+        if isinstance(candidates, list):
+            card.candidates = [str(c).strip() for c in candidates if str(c).strip()]
+        elif isinstance(candidates, str) and candidates.strip():
+            card.candidates = [c.strip() for c in re.split(r"[、,;]", candidates) if c.strip()]
+        card.difficulty = str(data.get("difficulty") or "").strip()
+        card.missing = str(data.get("missing") or "").strip()
+        card.notes = str(data.get("notes") or "").strip()
+    if not card.primary:
+        card.primary = category
+    return card
 
 
 def _run_node(
@@ -1420,6 +1483,23 @@ def run_team(
     session_tool = getattr(workflow, "SESSION_TOOL", None)
     stateful = session_tool in available
 
+    # ---- A04 题目研判：规划前必跑（系统调度，非 DAG 节点）------------------
+    triager = next((w for w in workers if w.get("kind") == "triager"), None)
+    triage_text = ""
+    if triager is not None:
+        role_event(triager, "triage", "start", "研判题面，产出题目卡")
+        card = _run_triage(
+            user=user, challenge_info=challenge_info, category=category, model=model,
+            on_event=scoped(triager, "triage"),
+        )
+        role_event(triager, "triage", "end", _summary_text(card.primary))
+        triage_text = _card_text(card)
+        raw_emit({"type": "message", "from": triager.get("name") or triager.get("id"),
+                  "to": "团队", "kind": "triage", "node": "triage", "text": triage_text})
+    else:
+        raw_emit({"type": "message", "from": "系统", "to": "团队", "kind": "stage",
+                  "node": "triage", "text": "未配置题目研判员（A04），跳过题目研判。"})
+
     from langgraph.graph import END, START, StateGraph
 
     # ---- lead 初始计划 -----------------------------------------------------
@@ -1437,7 +1517,8 @@ def run_team(
         f"可用角色（扁平）：\n{roster or '(无)'}\n\n"
         f"用户的命令 / 题目：\n{user}\n\n"
         f"CTF2 平台拿到的题目信息：\n{challenge_info or '(无，或未走平台打题)'}\n\n"
-        f"请据此给出 DAG 计划。"
+        + (f"## A04 题目卡\n{triage_text}\n\n" if triage_text else "")
+        + f"请据此给出 DAG 计划。"
     )
     role_event(lead, "plan", "start", "接收用户命令，制定 DAG")
     plan_text = complete(
