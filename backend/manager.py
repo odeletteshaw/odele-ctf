@@ -361,6 +361,14 @@ class Session:
                 "ts": event.get("ts"),
             })
             del messages[:-200]
+        elif kind == "review":
+            # A14 独立审核结论（通过/退回/待确认 + 逐项原因），供单题工作台渲染。
+            self.state["review"] = {
+                "verdict": event.get("verdict"),
+                "reasons": list(event.get("reasons") or []),
+                "needs": event.get("needs") or "",
+                "flags": list(event.get("flags") or []),
+            }
         elif kind == "mention":
             mentions = self.state.setdefault("mentions", [])
             node = event.get("node")

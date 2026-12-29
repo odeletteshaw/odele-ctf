@@ -141,6 +141,8 @@ def session_detail_to_dict(s: Session) -> dict:
         "approvals": st.get("approvals", []),
         "messages": st.get("messages", []),
         "mentions": st.get("mentions", []),
+        "review": st.get("review"),
+        "pending_adoption": st.get("pending_adoption"),
         "error": st.get("error"),
     })
     return d
