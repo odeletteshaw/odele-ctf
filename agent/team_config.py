@@ -64,12 +64,28 @@ DEFAULT_TEAM = [
      "skills": [],
      "description": "CTF2 平台操作角色：whoami 查身份/配额、next_challenges 拿题、"
                     "start_environment 开环境、submit_flag 提交 flag，只用 MCP 工具不碰解题"},
+    {"id": "triager", "role": "worker", "kind": "triager", "name": "题目研判员", "directions": [],
+     "center": "信息研究", "a_code": "A04", "skills": [],
+     "description": "规划前必跑：研判题面产出类型化「题目卡」，标注题型方向、难度初评与不确定度"},
+    {"id": "researcher", "role": "worker", "kind": "researcher", "name": "资料研究员",
+     "directions": [], "center": "信息研究", "a_code": "A05", "skills": [],
+     "description": "用 search_role_skill/search_knowledge 查本地资料，交付带出处摘要；缺资料登记知识缺口"},
+    {"id": "osint", "role": "worker", "kind": "osint", "name": "OSINT 分析员", "directions": [],
+     "center": "信息研究", "a_code": "A06", "skills": [],
+     "description": "图文/地图/时间线核验；低优先，仅在会诊/主辅模式按需派"},
+    {"id": "programmer", "role": "worker", "kind": "programmer", "name": "通用编程员",
+     "directions": [], "center": "技术保障", "a_code": "A12", "skills": [],
+     "description": "主辅协作助手：数据处理/格式转换/统计/结果表达；不得审核自己产出"},
+    {"id": "reviewer", "role": "worker", "kind": "reviewer", "name": "独立审核员", "directions": [],
+     "center": "质量与知识", "a_code": "A14", "skills": [],
+     "description": "提交/采用前必跑闸门，产出「审核单」"},
 ]
 
 LEAD_ROLE = "lead"
 WORKER_ROLE = "worker"
 VALID_ROLES = {LEAD_ROLE, WORKER_ROLE}
-VALID_KINDS = {"lead", "recon", "expert", "explorer", "reporter", "custom", "worker", "harvest", "ctf2"}
+VALID_KINDS = {"lead", "recon", "expert", "explorer", "reporter", "custom", "worker", "harvest", "ctf2",
+               "triager", "researcher", "osint", "programmer", "reviewer"}
 
 OLD_PACK_MAP = {
     "lead": "lead-method",
@@ -161,6 +177,8 @@ def normalize_team(members: list) -> list[dict]:
             "description": str(m.get("description") or "")[:500],
             "skills": skills,
             "mcp": m.get("mcp") if isinstance(m.get("mcp"), list) else [],
+            "center": str(m.get("center") or ""),
+            "a_code": str(m.get("a_code") or ""),
         })
     return cleaned
 
