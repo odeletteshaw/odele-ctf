@@ -1,5 +1,4 @@
 """Local single-owner console. The host selects the database and project."""
-from contextlib import closing, contextmanager
 import sqlite3
 from typing import Literal
 from uuid import uuid4
@@ -101,16 +100,6 @@ class ConsoleRoute(APIRoute):
             except TimeoutError as exc:
                 raise HTTPException(504, "操作超时，请使用原操作 ID 重试") from exc
         return invoke
-
-
-@contextmanager
-def legacy(path, write=False):
-    with closing(sqlite3.connect(path.resolve().as_uri()+"?mode=rw", uri=True)) as db, db:
-        db.row_factory = sqlite3.Row
-        db.execute("BEGIN IMMEDIATE" if write else "BEGIN")
-        if mode(db) != "legacy":
-            raise HTTPException(409, "数据库状态已变化，请重启后端")
-        yield db
 
 
 def memory_router(manager):
@@ -216,11 +205,6 @@ def memory_router(manager):
     def lessons():
         if current == "recovery":
             return {"lessons": []}
-        if current == "legacy":
-            with legacy(manager.path) as db:
-                rows = db.execute("""SELECT id,category,signal,action,pitfall,success,count,last_seen,
-                    created_at FROM lessons ORDER BY last_seen DESC""")
-                return {"lessons": [dict(row, success=bool(row["success"])) for row in rows]}
         with mm().store.read(project, read()) as r:
             return {"lessons": console.compatible(r.items.db, project)}
 
@@ -228,9 +212,6 @@ def memory_router(manager):
     def delete_lesson(lesson_id: int = Path(ge=-(2**63), le=2**63-1)):
         if current == "recovery":
             raise HTTPException(503, "恢复期间请通过管理页删除")
-        if current == "legacy":
-            with legacy(manager.path, True) as db:
-                return {"ok": db.execute("DELETE FROM lessons WHERE id=?", (lesson_id,)).rowcount == 1}
         with mm().store.read(project, read()) as r:
             db = r.items.db
             if db.execute("""SELECT count(*) FROM legacy_map WHERE source_table='lessons'
