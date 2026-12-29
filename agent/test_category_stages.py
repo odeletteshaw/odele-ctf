@@ -27,7 +27,11 @@ class CategoryStages(unittest.TestCase):
                           needs_approval=status == "denied")]
             if duplicate and first:
                 nodes.append(dict(id="old", role=e, depends_on=["n1"]))
-            return json.dumps({"nodes": nodes})
+            payload = {"nodes": nodes}
+            if duplicate and first:
+                # 单一主责：两个 expert 节点的计划必须显式声明协作模式（parallel）。
+                payload["mode"] = "parallel"
+            return json.dumps(payload)
 
         def node(*args, **kwargs):
             calls.append(kwargs["node"]["id"])
