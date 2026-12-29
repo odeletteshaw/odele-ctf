@@ -5,7 +5,6 @@ import {
 } from '@mui/material'
 import { memoryApi as api, memoryStatus } from '../api.js'
 import MemoryFeedback from './MemoryFeedback.jsx'
-import LegacyMemoryPage from './LegacyMemoryPage.jsx'
 
 const kinds = { lesson: '经验', fact: '事实', preference: '偏好', episode: '事件' }
 const states = { unverifiable: '来源核验失败', active: '生效', suspended: '暂停', revoked: '已撤销', retired: '已退役', superseded: '已替代' }
@@ -278,8 +277,7 @@ export default function MemoryPage() {
   if (!status) return error
     ? <Alert severity="error" action={<Button onClick={() => { setError(''); reload() }}>重试</Button>}>记忆服务加载失败 · {error}</Alert>
     : <LinearProgress />
-  if (status.mode === 'legacy') return <LegacyMemoryPage initial={status.lessons} />
-  if (status?.mode === 'off') return <Alert severity="warning">记忆管理已关闭，请核对数据库迁移版本和启动模式。</Alert>
+  if (status?.mode === 'legacy' || status?.mode === 'off') return <Alert severity="warning">记忆管理未启用 P1，请核对数据库迁移版本和启动模式。</Alert>
   return <Stack spacing={2}>
     {status?.mode === 'recovery' && <Alert severity="warning">恢复模式已暂停记忆召回和自动提炼。仍可审核、撤销及清理记忆。</Alert>}
     {error && <Alert severity="error" onClose={() => setError('')}>{error}</Alert>}
