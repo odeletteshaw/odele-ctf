@@ -58,11 +58,6 @@ def fresh_state() -> dict[str, Any]:
     }
 
 
-def _memory_row(row: tuple) -> dict[str, Any]:
-    return {"id": row[0], "category": row[1], "title": row[2], "content": row[3],
-            "source": row[4], "created_at": row[5]}
-
-
 class Session:
     _ids = itertools.count(1)
 
@@ -1041,31 +1036,11 @@ class Manager:
         self._db.execute("DELETE FROM failed_challenges")
         self._db.commit()
 
-    def add_memory(self, category: str, title: str, content: str,
-                   source: str = "solve") -> None:
-        """Append a retrievable memory (a solved challenge's writeup, a failure note, ...)."""
-        if self.memory_mode != "legacy":
-            raise RuntimeError("legacy archive disabled")
-        self._db.execute(
-            "INSERT INTO memories (category, title, content, source, created_at) "
-            "VALUES (?,?,?,?,?)",
-            (category, title, content, source, time.time()),
-        )
-        self._db.commit()
-
     def _remember(self, session: "Session") -> None:
-        """Record a solved challenge's writeup into the memory pool for future reuse, and
-        drop its stale failed-blacklist entry (it's no longer something to skip)."""
+        """Drop a solved challenge's stale failed-blacklist entry (it's no longer
+        something to skip). Legacy writeup recording has been retired."""
         if session.state.get("status") != "solved":
             return
-        writeup = (session.state.get("writeup") or "").strip()
-        title = (session.title or "").strip()
-        if self.memory_mode == "legacy" and (writeup or title):
-            content = f"题目: {title}\n方向: {session.category}\n\n{writeup}".strip()
-            try:
-                self.add_memory(session.category, title, content, "solve")
-            except Exception as e:
-                print(f"[memory] {e}")
         cid = session.state.get("challenge_id") or (session.spec or {}).get("challenge_id")
         if cid:
             self.remove_failed(cid)
@@ -1073,29 +1048,7 @@ class Manager:
     def memory_count(self) -> int:
         if self.memory_mode == "p1":
             return active_count(self._db, self.memory_project)
-        return self._db.execute("SELECT count(*) FROM memories").fetchone()[0] if self.memory_mode == "legacy" else 0
-
-    def list_memories(self, limit: int = 200) -> list[dict[str, Any]]:
-        if self.memory_mode != "legacy":
-            return []
-        rows = self._db.execute(
-            "SELECT id, category, title, content, source, created_at "
-            "FROM memories ORDER BY id DESC LIMIT ?", (limit,)
-        ).fetchall()
-        return [_memory_row(r) for r in rows]
-
-    def search_memories(self, query: str, limit: int = 5) -> list[dict[str, Any]]:
-        if self.memory_mode != "legacy":
-            return []
-        q = query.lower().strip()
-        if not q:
-            return []
-        rows = self._db.execute(
-            "SELECT id, category, title, content, source, created_at "
-            "FROM memories WHERE lower(title || ' ' || content) LIKE ? "
-            "ORDER BY id DESC LIMIT ?", (f"%{q}%", limit)
-        ).fetchall()
-        return [_memory_row(r) for r in rows]
+        return 0
 
     def drain_all(self) -> None:
         with self._persistence:
