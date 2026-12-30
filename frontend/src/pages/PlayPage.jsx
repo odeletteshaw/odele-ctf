@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Box, Paper, Typography, TextField, Button, Stack, Chip, List, ListItemButton,
   Tabs, Tab, Tooltip, IconButton, MenuItem, Checkbox, FormControlLabel,
@@ -64,9 +64,12 @@ export default function PlayPage() {
   }, [])
 
   // token 占用/配额状态（whoami 较慢，低频拉取；busy 变化时在 start/stop 后立即补一次）
-  const refreshTokens = useCallback(async () => {
+  const quotaRequest = useRef(0)
+  const refreshTokens = useCallback(async (force = false) => {
+    const request = ++quotaRequest.current
     try {
-      const [r, dt] = await Promise.all([getTokenStatuses(), getDirectionTokens()])
+      const [r, dt] = await Promise.all([getTokenStatuses(force), getDirectionTokens()])
+      if (request !== quotaRequest.current) return
       setTokenStatuses(r.tokens || [])
       setDirTokens(dt.direction_tokens || {})
     } catch { /* transient */ }
@@ -116,6 +119,22 @@ export default function PlayPage() {
     }
   }, [visible, selectedId])
 
+  const deletable = visible.filter((s) => !s.manual && s.category === dir &&
+    ['failed', 'error', 'cancelled'].includes(s.status) && !s.is_running)
+  const deleteVisible = async () => {
+    const ids = deletable.map((s) => s.id)
+    if (!ids.length || !window.confirm(
+      `永久删除当前列表中 ${ids.length} 条${DIR_LABELS[dir] || dir}方向的失败、出错或已停止任务？此操作无法撤销。`
+    )) return
+    try {
+      await batchDelete(dir, ids)
+    } catch (e) {
+      alert('删除失败，请刷新后重新选择。' + e.message)
+    } finally {
+      await refresh()
+    }
+  }
+
   const act = (fn) => (e) => { e.stopPropagation(); fn() }
 
   // 打题：打选中方向，用选中的 token（不可用的 token 已在 UI 禁用）；方向绑定了固定 token 则用它
@@ -145,7 +164,7 @@ export default function PlayPage() {
   const doReleaseEnvs = async () => {
     try {
       const r = await releaseAllEnvs()
-      await refreshTokens()
+      await refreshTokens(true)
       alert(`已请求释放 ${r.released ?? 0} 个环境，token 状态已刷新`)
     } catch (e) { alert('释放失败: ' + e.message) }
   }
@@ -252,7 +271,7 @@ export default function PlayPage() {
                   <MenuItem value="困难">困难</MenuItem>
                 </TextField>
                 <Tooltip title="重新检查 token 状态（whoami 配额）">
-                  <IconButton size="small" onClick={() => refreshTokens()}>
+                  <IconButton size="small" onClick={() => refreshTokens(true)}>
                     <RefreshIcon fontSize="small" />
                   </IconButton>
                 </Tooltip>
@@ -273,10 +292,11 @@ export default function PlayPage() {
                   onChange={(e) => setMaxn(parseInt(e.target.value, 10) || 1)} sx={{ width: 76 }}>
                   {[1, 5, 10, 50].map((n) => <MenuItem key={n} value={n}>{n}</MenuItem>)}
                 </TextField>
-                <Tooltip title="批量删除失败任务">
-                  <IconButton color="error" size="small" onClick={() => batchDelete().then(refresh)}>
+                <Tooltip title={`删除当前列表中失败、出错或已停止的任务（${deletable.length}）`}>
+                  <span><IconButton color="error" size="small" disabled={!deletable.length}
+                    aria-label="删除当前列表中的失败任务" onClick={deleteVisible}>
                     <DeleteSweepIcon />
-                  </IconButton>
+                  </IconButton></span>
                 </Tooltip>
               </Stack>
             </Stack>

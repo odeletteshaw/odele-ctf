@@ -20,7 +20,7 @@ from pathlib import Path
 
 from fastapi import FastAPI, File, Form, UploadFile, WebSocket, WebSocketDisconnect
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, StrictInt
 
 from backend.controller import Controller
 from backend.memory.api import memory_router
@@ -294,9 +294,14 @@ def retry_session(session_id: int, body: dict | None = None):
     return {"ok": True}
 
 
+class BatchDelete(BaseModel):
+    category: str = Field(min_length=1)
+    ids: list[StrictInt] = Field(min_length=1)
+
+
 @app.post("/api/sessions/batch_delete")
-def batch_delete():
-    n = controller.batch_delete()
+def batch_delete(body: BatchDelete):
+    n = controller.batch_delete(body.category, body.ids)
     return {"deleted": n}
 
 
@@ -326,8 +331,8 @@ def list_tokens():
 
 
 @app.get("/api/tokens/status")
-def tokens_status():
-    return {"tokens": controller.token_statuses()}
+def tokens_status(refresh: bool = False):
+    return {"tokens": controller.token_statuses(refresh=refresh)}
 
 
 @app.get("/api/direction_tokens")
@@ -387,6 +392,7 @@ def add_token(body: dict):
     if len(settings.tokens()) >= 16:
         return JSONResponse({"error": "最多配置 16 个 token"}, status_code=400)
     settings.add_token(token)
+    controller.invalidate_quotas()
     controller.notify_changed()
     return {"tokens": settings.token_hints()}
 
@@ -394,6 +400,7 @@ def add_token(body: dict):
 @app.delete("/api/tokens/{index}")
 def delete_token(index: int):
     settings.remove_token(index)
+    controller.invalidate_quotas()
     controller.notify_changed()
     return {"tokens": settings.token_hints()}
 

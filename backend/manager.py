@@ -7,7 +7,7 @@ loaded at startup; transcripts are loaded lazily on selection and saved incremen
 so a long history no longer forces an 8 MB JSON file to be read and rewritten on every
 change."""
 
-from copy import copy
+from copy import copy, deepcopy
 import itertools
 from contextlib import ExitStack
 from backend.memory.host import exclusive
@@ -79,6 +79,8 @@ class Session:
         self.created_at: float | None = time.time()
         self.updated_at: float | None = self.created_at
         self.transcript: list[dict[str, Any]] = []
+        self._saved_metadata = None
+        self._saved_events = -1
         self._loaded = True  # transcript is fully in memory (False for restored sessions)
         self._stale_env = False  # set when restored mid-run: may hold an un-cleaned container
         self.task_answers: dict[str,str] = {}  # delivery only, never restored or used as history
@@ -96,6 +98,7 @@ class Session:
             self.transcript.append({"type": "note", "text": note})
 
     def _init_channels(self):
+        self.target_gone = False
         # The memory task Worker uses its own pipe. These queues stay in the host.
         channel = queue.SimpleQueue if self.spec.get("kind")=="memory-task" else _CTX.Queue
         self.events = channel()
@@ -110,6 +113,13 @@ class Session:
         from backend.settings import settings
 
         return TokenPool(settings.tokens()).for_worker(spec)
+
+    def worker_alive(self) -> bool:
+        return self._proc is not None and self._proc.is_alive() is True
+
+    def require_restartable(self) -> None:
+        if self.worker_alive() or not self.state["done"]:
+            raise ConflictError("previous attempt still active")
 
     def start(self, *, credentials: dict | None = None) -> None:
         if self.category=="preference-review" or self.spec.get("kind")=="memory-task":
@@ -170,6 +180,9 @@ class Session:
         try:
             self._proc.start()
         except BaseException:
+            if self._proc.pid is None:
+                self._proc = None
+                self.state.update(status="error", done=True, error="Worker 启动失败")
             if self._memory_server is not None:
                 self._memory_server.close()
                 self._memory_server = self._memory_grants = None
@@ -188,6 +201,12 @@ class Session:
             self._proc.join(timeout=3)
             if self._proc.is_alive():
                 self._proc.kill()
+                self._proc.join(timeout=3)
+                if self.worker_alive():
+                    raise ConflictError("worker did not stop")
+        self.target_gone = False
+        if self.state.get("error") == "TARGET_NOT_FOUND":
+            self.state["error"] = None
         self.state["status"] = "cancelled"
         self.state["done"] = True
 
@@ -241,6 +260,7 @@ class Session:
         self._memory_version = None
         self.started_at = None
         self.transcript = []
+        self._saved_events = -1
         self._loaded = True
         self.task_answers = {}
         self.state = fresh_state()
@@ -263,10 +283,16 @@ class Session:
             self._approvals.put((str(node_id), bool(approved)))
 
     def is_running(self) -> bool:
-        return self.state["status"] == "running" and not self.state["done"]
+        return not self.state["done"] and (
+            self.state["status"] == "running" or self.worker_alive()
+        )
 
     def drain(self) -> list[dict[str, Any]]:
         """Pull all pending events from the subprocess; update state and transcript."""
+        # A forcibly stopped producer can leave a partially written queue.
+        # A new attempt owns new queues, so never consume the old one again.
+        if self.state["done"] or self.events is None:
+            return []
         new: list[dict[str, Any]] = []
         while True:
             try:
@@ -277,7 +303,9 @@ class Session:
                 continue
             if event.get("type") == "__done__":
                 self.state["done"] = True
-                continue
+                if self.state["status"] == "running":
+                    self.state.update(status="error", error="进程结束但未报告最终状态")
+                break
             try:
                 self._apply(event)
             except Exception:
@@ -306,6 +334,9 @@ class Session:
             if path and path not in self.state["paths"]:
                 self.state["paths"].append(str(path))
         elif kind == "status":
+            if event.get("error") == "TARGET_NOT_FOUND":
+                # A later failure message may replace the display text.
+                self.target_gone = True
             self.state["status"] = event.get("status", self.state["status"])
             if event.get("verification"):
                 self.state["verification"] = event["verification"]
@@ -395,6 +426,9 @@ class Session:
                         break
             del approvals[:-40]
 
+    def persistence_metadata(self):
+        return self.category, self.title, self.folder, db.session_spec(self.spec), self.state
+
     @classmethod
     def from_row(cls, row: tuple) -> "Session":
         """Rebuild a session from a metadata row (no transcript)."""
@@ -402,6 +436,7 @@ class Session:
         s.id, s.category, s.title, s.folder, _status, _flag, spec, state, created_at, updated_at = row
         s.spec = db.session_spec(json.loads(spec)) if spec else {}
         s.title = s.title or "session"
+        s.target_gone = False
         s.events = None
         s._guidance = None
         s._approvals = None
@@ -438,6 +473,8 @@ class Session:
             s.state["status"] = "cancelled"
             s.state["done"] = True
             s._stale_env = True  # 上次运行遗留：可能有未清理的容器环境
+        s._saved_events = 0
+        s._saved_metadata = None if s._stale_env else deepcopy(s.persistence_metadata())
         return s
 
 
@@ -497,6 +534,7 @@ class Manager:
 
     def _load(self) -> None:
         self.folders = [r[0] for r in self._db.execute("SELECT name FROM folders")]
+        self._saved_folders = set(self.folders)
         rows = self._db.execute(
             "SELECT id, category, title, folder, status, flag, spec, state, created_at, updated_at "
             "FROM sessions ORDER BY id"
@@ -517,6 +555,8 @@ class Manager:
                     status = self._task_status(session,rid)
                 if row[4]!=status or session.state["status"]!=status or not session.state["done"]:
                     session.state.update(status=status,done=True)
+                    # The indexed status alone may be stale even if JSON matches.
+                    session._saved_metadata = None
                     repaired = True
             self.sessions.append(session)
         if self.sessions:
@@ -534,23 +574,44 @@ class Manager:
 
     def load_transcript(self, session: Session) -> list[dict[str, Any]]:
         """Load a restored session's transcript from the DB on first selection."""
-        if session._loaded:
+        with self._persistence:
+            if session._loaded:
+                return session.transcript
+            row = self._db.execute(
+                "SELECT transcript FROM sessions WHERE id=?", (session.id,)
+            ).fetchone()
+            if row and row[0]:
+                session.transcript = json.loads(row[0])
+            session._saved_events = len(session.transcript)
+            session._loaded = True
             return session.transcript
-        row = self._db.execute(
-            "SELECT transcript FROM sessions WHERE id=?", (session.id,)
-        ).fetchone()
-        if row and row[0]:
-            session.transcript = json.loads(row[0])
-        session._loaded = True
-        return session.transcript
 
     def save(self) -> None:
-        with self._persistence, self._db:
-            self._save()
+        with self._persistence:
+            folders = set(self.folders)
+            with self._db:
+                changes = self._save()
+                for name in folders - self._saved_folders:
+                    self._db.execute("INSERT OR IGNORE INTO folders(name) VALUES (?)", (name,))
+                for name in self._saved_folders - folders:
+                    self._db.execute("DELETE FROM folders WHERE name=?", (name,))
+            # Publish snapshots only after COMMIT. Failed writes remain retryable.
+            self._saved_folders = folders
+            for session, metadata, count, stamp in changes:
+                session._saved_metadata = metadata
+                session._saved_events = count
+                session.updated_at = stamp
 
-    def _save(self) -> None:
-        """Persist sessions and folders incrementally (upsert, no full-file rewrite)."""
+    def _save(self):
+        changes = []
         for s in self.sessions:
+            metadata = s.persistence_metadata()
+            # Within an attempt the event log is append-only. reset() invalidates
+            # the cursor even if the next attempt has exactly as many events.
+            count = len(s.transcript)
+            history_changed = s._loaded and count != s._saved_events
+            if not history_changed and metadata == s._saved_metadata:
+                continue
             run_id = s.state.get("session_run")
             if (run_id and self.memory_mode=="p1" and s.state.get("done")
                     and self._db.execute("SELECT 1 FROM runs WHERE run_id=? AND status='running'",
@@ -561,40 +622,29 @@ class Manager:
                     lifecycle.close(self._db,self.memory_project,s.id,run_id,s.state)
                 finally:
                     self._db.row_factory = prev
-            if s._loaded:
-                # save() is only reached on real changes (drain throttle / finalize /
-                # explicit actions), so "now" is the session's last update time.
-                s.updated_at = time.time()
+            snapshot = deepcopy(metadata)
+            category, title, folder, spec, state = snapshot
+            stamp = time.time() if s._saved_metadata is not None or s._loaded else s.updated_at
+            values = (category, title, folder, state.get("status"), state.get("flag"),
+                      json.dumps(spec, ensure_ascii=False), json.dumps(state, ensure_ascii=False))
+            if history_changed:
                 self._db.execute(
                     "INSERT INTO sessions "
-                    "(id, category, title, folder, status, flag, spec, state, transcript, "
-                    " created_at, updated_at) "
+                    "(id,category,title,folder,status,flag,spec,state,transcript,created_at,updated_at) "
                     "VALUES (?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET "
                     "category=excluded.category,title=excluded.title,folder=excluded.folder,"
                     "status=excluded.status,flag=excluded.flag,spec=excluded.spec,state=excluded.state,"
                     "transcript=excluded.transcript,updated_at=excluded.updated_at",
-                    (s.id, s.category, s.title, s.folder,
-                     s.state.get("status"), s.state.get("flag"),
-                     json.dumps(db.session_spec(s.spec), ensure_ascii=False),
-                     json.dumps(s.state, ensure_ascii=False),
-                     json.dumps(s.transcript, ensure_ascii=False),
-                     s.created_at, s.updated_at),
+                    (s.id, *values, json.dumps(s.transcript, ensure_ascii=False), s.created_at, stamp),
                 )
             else:
-                # Never clobber a transcript we haven't loaded into memory yet; also leave
-                # updated_at untouched so a mere restore/startup pass doesn't reorder rows.
                 self._db.execute(
-                    "UPDATE sessions SET category=?, title=?, folder=?, status=?, flag=?, "
-                    "spec=?, state=? WHERE id=?",
-                    (s.category, s.title, s.folder,
-                     s.state.get("status"), s.state.get("flag"),
-                     json.dumps(db.session_spec(s.spec), ensure_ascii=False),
-                     json.dumps(s.state, ensure_ascii=False), s.id),
+                    "UPDATE sessions SET category=?,title=?,folder=?,status=?,flag=?,"
+                    "spec=?,state=?,updated_at=? WHERE id=?",
+                    (*values, stamp, s.id),
                 )
-        self._db.execute("DELETE FROM folders")
-        self._db.executemany(
-            "INSERT OR IGNORE INTO folders (name) VALUES (?)", [(f,) for f in self.folders]
-        )
+            changes.append((s, snapshot, count, stamp))
+        return changes
 
     def new_folder(self, name: str) -> bool:
         name = name.strip()
@@ -968,8 +1018,11 @@ class Manager:
             self.save()
 
     def stop(self, session: Session) -> None:
-        session.stop()
-        self.save()
+        with self._persistence:
+            session.stop()
+            if session.state["done"]:
+                session.seal_memory(Store(self.path), self.memory_project)
+            self.save()
 
     def stop_all(self) -> None:
         """Stop every running session (used on shutdown to avoid orphaned workers)."""
@@ -1008,6 +1061,7 @@ class Manager:
                 self.active = None
         if folder is not None:
             self.folders.remove(folder)
+            self._saved_folders.discard(folder)
 
     def delete(self, session: Session) -> None:
         self.delete_many((session,))
@@ -1073,11 +1127,13 @@ class Manager:
             was_done = session.state["done"]
             if session.drain():
                 dirty = True
-            if (session.state.get("session_run") and not session.state["done"]
-                    and session._proc and session._proc.exitcode is not None):
+            if (not session.state["done"] and session._proc is not None
+                    and session._proc.exitcode is not None):
                 session.drain()
                 if not session.state["done"]:
-                    session.state.update(status="cancelled",done=True,error="进程中断，未确认进度待核对")
+                    session._proc.join(timeout=0)
+                    session.state.update(status="cancelled", done=True,
+                                         error="进程中断，未确认进度待核对")
             if not was_done and session.state["done"]:
                 dirty = True
                 finalized = True

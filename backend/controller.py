@@ -6,6 +6,7 @@ are the caller's job; this class just does the work and notifies listeners on ch
 """
 
 import concurrent.futures
+from functools import wraps
 import threading
 import time
 from typing import Any, Callable
@@ -18,6 +19,15 @@ from backend.team import load_team
 from backend.session_tokens import MissingSessionToken, TokenPool, token_ref
 
 FAILED_STATUSES = ("failed", "error", "cancelled")
+
+
+def _serialized(action):
+    """Serialize console mutations with queue draining and checkpoint writes."""
+    @wraps(action)
+    def locked(self, *args, **kwargs):
+        with self.manager._persistence:
+            return action(self, *args, **kwargs)
+    return locked
 
 
 def _retry_recap(session: "Session") -> str:
@@ -102,7 +112,8 @@ class Controller:
         self._version = 0
         self._listeners: list[Callable[[], None]] = []
         self._target_gone_retries: dict[int, int] = {}
-        self._quota_cache: dict[int, tuple[float, dict[str, Any]]] = {}
+        self._quota_cache: dict[str, tuple[float, dict[str, Any]]] = {}
+        self._quota_lock = threading.Lock()
         if manager.memory_mode in ("legacy","p1"):
             self._cleanup_stale_envs()
 
@@ -137,10 +148,10 @@ class Controller:
         return any(s["running"] for s in self._auto_slots)
 
     # ---- actions ----------------------------------------------------------
-    def _busy_token_indices(self) -> set[int]:
+    def _busy_token_indices(self, tokens=None) -> set[int]:
         """token 占用中 = 有 running session 正在用它，或某个打题槽已占用它
         （同一 agent 环境配额共享）。"""
-        pool = TokenPool(settings.tokens())
+        pool = TokenPool(settings.tokens() if tokens is None else tokens)
         busy: set[int] = set()
         for s in self.manager.sessions:
             if s.is_running():
@@ -164,36 +175,46 @@ class Controller:
                 return i
         return 0
 
-    def token_statuses(self) -> list[dict[str, Any]]:
-        """每个 token 的占用/配额状态，供打题界面禁用「使用中 / 配额满」的 token。"""
-        busy = self._busy_token_indices()
-        tokens = list_tokens()
-        quotas: dict[int, dict[str, Any]] = {}
+    def invalidate_quotas(self) -> None:
+        # Detach the old cache so in-flight requests cannot repopulate it.
+        with self._quota_lock:
+            self._quota_cache = {}
 
-        def _fetch(item: tuple[int, str]) -> tuple[int, dict[str, Any]]:
-            i, token = item
-            cached = self._quota_cache.get(i)
-            if cached and time.time() - cached[0] < 30:
-                return i, cached[1]
+    def token_statuses(self, *, refresh: bool = False) -> list[dict[str, Any]]:
+        """Cache successful whoami replies by account, never by display position."""
+        with self._quota_lock:
+            tokens = list_tokens()
+            refs = [token_ref(t) for t in tokens]
+            now = time.monotonic()
+            cache = {} if refresh else {
+                ref: self._quota_cache[ref] for ref in refs
+                if ref in self._quota_cache and now - self._quota_cache[ref][0] < 30
+            }
+            self._quota_cache = cache
+
+        def fetch(token):
             try:
                 client = PlatformClient(token=token)
-                who = client.whoami()
-                client.close()
-                quotas = who.get("quotas") or {}
+                try:
+                    return client.whoami().get("quotas") or {}
+                finally:
+                    client.close()
             except Exception:
-                quotas = {}
-            self._quota_cache[i] = (time.time(), quotas)
-            return i, quotas
+                return {}
 
-        if tokens:
-            # whoami 复用按 token 缓存的 MCP 会话，并行拉取避免逐个串行等待。
-            with concurrent.futures.ThreadPoolExecutor(max_workers=len(tokens)) as pool:
-                for i, q in pool.map(_fetch, list(enumerate(tokens))):
-                    quotas[i] = q
+        missing = {ref: token for ref, token in zip(refs, tokens) if ref not in cache}
+        if missing:
+            with concurrent.futures.ThreadPoolExecutor(max_workers=len(missing)) as pool:
+                results = list(pool.map(fetch, missing.values()))
+            with self._quota_lock:
+                for ref, quota in zip(missing, results):
+                    if quota:
+                        cache[ref] = (time.monotonic(), quota)
 
+        busy = self._busy_token_indices(tokens)
         out: list[dict[str, Any]] = []
         for i, t in enumerate(tokens):
-            q = quotas.get(i) or {}
+            q = cache[refs[i]][1] if refs[i] in cache else {}
             max_env = q.get("max_environments")
             active_env = q.get("active_environments")
             quota_full = bool(max_env is not None and (active_env or 0) >= max_env)
@@ -208,6 +229,7 @@ class Controller:
             })
         return out
 
+    @_serialized
     def start_autosolve(self, directions: list[str], maxn: int, diff: str | None,
                         token_indices: list[int] | None = None) -> str | None:
         """Start autosolve. 不同方向可同时打题：只在已有的 running 槽上叠加新方向，
@@ -253,28 +275,37 @@ class Controller:
         self._bump()
         return None
 
+    @_serialized
     def stop_autosolve(self) -> None:
-        for s in self._auto_slots:
-            s["running"] = False
+        for slot in self._auto_slots:
+            self._cancel_slot(slot)
         self._auto_slots = []
         self._bump()
 
+    def _cancel_slot(self, slot: dict) -> None:
+        current = slot["current"]
+        if current is not None and current in self.manager.sessions:
+            self.stop_session(current.id)
+        slot.update(running=False, phase="idle", current=None)
+
+    @_serialized
     def stop_direction(self, direction: str) -> int:
         """停止某个方向的打题槽（不打断其它方向）。返回停掉的槽数。"""
         n = 0
         for s in self._auto_slots:
             if s["direction"] == direction and s["running"]:
-                s["running"] = False
-                s["phase"] = "idle"
-                s["current"] = None
+                self._cancel_slot(s)
                 n += 1
         self._auto_slots = [s for s in self._auto_slots if s["running"]]
         if n:
             self._bump()
         return n
 
+    @_serialized
     def stop_session(self, session_id: int) -> None:
         s = self.get_session(session_id)
+        if s:
+            s.target_gone = False
         if s and s.is_running():
             self.manager.stop(s)
             self._bump()
@@ -377,6 +408,7 @@ class Controller:
         self._bump()
         return True
 
+    @_serialized
     def guidance_session(self, session_id: int, text: str, *, expected=None) -> bool:
         self.manager.require_tasks()
         session = self.get_session(session_id)
@@ -416,6 +448,7 @@ class Controller:
         if recap:
             spec["prior_attempts"] = recap
         credentials = session.platform_credentials(spec)
+        session.require_restartable()
         session.reset(spec)
         session.record_input(text)
         session.state.setdefault("messages", []).append({
@@ -498,13 +531,21 @@ class Controller:
             self.manager.delete(s)
             self._bump()
 
-    def batch_delete(self) -> int:
-        doomed = [s for s in self.manager.sessions if s.state["status"] in FAILED_STATUSES]
+    @_serialized
+    def batch_delete(self, category: str, ids: list[int]) -> int:
+        requested = set(ids)
+        doomed = [s for s in self.manager.sessions if s.id in requested]
+        if (not requested or len(doomed) != len(requested)
+                or any(s.category != category or s.spec.get("manual")
+                       or s.state["status"] not in FAILED_STATUSES
+                       or not s.state["done"] or s.worker_alive() for s in doomed)):
+            raise ConflictError("selection changed")
+
         self.manager.delete_many(doomed)
-        if doomed:
-            self._bump()
+        self._bump()
         return len(doomed)
 
+    @_serialized
     def retry_session(self, session_id: int, *, expected=None) -> bool:
         self.manager.require_tasks()
         s = self.get_session(session_id)
@@ -533,6 +574,7 @@ class Controller:
         # 重跑时不该丢掉用户给过的题解/提示。
         carry = [m for m in s.state.get("messages", []) if m.get("from") == "你"]
         credentials = s.platform_credentials(new_spec)
+        s.require_restartable()
         s.reset(new_spec)
         if carry:
             s.state["messages"] = list(carry)
@@ -627,6 +669,7 @@ class Controller:
         return out
 
     # ---- driving loop (call periodically) ---------------------------------
+    @_serialized
     def step(self) -> None:
         try:
             if self.manager.enforce_stop():
@@ -642,18 +685,23 @@ class Controller:
     def _check_target_gone(self) -> None:
         """实例失效（工具响应里出现 'target not found'）时，自动重新启动环境并重跑。"""
         for s in self.manager.sessions:
-            if s.state.get("error") != "TARGET_NOT_FOUND":
+            # The error can arrive long before __done__, and the process may
+            # still be flushing its queues after __done__. Wait for both.
+            if (not s.target_gone or not s.state["done"] or s.worker_alive()
+                    or s.state["status"] not in ("error", "failed", "needs_human")
+                    or s.state.get("pending_adoption")):
                 continue
             retries = self._target_gone_retries.get(s.id, 0)
             if retries >= 2:
                 continue
-            self._target_gone_retries[s.id] = retries + 1
-            s.state["error"] = None
-            self.manager.save()
-            print(f"[target_gone] {s.title} 实例失效，自动重连（第 {retries + 1} 次）")
-            # 先清理旧环境，避免「重连→新环境→又失效→泄漏」累积占满配额。
-            self._cleanup_session_env(s)
-            self.retry_session(s.id)
+            try:
+                self._cleanup_session_env(s)
+                if self.retry_session(s.id):
+                    self._target_gone_retries[s.id] = retries + 1
+            except (ConflictError, MissingSessionToken) as exc:
+                s.target_gone = False
+                s.state["error"] = f"自动重连未启动：{exc}"
+                self.manager.save()
 
     def shutdown(self) -> None:
         self.stop_autosolve()
@@ -700,7 +748,7 @@ class Controller:
             slot["phase"] = "solving"
         elif slot["phase"] == "solving":
             session = slot["current"]
-            if session is not None and session.state["done"]:
+            if session is not None and session.state["done"] and not session.worker_alive():
                 # 未解出（done/failed/error/cancelled）的题记入 failed 黑名单。
                 cid = session.state.get("challenge_id")
                 if cid and session.state.get("status") != "solved":
