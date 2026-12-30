@@ -17,6 +17,7 @@ from dataclasses import dataclass, field
 from typing import Any, Callable
 
 from agent.config import bind_provider
+from agent.handoff import handoff_for
 from agent.loop import (
     EventFn,
     GuidanceFn,
@@ -197,11 +198,15 @@ def _submit_flags(verdict: "ReviewVerdict | None", result: "SolveResult | None",
                   ordered_flags: list[str], trusted_ordered: list[str]) -> list[str]:
     """A14 审核结论 → 提交候选。纯函数，供 finish_platform 与单元测试共用。
 
-    - pass（或无审核，如材料流程/未配审核员）→ 主责候选（result.flag + ordered_flags）；
+    - pass 且审核员给出了 flags（窄化的可信候选）→ 只按该顺序提交这些候选；
+    - pass 但未给 flags（或无审核，如材料流程/未配审核员）→ 主责候选
+      （result.flag + ordered_flags）；
     - return/pending（fail-open）→ 只提交工具原样打印的可信候选，绝不提交用户口述/手打的 flag。
     """
     if verdict is not None and verdict.verdict != "pass":
         return list(trusted_ordered)
+    if verdict is not None and verdict.flags:
+        return list(verdict.flags)
     flags: list[str] = []
     for f in ([result.flag] if result and result.flag else []) + ordered_flags:
         if f and f not in flags:
@@ -1816,9 +1821,16 @@ def run_team(
                 pooled_text = (json.dumps(pooled, ensure_ascii=False)
                                if isinstance(pooled, dict)
                                else str(pooled or outputs.get(context_id, "")))
+                # 结构化交接单（Handoff）：按依赖节点的 kind 从共享输出池提取字段渲染；
+                # kind 未覆盖或输出非 JSON 时退回原样输出，保证不丢上下文。
+                handoff_text = handoff_for(
+                    context_member.get("kind"),
+                    pooled if isinstance(pooled, dict) else None,
+                ).to_context()
+                body = handoff_text or f"输出（JSON）：\n{pooled_text[:2500]}"
                 blocks.append(
                     f"### {context_id} · {context_member.get('name') or context_member.get('id')}\n"
-                    f"输出（JSON）：\n{pooled_text[:2500]}\n"
+                    f"{body}\n"
                     f"执行记录：\n{trace or '(无)'}"
                 )
             if member.get("kind") == "reporter":

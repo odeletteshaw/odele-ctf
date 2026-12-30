@@ -20,8 +20,10 @@ from unittest.mock import patch
 from agent.loop import SolveResult, Tool
 from agent.team import ReviewVerdict, TeamOutcome
 from agent.team_config import default_team
+from backend import team as team_mod
 from backend.controller import Controller
 from backend.manager import Manager, Session
+from backend.settings import Settings
 from backend.worker import worker_main
 
 
@@ -95,6 +97,11 @@ class SubmitGateTest(unittest.TestCase):
                          [FLAG, USER_FLAG])
         self.assertEqual(T._submit_flags(ReviewVerdict("pass"), result, ordered, trusted),
                          [FLAG, USER_FLAG])
+        # pass with a narrowed approved candidate list -> submit only those flags,
+        # even though the full ordered list would place USER_FLAG first.
+        self.assertEqual(T._submit_flags(ReviewVerdict("pass", flags=[FLAG]),
+                                         result, ordered, trusted),
+                         [FLAG])
         # return / pending -> fail-open: only tool-printed candidates
         self.assertEqual(T._submit_flags(ReviewVerdict("return"), result, ordered, trusted),
                          [FLAG])
@@ -204,6 +211,34 @@ class AdoptSessionTest(unittest.TestCase):
             self.assertEqual(s.state["flag_candidates"], [])
             self.assertNotIn("pending_adoption", s.state)
             self.assertEqual(s.state["writeup"], "复盘")
+
+
+class TeamMigrationTest(unittest.TestCase):
+    """load_team must backfill the five new fixed roles on a pre-refactor saved roster."""
+
+    def test_load_team_backfills_new_roles(self):
+        root = self.enterContext(tempfile.TemporaryDirectory())
+        store = Settings(Path(root) / "team.db")
+        self.addCleanup(store.close)
+        # A pre-refactor saved roster: only legacy kinds, none of the five new ones.
+        saved = [
+            {"id": "lead", "role": "lead", "kind": "lead", "name": "团队长",
+             "directions": [], "skills": []},
+            {"id": "recon", "role": "worker", "kind": "recon", "name": "侦察员",
+             "directions": [], "skills": []},
+            {"id": "expert-web", "role": "worker", "kind": "expert", "name": "Web 专家",
+             "directions": ["web"], "skills": []},
+        ]
+        store.set("team", saved)
+        with patch("backend.team.settings", store):
+            team = team_mod.load_team()
+        kinds = {m.get("kind") for m in team}
+        for kind in team_mod.NEW_ROLE_KINDS:
+            self.assertIn(kind, kinds, f"{kind} not backfilled: {kinds}")
+        # The user's custom roles survive the backfill.
+        self.assertIn("expert-web", {m["id"] for m in team})
+        self.assertIn("recon", kinds)
+        self.assertEqual(sum(1 for m in team if m.get("role") == "lead"), 1)
 
 
 if __name__ == "__main__":
