@@ -52,3 +52,36 @@ class TeamConfigTest(unittest.TestCase):
             self.assertEqual(member["center"], center, member_id)
             self.assertEqual(member["a_code"], a_code, member_id)
             self.assertTrue(member["skills"], f"{member_id} skills must be non-empty")
+
+    def test_default_team_centers(self):
+        team = {m["id"]: m for m in default_team()}
+        # 16 岗中的既有角色：lead 顶 A01/A02 两顶帽子，方向专家占 A07–A11，
+        # 知识收割员 A15，报告收集员 A16。
+        expect = {
+            "lead": ("指挥调度", "A01"),
+            "expert-web": ("专业技术", "A07"),
+            "expert-pwn": ("专业技术", "A08"),
+            "expert-reverse": ("专业技术", "A09"),
+            "expert-crypto": ("专业技术", "A10"),
+            "expert-misc": ("专业技术", "A11"),
+            "knowledge-harvester": ("质量与知识", "A15"),
+            "reporter": ("质量与知识", "A16"),
+            # Task 1 新增的 5 个岗位。
+            "triager": ("信息研究", "A04"),
+            "researcher": ("信息研究", "A05"),
+            "osint": ("信息研究", "A06"),
+            "programmer": ("技术保障", "A12"),
+            "reviewer": ("质量与知识", "A14"),
+        }
+        for member_id, (center, a_code) in expect.items():
+            member = team[member_id]
+            self.assertEqual(member["center"], center, member_id)
+            self.assertEqual(member["a_code"], a_code, member_id)
+        # 解题引擎内部角色与扩展方向专家不在 16 岗内，center/a_code 保持空。
+        untagged = ("recon", "recon-web", "explorer", "ctf2",
+                    "expert-forensics", "expert-ai", "expert-cloud",
+                    "expert-blockchain", "expert-ics", "expert-iot")
+        for member_id in untagged:
+            member = team[member_id]
+            self.assertEqual(member["center"], "", member_id)
+            self.assertEqual(member["a_code"], "", member_id)

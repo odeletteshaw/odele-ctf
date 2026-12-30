@@ -22,8 +22,19 @@ DEFAULT_EXPERT_DIRECTIONS = [d for d in DIRECTION_LABELS if d not in {"pentest",
 # 方向侦察员覆盖全部方向（含 pentest/ir 的侦察视角）。
 DEFAULT_RECON_DIRECTIONS = list(DIRECTION_LABELS.keys())
 
+# 16 岗中的专业技术岗位（A07–A11）落在五个现有方向专家上；其余方向专家（forensics/ai/
+# cloud/blockchain/ics/iot）是解题引擎的扩展方向，不在 16 岗内，center/a_code 留空。
+EXPERT_POST = {
+    "web": ("专业技术", "A07"),
+    "pwn": ("专业技术", "A08"),
+    "reverse": ("专业技术", "A09"),
+    "crypto": ("专业技术", "A10"),
+    "misc": ("专业技术", "A11"),
+}
+
 DEFAULT_TEAM = [
     {"id": "lead", "role": "lead", "kind": "lead", "name": "团队长", "directions": [],
+     "center": "指挥调度", "a_code": "A01",
      "skills": LEAD_SKILLS,
      "description": "唯一接收用户命令的角色：拆解 DAG、分派扁平角色、汇总结果、提交审批"},
     {"id": "recon", "role": "worker", "kind": "recon", "name": "通用侦察员", "directions": [],
@@ -46,6 +57,8 @@ DEFAULT_TEAM = [
     *[
         {"id": f"expert-{direction}", "role": "worker", "kind": "expert",
          "name": f"{DIRECTION_LABELS[direction]} 渗透测试开发工程师", "directions": [direction],
+         "center": EXPERT_POST.get(direction, ("", ""))[0],
+         "a_code": EXPERT_POST.get(direction, ("", ""))[1],
          "skills": ["common-method", "exploit-dev-loop", f"tag:{direction}"],
          "description": f"{DIRECTION_LABELS[direction]} 方向渗透测试开发工程师，完整开发链：静态分析 → "
                         "寻找注入链 → 编写 exp 程序 → 本地验证 → 打目标 → 读输出调试迭代 → 拿 flag → 留复盘素材"}
@@ -53,12 +66,13 @@ DEFAULT_TEAM = [
     ],
     {"id": "knowledge-harvester", "role": "worker", "kind": "harvest",
      "name": "知识收割员", "directions": [],
+     "center": "质量与知识", "a_code": "A15",
      "skills": ["harvest-method"],
      "description": "从本次解题中沉淀此前未覆盖的可复用教训写入记忆系统（recall_lesson 查重、"
                     "harvest_lesson 写入，signal/action/pitfall 三字段）；已有覆盖则跳过，"
                     "一题最多 2 条新教训，避免记忆冗杂"},
     {"id": "reporter", "role": "worker", "kind": "reporter", "name": "报告收集员",
-     "directions": [], "skills": ["reporter-method"],
+     "directions": [], "center": "质量与知识", "a_code": "A16", "skills": ["reporter-method"],
      "description": "整理题解与团队复盘：分工、关键发现、利用链、成败原因"},
     {"id": "ctf2", "role": "worker", "kind": "ctf2", "name": "CTF2 平台", "directions": [],
      "skills": [],
