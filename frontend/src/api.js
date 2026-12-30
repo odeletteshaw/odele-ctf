@@ -25,12 +25,14 @@ const checkpoint = p => p ? { run_id: p.run_id, version: p.version } : undefined
 export const retrySession = (id, progress) => api(`/api/sessions/${id}/retry`, {
   method: 'POST', body: JSON.stringify({ checkpoint: checkpoint(progress) }),
 })
-export const batchDelete = () => api('/api/sessions/batch_delete', { method: 'POST' })
+export const batchDelete = (category, ids) => api('/api/sessions/batch_delete', {
+  method: 'POST', body: JSON.stringify({ category, ids }),
+})
 
 export const getConfig = () => api('/api/config')
 export const updateConfig = (body) => api('/api/config', { method: 'PUT', body: JSON.stringify(body) })
 export const listTokens = () => api('/api/tokens')
-export const getTokenStatuses = () => api('/api/tokens/status')
+export const getTokenStatuses = (refresh = false) => api(refresh ? '/api/tokens/status?refresh=true' : '/api/tokens/status')
 export const releaseAllEnvs = () => api('/api/env/release_all', { method: 'POST' })
 export const getDirectionTokens = () => api('/api/direction_tokens')
 export const setDirectionTokens = (directionTokens) =>

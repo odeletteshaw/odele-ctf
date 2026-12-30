@@ -193,6 +193,15 @@ class SessionTasksTest(unittest.TestCase):
         self.assertTrue(s.state["done"])
         self.assertEqual(len(self.owner.pending(write())),1)
 
+    def test_restart_repairs_status_column_without_json_change(self):
+        s = self.submit(self.plan())
+        with self.manager._db as db:
+            db.execute("UPDATE sessions SET status='running' WHERE id=?", (s.id,))
+        restored = self.restart()
+        row = self.manager._db.execute("SELECT status FROM sessions WHERE id=?", (s.id,)).fetchone()
+        self.assertEqual(row[0], "completed")
+        self.assertEqual(restored.state["status"], row[0])
+
     def test_usage_gate(self):
         for fault in ("missing","no-id","extra","cost"):
             with self.subTest(fault=fault),self.assertRaises(ConflictError):
