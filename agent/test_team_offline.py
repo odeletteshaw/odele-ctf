@@ -390,3 +390,84 @@ test_mode_parallel_allows_two()
 test_mode_for_router()
 test_exception_table()
 test_support_roles_wired()
+
+
+# ---- v5: 团队编排固定本地题回归 harness ------------------------------------
+# 挑一小撮本地题（web/misc 各 3 道）用脚本化假模型驱动 run_team 走完整编排
+# （triage → plan → expert → review → harvest/report），断言结果 flag 与已知 flag 一致。
+# crypto 不纳入：其 workflow 暴露 verify_session，run_team 直接短路到已知答案校验，
+# 根本不进团队编排。解不出的方向留作能力边界，不进断言。
+_BENCH_FLAG = "flag{team_bench_fixed_0123456789abcdef0123}"
+
+_BENCH_DIRECTION_LABEL = {"web": "Web", "misc": "Misc"}
+
+
+def _bench_cases():
+    """固定本地题单：web 走 registry.py，misc 走 local.py（crypto 无 local.py 且不编排）。"""
+    from agent.categories.web.registry import CHALLENGES as WEB
+    from agent.categories.misc.local import CHALLENGES as MISC
+    cases = []
+    for name in ("sqli_login", "cmdi", "ssrf"):
+        cases.append(("web", name, WEB[name].DESCRIPTION))
+    for name in ("brainfuck", "morse", "xor_sequence"):
+        cases.append(("misc", name, MISC[name].DESCRIPTION))
+    return cases
+
+
+def _run_bench_case(category, description):
+    """Drive run_team once with a scripted lead/triage/review + a flag-returning expert."""
+    from agent.team_config import default_team
+    label = _BENCH_DIRECTION_LABEL[category]
+    plans = []
+
+    def complete(system, user, model=None):
+        # A04 题目研判在规划前必跑：按方向给一张确定的题目卡。
+        if "题目研判" in system or "A04" in system:
+            return ('{"primary":"%s","candidates":["%s"],"difficulty":"中","missing":"无","notes":""}'
+                    % (category, category))
+        # A14 独立审核在收尾必跑：一律放行，让主责产出的 flag 走完提交前闸门。
+        if "审核" in system or "Reviewer" in system or "A14" in system or "独立审核" in system:
+            return '{"verdict":"pass","reasons":[],"flags":[]}'
+        plans.append(user)
+        if len(plans) == 1:
+            return ('{"summary":"派%s专家","nodes":[{"id":"n1","role":"expert-%s","task":"解"}]}'
+                    % (label, category))
+        return '{"summary":"none","nodes":[]}'
+
+    def chat_fn(model=None):
+        def chat(messages, schemas):
+            system = messages[0]["content"]
+            if f"{label} 渗透测试" in system:
+                return msg("解得 " + _BENCH_FLAG)
+            return msg("done")
+        return chat
+
+    T.complete = complete
+    T.chat_fn = chat_fn
+    events = []
+    o = T.run_team([Tool("run_python", "d", {"type": "object", "properties": {}},
+                         lambda a: "out")],
+                   "sys", description, team=default_team(), category=category,
+                   on_event=events.append, max_turns=3)
+    return o, events, plans
+
+
+def run_fixed_benchmark():
+    """回归结果 {name: passed}；打印每道结果供肉眼判断明显回归。"""
+    results = {}
+    for category, name, description in _bench_cases():
+        o, _events, _plans = _run_bench_case(category, description)
+        passed = o.result.flag == _BENCH_FLAG
+        results[name] = passed
+        print(f"bench {category}/{name}: {'PASS' if passed else 'FAIL'} (flag={o.result.flag!r})")
+    return results
+
+
+def test_fixed_benchmark_all_pass():
+    results = run_fixed_benchmark()
+    failed = [name for name, passed in results.items() if not passed]
+    assert not failed, f"benchmark regression on: {failed}"
+    print("PASS fixed benchmark", results)
+
+
+test_fixed_benchmark_all_pass()
