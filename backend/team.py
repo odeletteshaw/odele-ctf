@@ -19,6 +19,36 @@ from backend.settings import settings
 
 LEGACY_PATH = Path.home() / ".odele-ctf" / "team.json"
 
+# 新编排引入的五个固定岗位（A04 题目研判 / A05 资料研究 / A06 OSINT / A12 通用编程 /
+# A14 独立审核）。旧存档可能没有这些 kind：load_team 时按缺补齐，否则 A04/A14/采用
+# 闸门会静默失效（triager/reviewer 为 None → 跳过研判与审核）。
+NEW_ROLE_KINDS = ("triager", "researcher", "osint", "programmer", "reviewer")
+
+
+def _backfill_new_roles(team: list[dict]) -> list[dict]:
+    """Return the five new fixed roles whose kind is absent from `team`.
+
+    Sourced from DEFAULT_TEAM (via default_team(), already normalized) so the defaults
+    stay in one place; user's custom roles are preserved, and a custom role that already
+    claimed one of these ids is left alone (the default gets a suffixed id instead).
+    """
+    present = {m.get("kind") for m in team}
+    used_ids = {m.get("id") for m in team}
+    additions: list[dict] = []
+    for member in default_team():
+        if member["kind"] not in NEW_ROLE_KINDS or member["kind"] in present:
+            continue
+        addition = dict(member)
+        member_id = addition["id"]
+        suffix = 2
+        while member_id in used_ids:
+            member_id = f"{addition['id']}-{suffix}"
+            suffix += 1
+        addition["id"] = member_id
+        used_ids.add(member_id)
+        additions.append(addition)
+    return additions
+
 
 def _legacy_file_team() -> list[dict] | None:
     if not LEGACY_PATH.exists():
@@ -34,7 +64,9 @@ def load_team() -> list[dict]:
     stored = settings.get("team")
     if isinstance(stored, list) and stored:
         if all(isinstance(m, dict) and m.get("role") for m in stored):
-            return normalize_team(stored)
+            team = normalize_team(stored)
+            team.extend(_backfill_new_roles(team))
+            return team
         settings.set("team", DEFAULT_TEAM)
         return default_team()
     if _legacy_file_team():
