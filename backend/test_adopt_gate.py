@@ -280,6 +280,35 @@ class TeamMigrationTest(unittest.TestCase):
         self.assertIn("recon", kinds)
         self.assertEqual(sum(1 for m in team if m.get("role") == "lead"), 1)
 
+    def test_load_team_backfills_post_fields(self):
+        root = self.enterContext(tempfile.TemporaryDirectory())
+        store = Settings(Path(root) / "team.db")
+        self.addCleanup(store.close)
+        # A pre-refactor roster: roles that the refactor assigned to the 16 posts,
+        # but with no center/a_code fields.
+        saved = [
+            {"id": "lead", "role": "lead", "kind": "lead", "name": "团队长",
+             "directions": [], "skills": []},
+            {"id": "expert-web", "role": "worker", "kind": "expert", "name": "Web 专家",
+             "directions": ["web"], "skills": []},
+            {"id": "reporter", "role": "worker", "kind": "reporter", "name": "报告收集员",
+             "directions": [], "skills": []},
+            {"id": "recon", "role": "worker", "kind": "recon", "name": "侦察员",
+             "directions": [], "skills": []},
+        ]
+        store.set("team", saved)
+        with patch("backend.team.settings", store):
+            team = team_mod.load_team()
+        by_id = {m["id"]: m for m in team}
+        self.assertEqual(by_id["lead"]["center"], "指挥调度")
+        self.assertEqual(by_id["lead"]["a_code"], "A01")
+        self.assertEqual(by_id["expert-web"]["center"], "专业技术")
+        self.assertEqual(by_id["expert-web"]["a_code"], "A07")
+        self.assertEqual(by_id["reporter"]["center"], "质量与知识")
+        self.assertEqual(by_id["reporter"]["a_code"], "A16")
+        # Recon stays ungrouped by design.
+        self.assertEqual(by_id["recon"].get("center"), "")
+
 
 if __name__ == "__main__":
     unittest.main()

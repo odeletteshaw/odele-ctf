@@ -50,6 +50,26 @@ def _backfill_new_roles(team: list[dict]) -> list[dict]:
     return additions
 
 
+def _backfill_post_fields(team: list[dict]) -> None:
+    """Fill center/a_code onto existing roles from the default roster (16-post fields).
+
+    Saved rosters that predate the center/a_code refactor have no such fields, and
+    normalize_team copies them verbatim — so lead / the five core experts /
+    knowledge-harvester / reporter would stay empty and land in the "未分组" bucket.
+    Match against DEFAULT_TEAM by id (ids are stable) and fill the assigned fields.
+    Extension-direction experts, recon, explorer and ctf2 legitimately stay empty.
+    """
+    defaults = {m["id"]: m for m in default_team()}
+    for member in team:
+        src = defaults.get(member["id"])
+        if not src:
+            continue
+        if not member.get("center") and src.get("center"):
+            member["center"] = src["center"]
+        if not member.get("a_code") and src.get("a_code"):
+            member["a_code"] = src["a_code"]
+
+
 def _legacy_file_team() -> list[dict] | None:
     if not LEGACY_PATH.exists():
         return None
@@ -65,6 +85,7 @@ def load_team() -> list[dict]:
     if isinstance(stored, list) and stored:
         if all(isinstance(m, dict) and m.get("role") for m in stored):
             team = normalize_team(stored)
+            _backfill_post_fields(team)
             team.extend(_backfill_new_roles(team))
             return team
         settings.set("team", DEFAULT_TEAM)
