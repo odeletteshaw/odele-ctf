@@ -1828,6 +1828,16 @@ def run_team(
                 context_ids = list(outputs)
             else:
                 context_ids = [dep for dep in node["depends_on"] if dep in outputs]
+                # 专家节点兜底补上前序侦察/探索事实基线：团队长可能漏设 depends_on，
+                # 导致并行专家各自从零重跑侦察（ikun 打题观察到的「三条并行线各自重侦察」），
+                # 把轮次耗在注册/XSRF 上。已产出的 recon/explorer 输出直接并入上下文。
+                if member.get("kind") == "expert":
+                    for nid in outputs:
+                        if nid in context_ids:
+                            continue
+                        prev_member = by_id.get(node_meta.get(nid, {}).get("role", ""), {})
+                        if prev_member.get("kind") in ("recon", "explorer"):
+                            context_ids.append(nid)
             blocks = []
             for context_id in context_ids:
                 context_member = by_id.get(node_meta.get(context_id, {}).get("role", ""), {})

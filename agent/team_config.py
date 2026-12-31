@@ -56,11 +56,11 @@ DEFAULT_TEAM = [
                     "只读技能库、不碰目标、不做真正解题"},
     *[
         {"id": f"expert-{direction}", "role": "worker", "kind": "expert",
-         "name": f"{DIRECTION_LABELS[direction]} 渗透测试开发工程师", "directions": [direction],
+         "name": f"{DIRECTION_LABELS[direction]} 解题专家", "directions": [direction],
          "center": EXPERT_POST.get(direction, ("", ""))[0],
          "a_code": EXPERT_POST.get(direction, ("", ""))[1],
          "skills": ["common-method", "exploit-dev-loop", f"tag:{direction}"],
-         "description": f"{DIRECTION_LABELS[direction]} 方向渗透测试开发工程师，完整开发链：静态分析 → "
+         "description": f"{DIRECTION_LABELS[direction]} 方向解题专家，完整开发链：静态分析 → "
                         "寻找注入链 → 编写 exp 程序 → 本地验证 → 打目标 → 读输出调试迭代 → 拿 flag → 留复盘素材"}
         for direction in DEFAULT_EXPERT_DIRECTIONS
     ],

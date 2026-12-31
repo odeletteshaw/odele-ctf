@@ -126,7 +126,7 @@ def test_explorer_stage():
     def chat_logic(system):
         if "探索者" in system:
             return msg("假设：/api.php score 疑似 SQLi（高，建议 expert-web）")
-        if "Web 渗透测试" in system:
+        if "Web 解题专家" in system:
             return msg("解得 " + FLAG)
         if "侦察员" in system:
             return msg("发现 score 字段")
@@ -147,11 +147,11 @@ def test_report_finding_interrupt():
             return '{"summary":"改派reverse","nodes":[{"id":"n2","role":"expert-reverse","task":"逆向"}]}'
         return '{"summary":"none","nodes":[]}'
     def chat_logic(system):
-        if "Web 渗透测试" in system:
+        if "Web 解题专家" in system:
             return msg(None, calls=[("report_finding",
                                      {"finding": "这是前端 JS 混淆逆向题",
                                       "evidence": "app.js 被 obfuscator.io 混淆"})])
-        if "Reverse 渗透测试" in system:
+        if "Reverse 解题专家" in system:
             return msg("解得 " + FLAG)
         return msg("done")
     team = _default_team()
@@ -188,7 +188,7 @@ def test_triage_before_plan():
     def chat_fn(model=None):
         def chat(messages, schemas):
             system = messages[0]["content"]
-            if "Web 渗透测试" in system:
+            if "Web 解题专家" in system:
                 return msg("解得 " + FLAG)
             return msg("done")
         return chat
@@ -239,7 +239,7 @@ def _run_review_test(review_fn, ask_user=None):
     def chat_fn(model=None):
         def chat(messages, schemas):
             system = messages[0]["content"]
-            if "Web 渗透测试" in system:
+            if "Web 解题专家" in system:
                 return msg("解得 " + FLAG)
             return msg("done")
         return chat
@@ -333,6 +333,46 @@ def test_lead_system_documents_mode():
     print("PASS lead system documents mode")
 
 
+def test_expert_receives_recon_facts_without_depends_on():
+    # 团队长漏设 depends_on 时，专家节点仍要拿到前序侦察事实基线，否则并行专家
+    # 各自从零重跑侦察（ikun 打题观察到的「三条并行线各自重侦察」）。
+    plans = []
+    captured = {}
+    def complete(system, user, model=None):
+        if "题目研判" in system or "A04" in system:
+            return '{"primary":"web","candidates":["web"],"difficulty":"中","missing":"无","notes":""}'
+        if "审核" in system or "Reviewer" in system or "A14" in system or "独立审核" in system:
+            return '{"verdict":"pass","reasons":[],"flags":[]}'
+        plans.append(user)
+        if len(plans) == 1:
+            return '{"summary":"先侦察","nodes":[{"id":"n1","role":"recon-web","task":"侦察"}]}'
+        if len(plans) == 2:
+            return '{"summary":"派专家","nodes":[{"id":"n2","role":"expert-web","task":"解"}]}'
+        return '{"summary":"none","nodes":[]}'
+    def chat_fn(model=None):
+        def chat(messages, schemas):
+            system = messages[0]["content"]
+            if "侦察员" in system:
+                return msg("发现 score 字段疑似 SQLi")
+            if "Web 解题专家" in system:
+                captured["expert_user"] = messages[1]["content"] if len(messages) > 1 else ""
+                return msg("解得 " + FLAG)
+            return msg("done")
+        return chat
+    T.complete = complete
+    T.chat_fn = chat_fn
+    events = []
+    o = T.run_team([Tool("run_python", "d", {"type": "object", "properties": {}},
+                         lambda a: "out")],
+                   "sys", "题目", team=_default_team(), category="web",
+                   on_event=events.append, max_turns=3)
+    assert o.result.flag == FLAG
+    assert "发现 score 字段" in captured.get("expert_user", ""), \
+        f"expert context missing recon facts: {captured.get('expert_user', '')[:400]!r}"
+    print("PASS expert receives recon facts without depends_on")
+
+
+
 def test_mode_for_router():
     from agent.stages import Facts
     facts = Facts(recon=False, available=frozenset(), results=(), attachments=0,
@@ -398,6 +438,7 @@ def test_support_roles_wired():
 test_single_owner_rejects_parallel()
 test_mode_parallel_allows_two()
 test_lead_system_documents_mode()
+test_expert_receives_recon_facts_without_depends_on()
 test_mode_for_router()
 test_exception_table()
 test_support_roles_wired()
@@ -448,7 +489,7 @@ def _run_bench_case(category, description):
     def chat_fn(model=None):
         def chat(messages, schemas):
             system = messages[0]["content"]
-            if f"{label} 渗透测试" in system:
+            if f"{label} 解题专家" in system:
                 return msg("解得 " + _BENCH_FLAG)
             return msg("done")
         return chat
