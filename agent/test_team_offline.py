@@ -330,6 +330,9 @@ def test_lead_system_documents_mode():
     # 专家阶段根本不执行（ikun 打题的根因）。
     assert "mode" in T.LEAD_SYSTEM and "parallel" in T.LEAD_SYSTEM, \
         "LEAD_SYSTEM must teach the lead to declare mode for multi-expert plans"
+    # 简单题要直接派专家开解，不先派侦察员/探索者（ikun 打题「步骤搞复杂了」的收敛）。
+    assert "难度" in T.LEAD_SYSTEM and "侦察与利用合一" in T.LEAD_SYSTEM, \
+        "LEAD_SYSTEM must teach the lead to skip recon/explore for simple challenges"
     print("PASS lead system documents mode")
 
 
