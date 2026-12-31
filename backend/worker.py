@@ -268,10 +268,14 @@ def _run_session(spec: dict[str, Any], channel: WorkerChannel, resources: ExitSt
                 result.flag = submit_result["flag"]
             if submit_result.get("already_solved"):
                 note = "平台已解（ALREADY_SOLVED，无法单独校验）"
-        else:
-            # flag 被平台拒绝 = 没解对（诱饵/假 flag），本质还是要人工介入，而不是「失败」。
+        elif submit_result.get("tried"):
+            # 有实际提交但被平台拒绝 = 没解对（诱饵/假 flag），本质还是要人工介入，而不是「失败」。
             status = "needs_human"
             note = f"需要人工介入：提交被平台拒绝（{submit_result.get('code')} {submit_result.get('message') or ''}）"
+        else:
+            # 没有任何可提交候选（trusted_flags 为空）＝未取得 flag，别误报成「提交被拒绝」。
+            status = "needs_human"
+            note = "需要人工介入：未取得 flag"
     elif known_flag is not None:
         status = "solved" if result.flag == known_flag else "failed"
         if status == "failed":

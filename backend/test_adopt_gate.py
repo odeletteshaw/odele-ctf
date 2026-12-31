@@ -108,6 +108,46 @@ class SubmitGateTest(unittest.TestCase):
         self.assertEqual(T._submit_flags(ReviewVerdict("pending"), result, ordered, trusted),
                          [FLAG])
 
+    def test_ctf2_no_submitted_flags_reports_missing_not_rejected(self):
+        # No trusted candidate → finish_platform stores {"accepted": False, "tried": []}
+        # with no code/message. The worker must say "未取得 flag", not "提交被平台拒绝（None）".
+        spec = {"kind": "autosolve", "ctf2_token": "tok", "category": "web",
+                "team": [{"id": "lead", "role": "lead", "kind": "lead", "name": "团队长"}],
+                "description": "题"}
+        platform = {}
+        def fake_run_team(*args, **kwargs):
+            kwargs["challenge_ctx"].update({"submit_result": {"accepted": False, "tried": []}})
+            return _team_outcome(verdict="return", flags=[], trusted=[], result_flag=None)
+        self.enterContext(patch("agent.taskbuilder.prepare_platform",
+                                return_value=NS(platform=platform, close=lambda: None,
+                                                description="d")))
+        with patch("agent.team.run_team", side_effect=fake_run_team):
+            events = self._events(spec)
+        statuses = [e for e in events if e.get("type") == "status"]
+        self.assertEqual(statuses[-1]["status"], "needs_human")
+        self.assertEqual(statuses[-1]["error"], "需要人工介入：未取得 flag")
+
+    def test_ctf2_rejected_flag_reports_rejected(self):
+        # A non-empty tried list means a real submission was rejected — keep that wording.
+        spec = {"kind": "autosolve", "ctf2_token": "tok", "category": "web",
+                "team": [{"id": "lead", "role": "lead", "kind": "lead", "name": "团队长"}],
+                "description": "题"}
+        platform = {}
+        def fake_run_team(*args, **kwargs):
+            kwargs["challenge_ctx"].update({"submit_result": {
+                "accepted": False, "tried": ["flag{x}"],
+                "code": "WRONG_FLAG", "message": "flag 未被平台接受"}})
+            return _team_outcome(verdict="return", flags=[], trusted=[], result_flag=None)
+        self.enterContext(patch("agent.taskbuilder.prepare_platform",
+                                return_value=NS(platform=platform, close=lambda: None,
+                                                description="d")))
+        with patch("agent.team.run_team", side_effect=fake_run_team):
+            events = self._events(spec)
+        statuses = [e for e in events if e.get("type") == "status"]
+        self.assertEqual(statuses[-1]["status"], "needs_human")
+        self.assertEqual(statuses[-1]["error"],
+                         "需要人工介入：提交被平台拒绝（WRONG_FLAG flag 未被平台接受）")
+
 
 class Ctf2FailOpenIntegrationTest(unittest.TestCase):
     """Drive the real run_team submit path (finish_platform) with a fail-open verdict."""

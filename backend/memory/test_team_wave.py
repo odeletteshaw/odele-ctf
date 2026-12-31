@@ -97,6 +97,53 @@ class TeamWaveTest(unittest.TestCase):
         _, state = self.service.snapshot(write(), run)
         self.assertTrue(state.complete)
 
+    def _seed_read(self, run, node_id):
+        """Insert one validated memory_read for a role attempt plus a minimal revision
+        chain, so the lineage check exercises the role-column fallback."""
+        with closing(sqlite3.connect(self.path)) as db, db:
+            # FK is left OFF: memory_items.head_revision_id ↔ memory_revisions.item_id is
+            # circular, so the chain can only be seeded with immediate FK enforcement off.
+            attempt = db.execute(
+                "SELECT attempt_id FROM node_attempts WHERE run_id=? AND node_id=?",
+                (run, node_id)).fetchone()[0]
+            db.execute("""INSERT INTO memory_objects(object_id,scope_id,object_kind,state,created_ms,source_ref)
+                          VALUES('r1',?,'revision','active',0,NULL)""", (self.project,))
+            # kind='preference' keeps _check_evidence from demanding a verified source for
+            # this synthetic read; the test only exercises the node-attribution fallback.
+            db.execute("""INSERT INTO memory_items(item_id,scope_id,kind,logical_key,variant_key,head_revision_id,lock_version)
+                          VALUES('i1',?,'preference','k','v','r1',0)""", (self.project,))
+            db.execute("""INSERT INTO memory_revisions(revision_id,item_id,scope_id,revision_no,body,conditions_json,
+                          valid_from_ms,valid_until_ms,recorded_ms,review_due_ms,supersedes_id)
+                          VALUES('r1','i1',?,1,'body','{}',0,9999999999999,0,NULL,NULL)""", (self.project,))
+            db.execute("""INSERT INTO memory_reads(read_id,run_id,attempt_id,request_id,revision_id,stage,reason,token_cost)
+                          VALUES('rd',?,?,'req','r1','validated','context',0)""", (run, attempt))
+            return attempt
+
+    def test_kind_step_confirms_when_role_id_differs_from_kind(self):
+        # The real DEFAULT_TEAM harvest role is id="knowledge-harvester" (kind="harvest").
+        # link_confirmation used to look node_attempts up only by node_id=step-key (the
+        # kind), so with a memory read present it raised "missing node attribution".
+        team = [
+            {"id": "lead", "role": "lead", "kind": "lead", "directions": [], "name": "L"},
+            {"id": "recon", "role": "worker", "kind": "recon", "directions": [], "name": "R"},
+            {"id": "expert-web", "role": "worker", "kind": "expert", "directions": ["web"], "name": "E"},
+            {"id": "knowledge-harvester", "role": "worker", "kind": "harvest", "directions": [], "name": "H"},
+            {"id": "reporter", "role": "worker", "kind": "reporter", "directions": [], "name": "P"},
+        ]
+        steps = team_steps(team, "web")
+        run = self.service.start(write(), Start(self.project, 1, "v1"), steps, goal_ref=GOAL)
+        server, peer, grants = open_team_wave(self.store, self.project, run, team, "web")
+        peer.close()
+        seal_team_wave(self.store, self.project, run, server)
+        self._seed_read(run, "knowledge-harvester")
+        version = 1
+        for s in steps:
+            version = self.service.advance(write(), run, version, s.key, "begin")
+            # "harvest" (kind) must resolve to the "knowledge-harvester" attempt via role.
+            version = self.service.advance(write(), run, version, s.key, "confirm", s.key)
+        _, state = self.service.snapshot(write(), run)
+        self.assertTrue(all(p.status == "confirmed" for p in state.progress))
+
     def test_team_propose_is_published_not_auto_candidate(self):
         from .client import MemoryClient
         from .contracts import Query

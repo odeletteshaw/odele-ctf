@@ -92,6 +92,13 @@ def link_confirmation(run,event,key,step,proposal=None):
                               (run.scope,proposal)).fetchone()[0])
     attempt = db.execute("""SELECT attempt_id,status FROM node_attempts
         WHERE run_id=? AND node_id=? ORDER BY rowid DESC LIMIT 1""",(run.scope,key)).fetchone()
+    if attempt is None:
+        # Team waves key their fixed steps by role *kind* (e.g. "harvest"/"expert") while
+        # storing the role *id* in node_attempts.node_id (e.g. "knowledge-harvester"/
+        # "expert-web"). Fall back to matching the role column so a kind step still links
+        # to its node attempt instead of raising "missing node attribution".
+        attempt = db.execute("""SELECT attempt_id,status FROM node_attempts
+            WHERE run_id=? AND role=? ORDER BY rowid DESC LIMIT 1""",(run.scope,key)).fetchone()
     if attempt:
         if attempt[1]!="completed":
             raise ConflictError("node result unavailable")
