@@ -154,8 +154,12 @@ LEAD_SYSTEM = """你是 CTF 团队的团队长，也是唯一直接接收用户�
 - 只使用当前任务名册中的角色。先核对事实，再根据证据安排后续工作。
 - 其他方向的线索可以记录在报告中，不能据此切换任务方向或添加名册外的角色。
 - 不要安排知识收割员（kind: harvest）和报告收集员：解题结束后系统会自动安排。
+- 需要并行分派**多个解题专家（kind: expert）**时，必须在 JSON 顶层声明 `"mode": "parallel"`
+  （多名专家会诊则用 `"mode": "consult"`）；只派一个专家就不用声明。不声明会被按「单一主责」
+  裁掉多余专家，甚至整份计划被丢弃导致专家根本不执行，所以只要节点里有多于一个 expert
+  就务必带上 mode。
 - 计划正文简短（目标、思路、为何选这些角色）；最后单独输出一行 JSON：
-  {"summary": "一句话计划", "nodes": [
+  {"summary": "一句话计划", "mode": "parallel", "nodes": [
     {"id": "n1", "role": "角色id", "task": "给该角色的具体任务",
      "depends_on": [], "needs_approval": false}
   ]}
@@ -341,7 +345,18 @@ def _clean_nodes(raw_nodes: list[dict], workers: list[dict],
         for node in nodes:
             node["mode"] = mode
     if _validate_owner(nodes, by_id):
-        return []  # 拒绝多专家且未声明协作模式的计划，交由兜底/重规划收敛为单一主责
+        # 单一主责兜底：未声明协作模式的多专家计划，收敛为只保留第一个解题专家，
+        # 而不是整份计划返回空（否则专家阶段根本不执行、静默失败）。团队长提示词已要求
+        # 显式声明 mode；这里只是防御，保证至少有一个专家真的跑起来。
+        first_expert = next(
+            (n for n in nodes if by_id.get(n["role"], {}).get("kind") == "expert"), None)
+        if first_expert is None:
+            return []
+        nodes = [n for n in nodes if n is first_expert
+                 or by_id.get(n["role"], {}).get("kind") != "expert"]
+        ids = {n["id"] for n in nodes} | known
+        for node in nodes:
+            node["depends_on"] = [d for d in node["depends_on"] if d in ids]
     return nodes
 
 

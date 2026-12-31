@@ -299,17 +299,19 @@ def test_single_owner_rejects_parallel():
     by_id = {m["id"]: m for m in team}
     raw = [{"id": "n1", "role": "expert-web", "task": "web"},
            {"id": "n2", "role": "expert-reverse", "task": "reverse"}]
-    # 两个 expert 无 mode → _clean_nodes 拒绝（返回空，不再保留第二个专家）
+    # 两个 expert 无 mode → 单一主责兜底：收敛为只保留第一个专家（不再整份丢弃，
+    # 否则专家阶段根本不执行）。带 mode 的 plan 仍由 _validate_owner 把关。
     nodes = T._clean_nodes(raw, team)
     expert_kept = [n for n in nodes if by_id[n["role"]]["kind"] == "expert"]
-    assert len(expert_kept) <= 1, f"multi-expert plan without mode not rejected: {nodes}"
+    assert len(expert_kept) == 1, f"should coalesce to one expert: {nodes}"
+    assert expert_kept[0]["role"] == "expert-web"
     # _validate_owner 产出错误文案
     err = T._validate_owner([
         {"id": "n1", "role": "expert-web"},
         {"id": "n2", "role": "expert-reverse"},
     ], by_id)
     assert err and "mode" in err, f"no error text: {err!r}"
-    print("PASS single owner rejects parallel", err)
+    print("PASS single owner coalesces to one expert", err)
 
 
 def test_mode_parallel_allows_two():
@@ -321,6 +323,14 @@ def test_mode_parallel_allows_two():
     expert_kept = [n for n in nodes if by_id[n["role"]]["kind"] == "expert"]
     assert len(expert_kept) == 2, f"mode=parallel should keep two experts: {nodes}"
     print("PASS mode parallel allows two", [n["role"] for n in nodes])
+
+
+def test_lead_system_documents_mode():
+    # 团队长提示词必须教它声明 mode，否则多专家计划会被单一主责校验裁掉、
+    # 专家阶段根本不执行（ikun 打题的根因）。
+    assert "mode" in T.LEAD_SYSTEM and "parallel" in T.LEAD_SYSTEM, \
+        "LEAD_SYSTEM must teach the lead to declare mode for multi-expert plans"
+    print("PASS lead system documents mode")
 
 
 def test_mode_for_router():
@@ -387,6 +397,7 @@ def test_support_roles_wired():
 
 test_single_owner_rejects_parallel()
 test_mode_parallel_allows_two()
+test_lead_system_documents_mode()
 test_mode_for_router()
 test_exception_table()
 test_support_roles_wired()
